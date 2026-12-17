@@ -184,13 +184,16 @@ export class CustomFieldsService {
       const next: Record<string, unknown> = {};
       for (const k of ['key', 'type', 'required', 'helpText', 'sortOrder'] as const) if (body[k] !== undefined) next[k] = body[k];
       if (body.label !== undefined) next.label = body.label.trim();
-      if (body.options !== undefined || body.type !== undefined) next.options = this.checkOptions(type, body.options ?? (cur.options as string[] | null));
       const keys = changedKeys(cur as unknown as Record<string, unknown>, next);
-      if (keys.length === 0) return;
       if (keys.includes('type') || keys.includes('key')) {
         const n = await this.savedValues(cur);
         if (n > 0) throw ApiError.conflict(`The ${keys.includes('type') ? 'type' : 'key'} cannot change once values are saved; archive the field instead`, { rule: 'BR-140', savedValues: n });
       }
+      if (type !== cur.type || body.options !== undefined) {
+        next.options = this.checkOptions(type, body.options);
+        if (changedKeys(cur as unknown as Record<string, unknown>, { options: next.options }).length) keys.push('options');
+      }
+      if (keys.length === 0) return;
       if (keys.includes('key')) await this.assertKeyFree(cur.categoryId, cur.target, next.key as string, id);
       if (keys.includes('options') && Array.isArray(cur.options)) {
         const removed = (cur.options as string[]).filter((o) => !(next.options as string[] | null)?.includes(o));

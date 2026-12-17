@@ -1,4 +1,5 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ExecutionContext, applyDecorators, createParamDecorator } from '@nestjs/common';
+import { ApiProperty, ApiPropertyOptional, ApiQuery } from '@nestjs/swagger';
 import type { Prisma } from '@prisma/client';
 import { IsObject, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import { ApiError } from '../common/api-error';
@@ -27,9 +28,34 @@ export class ReasonBody {
   @ApiProperty({ minLength: 10, maxLength: 1000, description: 'Required: archiving is a reason-required audit action.' }) @IsString() @Length(10, 1000) reason!: string;
 }
 
-export function filtersOf(q: { filter?: Record<string, unknown> }, allowed: readonly string[]): Record<string, string[]> {
-  return parseFilters({ filter: q.filter }, allowed);
+/** `filter[name]=a,b` from the query (flat `filter[x]` keys or a nested object) or from an export body. Unknown names are 400. */
+export function filtersOf(q: object, allowed: readonly string[]): Record<string, string[]> {
+  return parseFilters(q as Record<string, unknown>, allowed);
 }
+
+/**
+ * The raw query string of a list route. Express here parses `filter[status]=A` as a flat key, which the global
+ * whitelist pipe would refuse on a DTO, so list routes read the query through this decorator (custom decorators are
+ * not validated by the global pipe) and check the few plain parameters themselves. Filters are checked by `filtersOf`.
+ */
+export const ListParams = createParamDecorator((_data: unknown, ctx: ExecutionContext): Record<string, unknown> => {
+  const query = ctx.switchToHttp().getRequest<{ query: Record<string, unknown> }>().query;
+  for (const k of ['page', 'pageSize', 'q', 'sort', 'tree']) {
+    if (query[k] !== undefined && typeof query[k] !== 'string') throw new ApiError('INVALID_FILTER', `${k} must be a single value`, { field: k });
+  }
+  if (typeof query.q === 'string' && query.q.length > 100) throw new ApiError('INVALID_FILTER', 'q is at most 100 characters', { field: 'q' });
+  return query;
+});
+
+/** Swagger documentation of the list parameters, with the filter names of the route. */
+export const ApiListQuery = (...filters: string[]) =>
+  applyDecorators(
+    ApiQuery({ name: 'page', required: false, type: Number }),
+    ApiQuery({ name: 'pageSize', required: false, type: Number, description: 'Max 100' }),
+    ApiQuery({ name: 'q', required: false, type: String }),
+    ApiQuery({ name: 'sort', required: false, type: String, description: 'field:asc|desc, comma separated' }),
+    ...filters.map((f) => ApiQuery({ name: `filter[${f}]`, required: false, type: String, description: 'repeat or comma separate' })),
+  );
 
 /** `filter[archived]`: absent or `false` = active rows only, `true` = archived only, `all` = both. */
 export function archivedClause(f: Record<string, string[]>): { archivedAt?: null | { not: null } } {

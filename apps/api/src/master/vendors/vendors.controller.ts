@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Res } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AuditAction } from '../../audit/audit-actions';
@@ -6,7 +6,7 @@ import { Audited } from '../../audit/audited.decorator';
 import { CurrentPrincipal } from '../../auth/current-principal.decorator';
 import { ApiErrorResponses } from '../../common/api-docs';
 import { Authenticated, Principal, RequirePermission } from '../../common/permissions';
-import { ExportBody, MPerm, ReasonBody } from '../master.util';
+import { ApiListQuery, ExportBody, ListParams, MPerm, ReasonBody } from '../master.util';
 import { CreateVendorBody, ListVendorsQuery, UpdateVendorBody, VendorPage, VendorResponse } from './vendors.dto';
 import { VendorsService } from './vendors.service';
 
@@ -18,10 +18,11 @@ export class VendorsController {
 
   @Get()
   @Authenticated()
+  @ApiListQuery('archived', 'isRepairShop')
   @ApiOperation({ summary: 'List vendors (any signed-in user); contact and tax detail only with purchases.read or vendors.manage (contactMasked)' })
   @ApiOkResponse({ type: VendorPage })
   @ApiErrorResponses(400, 401)
-  list(@Query() q: ListVendorsQuery, @CurrentPrincipal() p: Principal) {
+  list(@ListParams() q: ListVendorsQuery, @CurrentPrincipal() p: Principal) {
     return this.vendors.list(q, p);
   }
 

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -8,6 +8,7 @@ import { Audited } from '../../audit/audited.decorator';
 import { CurrentPrincipal } from '../../auth/current-principal.decorator';
 import { ApiErrorResponses } from '../../common/api-docs';
 import { Authenticated, Principal } from '../../common/permissions';
+import { ApiListQuery, ListParams } from '../master.util';
 import { ImportBatchPage, ImportBatchView, ImportBody, ListImportsQuery } from './imports.dto';
 import { ImportsService, MAX_IMPORT_BYTES } from './imports.service';
 
@@ -28,10 +29,11 @@ export class ImportsController {
 
   @Get()
   @Authenticated()
+  @ApiListQuery('entity', 'dryRun', 'byUserId')
   @ApiOperation({ summary: 'Import batches of the entities the caller may import; filter[entity], [dryRun], [byUserId]' })
   @ApiOkResponse({ type: ImportBatchPage })
   @ApiErrorResponses(400, 401, 403)
-  list(@Query() q: ListImportsQuery, @CurrentPrincipal() p: Principal) {
+  list(@ListParams() q: ListImportsQuery, @CurrentPrincipal() p: Principal) {
     return this.imports.list(q, p);
   }
 

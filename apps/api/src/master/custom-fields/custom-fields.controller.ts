@@ -5,7 +5,7 @@ import { AuditAction } from '../../audit/audit-actions';
 import { Audited } from '../../audit/audited.decorator';
 import { ApiErrorResponses } from '../../common/api-docs';
 import { Authenticated, RequirePermission } from '../../common/permissions';
-import { ExportBody, MPerm, ReasonBody } from '../master.util';
+import { ApiListQuery, ExportBody, ListParams, MPerm, ReasonBody } from '../master.util';
 import { CreateCustomFieldBody, CustomFieldPage, CustomFieldResponse, EffectiveFieldResponse, EffectiveFieldsQuery, ListCustomFieldsQuery, UpdateCustomFieldBody } from './custom-fields.dto';
 import { CustomFieldsService } from './custom-fields.service';
 
@@ -17,10 +17,11 @@ export class CustomFieldsController {
 
   @Get()
   @Authenticated()
+  @ApiListQuery('archived', 'categoryId', 'target', 'type')
   @ApiOperation({ summary: 'List definitions; filter[categoryId], [target], [type], [archived]' })
   @ApiOkResponse({ type: CustomFieldPage })
   @ApiErrorResponses(400, 401)
-  list(@Query() q: ListCustomFieldsQuery) {
+  list(@ListParams() q: ListCustomFieldsQuery) {
     return this.fields.list(q);
   }
 

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Res } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AuditAction } from '../../audit/audit-actions';
@@ -6,7 +6,7 @@ import { Audited } from '../../audit/audited.decorator';
 import { CurrentPrincipal } from '../../auth/current-principal.decorator';
 import { ApiErrorResponses } from '../../common/api-docs';
 import { Authenticated, Principal, RequirePermission } from '../../common/permissions';
-import { ExportBody, MPerm, ReasonBody } from '../master.util';
+import { ApiListQuery, ExportBody, ListParams, MPerm, ReasonBody } from '../master.util';
 import { CategoryPage, CategoryResponse, CreateCategoryBody, ListCategoriesQuery, TagSequenceResponse, UpdateCategoryBody } from './categories.dto';
 import { CategoriesService } from './categories.service';
 
@@ -18,10 +18,11 @@ export class CategoriesController {
 
   @Get('categories')
   @Authenticated()
+  @ApiListQuery('archived', 'kind', 'parentId', 'isLoanPoolEligible', 'isDeskBound')
   @ApiOperation({ summary: 'List categories (Page) or the tree (tree=true); filter[kind], [parentId], [archived]. Cost fields only with assets.cost.read (costMasked otherwise).' })
   @ApiOkResponse({ type: CategoryPage })
   @ApiErrorResponses(400, 401)
-  list(@Query() q: ListCategoriesQuery, @CurrentPrincipal() p: Principal) {
+  list(@ListParams() q: ListCategoriesQuery, @CurrentPrincipal() p: Principal) {
     return this.categories.list(q, p);
   }
 

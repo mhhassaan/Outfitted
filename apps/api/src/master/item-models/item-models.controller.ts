@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Res } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AuditAction } from '../../audit/audit-actions';
@@ -6,7 +6,7 @@ import { Audited } from '../../audit/audited.decorator';
 import { CurrentPrincipal } from '../../auth/current-principal.decorator';
 import { ApiErrorResponses } from '../../common/api-docs';
 import { Authenticated, Principal, RequirePermission } from '../../common/permissions';
-import { ExportBody, MPerm, ReasonBody } from '../master.util';
+import { ApiListQuery, ExportBody, ListParams, MPerm, ReasonBody } from '../master.util';
 import { CataloguePage, CatalogueQuery, CreateItemModelBody, ItemModelPage, ItemModelResponse, ListItemModelsQuery, UpdateItemModelBody } from './item-models.dto';
 import { ItemModelsService } from './item-models.service';
 
@@ -18,19 +18,21 @@ export class ItemModelsController {
 
   @Get()
   @Authenticated()
+  @ApiListQuery('archived', 'categoryId', 'isRequestable', 'kind', 'preferredVendorId', 'isSerialised')
   @ApiOperation({ summary: 'List item models; filter[categoryId], [kind], [isRequestable], [archived], q. Cost fields need assets.cost.read, reports.finance, purchases.read or catalogue.manage.' })
   @ApiOkResponse({ type: ItemModelPage })
   @ApiErrorResponses(400, 401)
-  list(@Query() q: ListItemModelsQuery, @CurrentPrincipal() p: Principal) {
+  list(@ListParams() q: ListItemModelsQuery, @CurrentPrincipal() p: Principal) {
     return this.models.list(q, p);
   }
 
   @Get('catalogue')
   @RequirePermission(MPerm.REQUESTS_CREATE)
+  @ApiListQuery('categoryId', 'kind', 'isSerialised')
   @ApiOperation({ summary: 'Requestable catalogue: active, requestable models in active categories; filter[kind], q. No cost fields.' })
   @ApiOkResponse({ type: CataloguePage })
   @ApiErrorResponses(400, 401, 403)
-  catalogue(@Query() q: CatalogueQuery) {
+  catalogue(@ListParams() q: CatalogueQuery) {
     return this.models.catalogue(q);
   }
 

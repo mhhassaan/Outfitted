@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Res } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AuditAction } from '../../audit/audit-actions';
@@ -6,7 +6,7 @@ import { Audited } from '../../audit/audited.decorator';
 import { CurrentPrincipal } from '../../auth/current-principal.decorator';
 import { ApiErrorResponses } from '../../common/api-docs';
 import { Authenticated, Principal, RequirePermission } from '../../common/permissions';
-import { ExportBody, MPerm, ReasonBody } from '../master.util';
+import { ApiListQuery, ExportBody, ListParams, MPerm, ReasonBody } from '../master.util';
 import { BulkDepartmentBody, BulkDepartmentResponse, CreateDepartmentBody, DepartmentPage, DepartmentResponse, ListDepartmentsQuery, UpdateDepartmentBody } from './departments.dto';
 import { DepartmentsService } from './departments.service';
 
@@ -18,10 +18,11 @@ export class DepartmentsController {
 
   @Get()
   @Authenticated()
+  @ApiListQuery('archived', 'headId', 'isProductTeam')
   @ApiOperation({ summary: 'List departments (any signed-in user); filter[archived], filter[headId], q' })
   @ApiOkResponse({ type: DepartmentPage })
   @ApiErrorResponses(400, 401)
-  list(@Query() q: ListDepartmentsQuery) {
+  list(@ListParams() q: ListDepartmentsQuery) {
     return this.departments.list(q);
   }
 

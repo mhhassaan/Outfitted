@@ -153,6 +153,16 @@ export class CategoriesService {
     return p;
   }
 
+  /** Friendly 409 before the unique index (`uq_categories_tag_prefix`) gets to say it. */
+  private async assertPrefixFree(prefix: string | null, selfId?: string): Promise<void> {
+    if (!prefix) return;
+    const clash = await this.prisma.client.category.findFirst({
+      where: { tagPrefix: { equals: prefix, mode: 'insensitive' }, archivedAt: null, ...(selfId ? { id: { not: selfId } } : {}) },
+      select: { id: true },
+    });
+    if (clash) throw ApiError.conflict('This tag prefix is used by another active category', { field: 'tagPrefix', existingId: clash.id });
+  }
+
   private async assertRefs(parentId: string | null | undefined, roleId: string | null | undefined): Promise<void> {
     const db = this.prisma.client;
     if (parentId) {
@@ -174,6 +184,7 @@ export class CategoriesService {
       if (fields.length) throw ApiError.validation(fields);
     }
     await this.assertRefs(body.parentId, body.managedByRoleId);
+    await this.assertPrefixFree(tagPrefix);
     const id = await this.prisma.runInTx(async () => {
       const row = await this.prisma.client.category.create({
         data: {
@@ -226,6 +237,7 @@ export class CategoriesService {
           throw ApiError.conflict('A category cannot be moved under itself or one of its descendants', { rule: 'BR-147', categoryId: id });
         }
       }
+      if (keys.includes('tagPrefix')) await this.assertPrefixFree(next.tagPrefix as string | null, id);
       if (keys.includes('managedByRoleId')) await this.assertRefs(undefined, next.managedByRoleId as string | null);
       const kind = (next.kind as string | undefined) ?? cur.kind;
       const prefix = 'tagPrefix' in next ? (next.tagPrefix as string | null) : cur.tagPrefix;

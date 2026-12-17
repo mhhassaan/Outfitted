@@ -1,11 +1,11 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Res } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AuditAction } from '../../audit/audit-actions';
 import { Audited } from '../../audit/audited.decorator';
 import { ApiErrorResponses } from '../../common/api-docs';
 import { Authenticated, RequirePermission } from '../../common/permissions';
-import { ExportBody, MPerm, ReasonBody } from '../master.util';
+import { ApiListQuery, ExportBody, ListParams, MPerm, ReasonBody } from '../master.util';
 import { CreateLocationBody, ListLocationsQuery, LocationDetailResponse, LocationPage, UpdateLocationBody, VacantDesksQuery } from './locations.dto';
 import { LocationsService } from './locations.service';
 
@@ -17,19 +17,21 @@ export class LocationsController {
 
   @Get()
   @Authenticated()
+  @ApiListQuery('archived', 'parentId', 'floor', 'type', 'site')
   @ApiOperation({ summary: 'List locations (Page), or the nested tree with tree=true; filter[parentId], [floor], [type], [site], [archived]' })
   @ApiOkResponse({ type: LocationPage })
   @ApiErrorResponses(400, 401)
-  list(@Query() q: ListLocationsQuery) {
+  list(@ListParams() q: ListLocationsQuery) {
     return this.locations.list(q);
   }
 
   @Get('vacant-desks')
   @Authenticated()
+  @ApiListQuery('parentId', 'floor', 'site')
   @ApiOperation({ summary: 'Active desks with no user and no open assignment; filter[parentId] (subtree), [floor], [site]' })
   @ApiOkResponse({ type: LocationPage })
   @ApiErrorResponses(400, 401)
-  vacant(@Query() q: VacantDesksQuery) {
+  vacant(@ListParams() q: VacantDesksQuery) {
     return this.locations.vacantDesks(q);
   }
 

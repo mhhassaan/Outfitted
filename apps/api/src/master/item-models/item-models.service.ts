@@ -126,7 +126,7 @@ export class ItemModelsService {
   async catalogue(q: ListItemModelsQuery): Promise<Page<CatalogueItem>> {
     const paging = parsePagination(q);
     const sort = parseSort(q.sort, SORTS, [{ field: 'name', direction: 'asc' }]);
-    const where = this.where({ q: q.q, filter: q.filter }, [{ archivedAt: null, isRequestable: true, category: { archivedAt: null } }]);
+    const where = this.where(q, [{ archivedAt: null, isRequestable: true, category: { archivedAt: null } }]);
     const db = this.prisma.client;
     const [total, rows] = await Promise.all([
       db.itemModel.count({ where }),
