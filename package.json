@@ -12,6 +12,12 @@
     "test:e2e": "npm run test:e2e -w @outfitted/api",
     "lint": "npm run lint -w @outfitted/web",
     "db:generate": "npm run prisma:generate -w @outfitted/api",
-    "db:migrate": "npm run prisma:migrate -w @outfitted/api"
+    "db:setup": "bash scripts/db/setup.sh",
+    "db:bootstrap": "bash scripts/db/bootstrap-roles.sh",
+    "db:migrate": "bash scripts/db/migrate.sh deploy",
+    "db:migrate:dev": "bash scripts/db/migrate.sh dev",
+    "db:migrate:status": "bash scripts/db/migrate.sh status",
+    "db:reset": "bash scripts/db/reset.sh",
+    "db:verify": "bash scripts/db/verify-integrity.sh"
   }
 }

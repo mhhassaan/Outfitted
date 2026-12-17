@@ -1,15 +1,2628 @@
-// Domain models are added phase by phase (see docs SRS section 4 for the data model).
+// Outfitted IMS Prisma schema. Generated from SRS v1.3 section 4.3 (data dictionary) and 4.4 (enums).
+//
+// Everything Prisma cannot express (partial and expression indexes, CHECK constraints, triggers,
+// functions, roles, the audit hash chain tables) lives in the hand-written migration
+// prisma/migrations/<timestamp>_integrity_constraints/migration.sql (SRS 4.6).
+// Prisma does not know those objects: when `prisma migrate dev` proposes to DROP an object whose name
+// starts with uq_, ix_, ck_ or trg_, delete that statement from the generated SQL (SRS 4.6.12).
+//
+// Connections: the API runs as the low-privilege `ims_app` role (DATABASE_URL). Migrations run as the
+// table owner `ims_owner` (DATABASE_OWNER_URL); scripts/db/migrate.sh points the Prisma CLI at it.
+
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DATABASE_OWNER_URL")
+  extensions = [citext, pg_trgm]
 }
 
-// Placeholder so the client generates; replaced in the foundation phase.
-model SchemaInfo {
-  id        Int      @id @default(1)
-  createdAt DateTime @default(now())
+// ---------------------------------------------------------------- enums
+
+enum AssetStatus {
+  ORDERED
+  IN_STOCK
+  ASSIGNED
+  ON_LOAN
+  IN_REPAIR
+  LOST
+  RETIRED
+  DISPOSED
+  @@map("asset_status")
+}
+
+enum AssetCondition {
+  NEW
+  GOOD
+  FAIR
+  DAMAGED
+  MISSING_PARTS
+  @@map("asset_condition")
+}
+
+enum CategoryKind {
+  ASSET
+  CONSUMABLE
+  LICENSE
+  @@map("category_kind")
+}
+
+enum CustomFieldType {
+  TEXT
+  NUMBER
+  DATE
+  DROPDOWN
+  BOOLEAN
+  @@map("custom_field_type")
+}
+
+enum RequestKind {
+  NEW_ITEM
+  REPLACEMENT
+  RETURN
+  FAULT
+  CONSUMABLE
+  LICENSE
+  LOAN
+  TRANSFER
+  @@map("request_kind")
+}
+
+enum RequestStatus {
+  DRAFT
+  SUBMITTED
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  IN_FULFILMENT
+  COMPLETED
+  CANCELLED
+  @@map("request_status")
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SKIPPED
+  SKIPPED_BY_OVERRIDE
+  ESCALATED
+  CANCELLED
+  @@map("approval_status")
+}
+
+enum ApproverType {
+  LINE_MANAGER
+  DEPT_HEAD
+  ROLE
+  USER
+  POSITION
+  @@map("approver_type")
+}
+
+enum ApprovalSubject {
+  REQUEST
+  PURCHASE
+  DISPOSAL
+  STOCK_ADJUSTMENT
+  WRITE_OFF
+  LICENSE_RENEWAL
+  PO_SHORT_CLOSE
+  @@map("approval_subject")
+}
+
+enum LoanStatus {
+  RESERVED
+  ACTIVE
+  EXTENDED
+  RETURNED
+  OVERDUE
+  LOST
+  CANCELLED
+  @@map("loan_status")
+}
+
+enum ReturnLineStatus {
+  OPEN
+  RETURNED
+  RETURNED_DAMAGED
+  MISSING
+  WAIVED
+  ESCALATED_HR
+  @@map("return_line_status")
+}
+
+enum StockMovementType {
+  RECEIVE
+  ISSUE
+  BULK_ISSUE
+  TRANSFER_OUT
+  TRANSFER_IN
+  ADJUST
+  RETURN
+  @@map("stock_movement_type")
+}
+
+enum AdjustmentReason {
+  COUNT_CORRECTION
+  DAMAGED
+  EXPIRED
+  WASTAGE
+  RECEIPT_ERROR
+  ISSUE_ERROR
+  THEFT
+  VENDOR_RETURN
+  @@map("adjustment_reason")
+}
+
+enum LicenseType {
+  PER_SEAT
+  PER_ACCOUNT
+  USAGE_BASED
+  SERVER
+  @@map("license_type")
+}
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+  ONE_TIME
+  @@map("billing_cycle")
+}
+
+enum TicketType {
+  CORRECTIVE
+  PREVENTIVE
+  @@map("ticket_type")
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_VENDOR
+  RESOLVED
+  CLOSED
+  CANCELLED
+  @@map("ticket_status")
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+  @@map("priority")
+}
+
+enum PurchaseRequestStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  SHORT_CLOSED
+  CANCELLED
+  @@map("purchase_request_status")
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  SHORT_CLOSED
+  CANCELLED
+  @@map("purchase_order_status")
+}
+
+enum DisposalMethod {
+  RESALE
+  DONATION
+  SCRAP
+  WRITE_OFF
+  @@map("disposal_method")
+}
+
+enum DisposalStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  COMPLETED
+  @@map("disposal_status")
+}
+
+enum DataWipeMethod {
+  CLEAR
+  PURGE
+  DESTROY
+  NOT_APPLICABLE
+  @@map("data_wipe_method")
+}
+
+enum EmployeeEventType {
+  JOINER
+  LEAVER
+  MOVER
+  @@map("employee_event_type")
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  NOTICE
+  INACTIVE
+  @@map("employee_status")
+}
+
+enum NotificationType {
+  APPROVAL_NEEDED
+  REQUEST_DECIDED
+  LOW_STOCK
+  WARRANTY_ENDING
+  LICENSE_RENEWAL
+  LOAN_DUE
+  LOAN_OVERDUE
+  TICKET_UPDATED
+  CLEARANCE_PENDING
+  ESCALATION
+  REQUEST_FULFILLED
+  REQUEST_COMMENT
+  URGENT_REQUEST
+  APPROVAL_REMINDER
+  DELEGATION_STARTED
+  ASSET_ASSIGNED
+  ASSET_RETURNED
+  LOAN_OVERDUE_MANAGER
+  LOAN_OVERDUE_ADMIN
+  LOAN_LOST_REVIEW
+  RESERVATION_AVAILABLE
+  STOCK_ADJUST_PENDING
+  LICENSE_UNUSED
+  TICKET_ASSIGNED
+  MAINTENANCE_DUE
+  RETIRE_RECOMMENDED
+  JOINER_UPCOMING
+  MOVER_APPLIED
+  PURCHASE_DECIDED
+  GOODS_RECEIVED
+  RECEIPT_EXCESS
+  DISPOSAL_PENDING
+  LOSS_REVIEW_HR
+  ACCOUNT_SECURITY
+  JOB_FAILED
+  BACKUP_FAILED
+  AUDIT_CHAIN_BROKEN
+  APPROVAL_OVERRIDDEN
+  CONTRACT_ENDING
+  SEAT_RECLAIM_NOTICE
+  TRANSFER_RECEIVED
+  ASSIGNMENT_VOIDED
+  VENDOR_RETURN_OPEN
+  PO_SHORT_CLOSED
+  PASSWORD_RESET_BY_ADMIN
+  ACCOUNT_UNLOCKED
+  ACCOUNT_LOCKED
+  DEPARTURE_REASSIGNED
+  DAILY_DIGEST
+  ADMIN_CHANGE_PENDING
+  IMPORT_FINISHED
+  REASSIGNMENT_NEEDED
+  @@map("notification_type")
+}
+
+enum PermissionScope {
+  OWN
+  TEAM
+  ALL
+  @@map("permission_scope")
+}
+
+enum LocationType {
+  SITE
+  BUILDING
+  FLOOR
+  ROOM
+  DESK
+  AREA
+  @@map("location_type")
+}
+
+enum DepreciationMethod {
+  STRAIGHT_LINE
+  @@map("depreciation_method")
+}
+
+enum CustomFieldTarget {
+  ASSET
+  ITEM_MODEL
+  LICENSE
+  @@map("custom_field_target")
+}
+
+enum StockLocationKind {
+  STORE
+  PANTRY
+  @@map("stock_location_kind")
+}
+
+enum StockCountStatus {
+  OPEN
+  SUBMITTED
+  APPLIED
+  CANCELLED
+  @@map("stock_count_status")
+}
+
+enum ReservationStatus {
+  WAITING
+  OFFERED
+  FULFILLED
+  CANCELLED
+  EXPIRED
+  @@map("reservation_status")
+}
+
+enum PositionKey {
+  FINANCE_HEAD
+  CTO
+  CEO
+  @@map("position_key")
+}
+
+enum EmployeeEventStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  @@map("employee_event_status")
+}
+
+enum ClearanceLineKind {
+  ASSET
+  LICENSE_SEAT
+  LOAN
+  @@map("clearance_line_kind")
+}
+
+enum JobRunStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+  SKIPPED
+  @@map("job_run_status")
+}
+
+enum JobTrigger {
+  SCHEDULE
+  MANUAL
+  @@map("job_trigger")
+}
+
+enum StockAdjustmentStatus {
+  PENDING_APPROVAL
+  APPLIED
+  REJECTED
+  CANCELLED
+  @@map("stock_adjustment_status")
+}
+
+enum AssetHistoryType {
+  CREATED
+  STATUS_CHANGE
+  HOLDER_CHANGE
+  LOCATION_CHANGE
+  CONDITION_CHANGE
+  @@map("asset_history_type")
+}
+
+enum AssetAuditStatus {
+  OPEN
+  CLOSED
+  @@map("asset_audit_status")
+}
+
+enum AuditScanResult {
+  FOUND_OK
+  WRONG_PLACE
+  UNREGISTERED
+  @@map("audit_scan_result")
+}
+
+enum AuditActorType {
+  USER
+  SYSTEM_JOB
+  IMPORT
+  @@map("audit_actor_type")
+}
+
+enum AuditOutcome {
+  SUCCESS
+  DENIED
+  @@map("audit_outcome")
+}
+
+enum PendingChangeStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  EXPIRED
+  @@map("pending_change_status")
+}
+
+enum PendingChangeType {
+  ROLE
+  PASSWORD_RESET
+  SETTING
+  APPROVAL_RULE
+  @@map("pending_change_type")
+}
+
+enum EmploymentType {
+  EMPLOYEE
+  INTERN
+  CONTRACTOR
+  CONSULTANT
+  @@map("employment_type")
+}
+
+enum ResetPurpose {
+  SELF_SERVICE
+  ADMIN_RESET
+  NEW_USER
+  @@map("reset_purpose")
+}
+
+enum DeliveryChannel {
+  EMAIL
+  ON_SCREEN
+  @@map("delivery_channel")
+}
+
+enum RevokeReason {
+  LOGOUT
+  ROTATED
+  REUSE_DETECTED
+  PASSWORD_CHANGE
+  ADMIN_SIGNOUT
+  USER_SIGNOUT
+  DEACTIVATED
+  @@map("revoke_reason")
+}
+
+enum AssignmentCloseReason {
+  RETURNED
+  TRANSFERRED
+  VOIDED
+  LOST
+  @@map("assignment_close_reason")
+}
+
+enum TransferKind {
+  HOLDER_TRANSFER
+  LOCATION_MOVE
+  @@map("transfer_kind")
+}
+
+enum GoodsReceiptStatus {
+  POSTED
+  REVERSED
+  @@map("goods_receipt_status")
+}
+
+enum VendorReturnStatus {
+  OPEN
+  SENT
+  CREDITED
+  REPLACED
+  CLOSED
+  @@map("vendor_return_status")
+}
+
+enum SeatUsageSource {
+  MANUAL
+  CSV
+  @@map("seat_usage_source")
+}
+
+enum RenewalStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CANCELLED
+  APPLIED
+  @@map("renewal_status")
+}
+
+enum LicenseStatus {
+  ACTIVE
+  EXPIRED
+  @@map("license_status")
+}
+
+enum ReassignmentKind {
+  DIRECT_REPORT_MANAGER
+  DEPARTMENT_HEAD
+  TICKET_ASSIGNEE
+  LICENSE_OWNER
+  STOCK_CONTACT
+  APPROVAL_STEP
+  OPEN_REQUEST
+  RESERVATION
+  @@map("reassignment_kind")
+}
+
+enum ReassignmentStatus {
+  OPEN
+  DONE
+  NOT_NEEDED
+  @@map("reassignment_status")
+}
+
+enum AttachmentKind {
+  INVOICE
+  QUOTE
+  CERTIFICATE
+  CONTRACT
+  PHOTO
+  PROOF
+  OTHER
+  @@map("attachment_kind")
+}
+
+enum ImportKind {
+  USERS
+  VENDORS
+  LOCATIONS
+  LICENSES
+  OPENING_STOCK
+  ASSETS
+  @@map("import_kind")
+}
+
+enum ImportStatus {
+  VALIDATED
+  APPLIED
+  FAILED
+  CANCELLED
+  EXPIRED
+  @@map("import_status")
+}
+
+// ---------------------------------------------------------------- models
+
+model User {
+  id                                   String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeCode                         String                @unique(map: "uq_users_employee_code") @db.VarChar(20) @map("employee_code")
+  name                                 String                @db.VarChar(120)
+  email                                String                @unique(map: "uq_users_email") @db.Citext
+  passwordHash                         String?               @db.VarChar(255) @map("password_hash")
+  status                               EmployeeStatus        @default(ACTIVE)
+  departmentId                         String?               @db.Uuid @map("department_id")
+  managerId                            String?               @db.Uuid @map("manager_id")
+  floorLocationId                      String                @db.Uuid @map("floor_location_id")
+  deskLocationId                       String?               @db.Uuid @map("desk_location_id")
+  jobTitle                             String?               @db.VarChar(120) @map("job_title")
+  phone                                String?               @db.VarChar(30)
+  joinedAt                             DateTime              @db.Date @map("joined_at")
+  leftAt                               DateTime?             @db.Date @map("left_at")
+  employmentType                       EmploymentType        @default(EMPLOYEE) @map("employment_type")
+  contractEndsAt                       DateTime?             @db.Date @map("contract_ends_at")
+  contractAlertSentAt                  DateTime?             @db.Timestamptz(6) @map("contract_alert_sent_at")
+  lastLoginAt                          DateTime?             @db.Timestamptz(6) @map("last_login_at")
+  failedLoginCount                     Int                   @default(0) @map("failed_login_count")
+  lockedUntil                          DateTime?             @db.Timestamptz(6) @map("locked_until")
+  lockedAt                             DateTime?             @db.Timestamptz(6) @map("locked_at")
+  unlockedAt                           DateTime?             @db.Timestamptz(6) @map("unlocked_at")
+  unlockedById                         String?               @db.Uuid @map("unlocked_by_id")
+  mustChangePassword                   Boolean               @default(false) @map("must_change_password")
+  passwordChangedAt                    DateTime?             @db.Timestamptz(6) @map("password_changed_at")
+  tempPasswordIssuedAt                 DateTime?             @db.Timestamptz(6) @map("temp_password_issued_at")
+  tempPasswordIssuedById               String?               @db.Uuid @map("temp_password_issued_by_id")
+  tempPasswordExpiresAt                DateTime?             @db.Timestamptz(6) @map("temp_password_expires_at")
+  tokenVersion                         Int                   @default(0) @map("token_version")
+  anonymisedAt                         DateTime?             @db.Timestamptz(6) @map("anonymised_at")
+  notificationPrefs                    Json                  @default("{}") @db.JsonB @map("notification_prefs")
+  createdAt                            DateTime              @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                            DateTime              @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  department                           Department?           @relation("User_department", fields: [departmentId], references: [id], onDelete: Restrict)
+  manager                              User?                 @relation("User_manager", fields: [managerId], references: [id], onDelete: Restrict)
+  floorLocation                        Location              @relation("User_floorLocation", fields: [floorLocationId], references: [id], onDelete: Restrict)
+  deskLocation                         Location?             @relation("User_deskLocation", fields: [deskLocationId], references: [id], onDelete: Restrict)
+  unlockedBy                           User?                 @relation("User_unlockedBy", fields: [unlockedById], references: [id], onDelete: Restrict)
+  tempPasswordIssuedBy                 User?                 @relation("User_tempPasswordIssuedBy", fields: [tempPasswordIssuedById], references: [id], onDelete: Restrict)
+  usersByManager                       User[]                @relation("User_manager")
+  usersByUnlockedBy                    User[]                @relation("User_unlockedBy")
+  usersByTempPasswordIssuedBy          User[]                @relation("User_tempPasswordIssuedBy")
+  userRolesByUser                      UserRole[]            @relation("UserRole_user")
+  userRolesByAssignedBy                UserRole[]            @relation("UserRole_assignedBy")
+  refreshTokensByUser                  RefreshToken[]        @relation("RefreshToken_user")
+  refreshTokensByRevokedBy             RefreshToken[]        @relation("RefreshToken_revokedBy")
+  passwordResetTokensByUser            PasswordResetToken[]  @relation("PasswordResetToken_user")
+  passwordResetTokensByIssuedBy        PasswordResetToken[]  @relation("PasswordResetToken_issuedBy")
+  departmentsByHead                    Department[]          @relation("Department_head")
+  assetsByCurrentHolder                Asset[]               @relation("Asset_currentHolder")
+  assetHistoriesByFromHolder           AssetHistory[]        @relation("AssetHistory_fromHolder")
+  assetHistoriesByToHolder             AssetHistory[]        @relation("AssetHistory_toHolder")
+  assetHistoriesByActor                AssetHistory[]        @relation("AssetHistory_actor")
+  assetAuditsByStartedBy               AssetAudit[]          @relation("AssetAudit_startedBy")
+  assetAuditsByClosedBy                AssetAudit[]          @relation("AssetAudit_closedBy")
+  assetAuditScansByScannedBy           AssetAuditScan[]      @relation("AssetAuditScan_scannedBy")
+  assignmentsByUser                    Assignment[]          @relation("Assignment_user")
+  assignmentsByAssignedBy              Assignment[]          @relation("Assignment_assignedBy")
+  assignmentsByReceivedBy              Assignment[]          @relation("Assignment_receivedBy")
+  assignmentsByWipedBy                 Assignment[]          @relation("Assignment_wipedBy")
+  assignmentsByVoidedBy                Assignment[]          @relation("Assignment_voidedBy")
+  assetTransfersByFromUser             AssetTransfer[]       @relation("AssetTransfer_fromUser")
+  assetTransfersByToUser               AssetTransfer[]       @relation("AssetTransfer_toUser")
+  assetTransfersByPerformedBy          AssetTransfer[]       @relation("AssetTransfer_performedBy")
+  loansByBorrower                      Loan[]                @relation("Loan_borrower")
+  loansByWipedBy                       Loan[]                @relation("Loan_wipedBy")
+  loansByLostConfirmedBy               Loan[]                @relation("Loan_lostConfirmedBy")
+  loansByIssuedBy                      Loan[]                @relation("Loan_issuedBy")
+  loansByReceivedBy                    Loan[]                @relation("Loan_receivedBy")
+  loanReservationsByUser               LoanReservation[]     @relation("LoanReservation_user")
+  stockLocationsByResponsiblePerson    StockLocation[]       @relation("StockLocation_responsiblePerson")
+  stockMovementsByPerformedBy          StockMovement[]       @relation("StockMovement_performedBy")
+  stockMovementsByRecipientUser        StockMovement[]       @relation("StockMovement_recipientUser")
+  stockCountsByCountedBy               StockCount[]          @relation("StockCount_countedBy")
+  stockAdjustmentsByRequestedBy        StockAdjustment[]     @relation("StockAdjustment_requestedBy")
+  stockAdjustmentsByDecidedBy          StockAdjustment[]     @relation("StockAdjustment_decidedBy")
+  softwareLicensesByOwner              SoftwareLicense[]     @relation("SoftwareLicense_owner")
+  licenseSeatsByUser                   LicenseSeat[]         @relation("LicenseSeat_user")
+  licenseSeatsByAssignedBy             LicenseSeat[]         @relation("LicenseSeat_assignedBy")
+  licenseSeatsByRevokedBy              LicenseSeat[]         @relation("LicenseSeat_revokedBy")
+  licenseRenewalsByRequestedBy         LicenseRenewal[]      @relation("LicenseRenewal_requestedBy")
+  licenseRenewalsByDecidedBy           LicenseRenewal[]      @relation("LicenseRenewal_decidedBy")
+  licenseRenewalsByReviewedBy          LicenseRenewal[]      @relation("LicenseRenewal_reviewedBy")
+  requestsByRequester                  Request[]             @relation("Request_requester")
+  requestsByBeneficiary                Request[]             @relation("Request_beneficiary")
+  requestsByCreatedBy                  Request[]             @relation("Request_createdBy")
+  requestsByCancelledBy                Request[]             @relation("Request_cancelledBy")
+  requestsByOverriddenBy               Request[]             @relation("Request_overriddenBy")
+  commentsByAuthor                     Comment[]             @relation("Comment_author")
+  approvalRuleStepsByUser              ApprovalRuleStep[]    @relation("ApprovalRuleStep_user")
+  approvalsByApprover                  Approval[]            @relation("Approval_approver")
+  approvalsByDecidedBy                 Approval[]            @relation("Approval_decidedBy")
+  approvalsByOverriddenBy              Approval[]            @relation("Approval_overriddenBy")
+  delegationsByDelegator               Delegation[]          @relation("Delegation_delegator")
+  delegationsByDelegate                Delegation[]          @relation("Delegation_delegate")
+  maintenanceTicketsByReportedBy       MaintenanceTicket[]   @relation("MaintenanceTicket_reportedBy")
+  maintenanceTicketsByAssignee         MaintenanceTicket[]   @relation("MaintenanceTicket_assignee")
+  maintenanceTicketsByRetireDeclinedBy MaintenanceTicket[]   @relation("MaintenanceTicket_retireDeclinedBy")
+  maintenanceSchedulesByAssignee       MaintenanceSchedule[] @relation("MaintenanceSchedule_assignee")
+  purchaseRequestsByRequester          PurchaseRequest[]     @relation("PurchaseRequest_requester")
+  purchaseOrdersByIssuedBy             PurchaseOrder[]       @relation("PurchaseOrder_issuedBy")
+  purchaseOrdersByClosedShortBy        PurchaseOrder[]       @relation("PurchaseOrder_closedShortBy")
+  goodsReceiptsByReceivedBy            GoodsReceipt[]        @relation("GoodsReceipt_receivedBy")
+  goodsReceiptsByReversedBy            GoodsReceipt[]        @relation("GoodsReceipt_reversedBy")
+  vendorReturnsByCreatedBy             VendorReturn[]        @relation("VendorReturn_createdBy")
+  disposalsByProposedBy                Disposal[]            @relation("Disposal_proposedBy")
+  disposalsByApprovedBy                Disposal[]            @relation("Disposal_approvedBy")
+  disposalsByWipeDoneBy                Disposal[]            @relation("Disposal_wipeDoneBy")
+  employeeEventsByUser                 EmployeeEvent[]       @relation("EmployeeEvent_user")
+  employeeEventsByCreatedBy            EmployeeEvent[]       @relation("EmployeeEvent_createdBy")
+  employeeEventsByFromManager          EmployeeEvent[]       @relation("EmployeeEvent_fromManager")
+  employeeEventsByToManager            EmployeeEvent[]       @relation("EmployeeEvent_toManager")
+  employeeEventsByItSignedBy           EmployeeEvent[]       @relation("EmployeeEvent_itSignedBy")
+  employeeEventsByAdminSignedBy        EmployeeEvent[]       @relation("EmployeeEvent_adminSignedBy")
+  clearanceLinesByClosedBy             ClearanceLine[]       @relation("ClearanceLine_closedBy")
+  leaverReassignmentsByFromUser        LeaverReassignment[]  @relation("LeaverReassignment_fromUser")
+  leaverReassignmentsByToUser          LeaverReassignment[]  @relation("LeaverReassignment_toUser")
+  leaverReassignmentsByDoneBy          LeaverReassignment[]  @relation("LeaverReassignment_doneBy")
+  attachmentsByUploadedBy              Attachment[]          @relation("Attachment_uploadedBy")
+  notificationsByUser                  Notification[]        @relation("Notification_user")
+  auditLogsByActor                     AuditLog[]            @relation("AuditLog_actor")
+  auditLogsByOnBehalfOf                AuditLog[]            @relation("AuditLog_onBehalfOf")
+  pendingAdminChangesByTargetUser      PendingAdminChange[]  @relation("PendingAdminChange_targetUser")
+  pendingAdminChangesByRequestedBy     PendingAdminChange[]  @relation("PendingAdminChange_requestedBy")
+  pendingAdminChangesByDecidedBy       PendingAdminChange[]  @relation("PendingAdminChange_decidedBy")
+  jobRunsByTriggeredByUser             JobRun[]              @relation("JobRun_triggeredByUser")
+  settingsByUpdatedBy                  Setting[]             @relation("Setting_updatedBy")
+  importBatchesByUploadedBy            ImportBatch[]         @relation("ImportBatch_uploadedBy")
+  importBatchesByAppliedBy             ImportBatch[]         @relation("ImportBatch_appliedBy")
+  yearEndSnapshotsByGeneratedBy        YearEndSnapshot[]     @relation("YearEndSnapshot_generatedBy")
+
+  @@index([departmentId], map: "ix_users_department_id")
+  @@index([managerId], map: "ix_users_manager_id")
+  @@index([status], map: "ix_users_status")
+  @@index([employmentType, contractEndsAt], map: "ix_users_employment_type_contract_ends_at")
+  @@index([deskLocationId], map: "ix_users_desk_location_id")
+  @@index([floorLocationId], map: "ix_users_floor_location_id")
+  @@index([tempPasswordIssuedById], map: "ix_users_temp_password_issued_by_id")
+  @@index([unlockedById], map: "ix_users_unlocked_by_id")
+  @@map("users")
+}
+
+model Role {
+  id                        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                      String             @db.VarChar(40)
+  name                      String             @db.VarChar(80)
+  description               String?            @db.Text
+  isSystem                  Boolean            @default(false) @map("is_system")
+  archivedAt                DateTime?          @db.Timestamptz(6) @map("archived_at")
+  createdAt                 DateTime           @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                 DateTime           @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  rolePermissionsByRole     RolePermission[]   @relation("RolePermission_role")
+  userRolesByRole           UserRole[]         @relation("UserRole_role")
+  categoriesByManagedByRole Category[]         @relation("Category_managedByRole")
+  kitsByRole                Kit[]              @relation("Kit_role")
+  approvalRuleStepsByRole   ApprovalRuleStep[] @relation("ApprovalRuleStep_role")
+
+  @@map("roles")
+}
+
+model Permission {
+  id                          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                        String           @unique(map: "uq_permissions_code") @db.VarChar(60)
+  resource                    String           @db.VarChar(40)
+  action                      String           @db.VarChar(40)
+  description                 String           @db.VarChar(200)
+  supportsScope               Boolean          @default(false) @map("supports_scope")
+  createdAt                   DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                   DateTime         @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  rolePermissionsByPermission RolePermission[] @relation("RolePermission_permission")
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String          @db.Uuid @map("role_id")
+  permissionId String          @db.Uuid @map("permission_id")
+  scope        PermissionScope @default(ALL)
+  role         Role            @relation("RolePermission_role", fields: [roleId], references: [id], onDelete: Restrict)
+  permission   Permission      @relation("RolePermission_permission", fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId], map: "ix_role_permissions_permission_id")
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId       String   @db.Uuid @map("user_id")
+  roleId       String   @db.Uuid @map("role_id")
+  assignedById String?  @db.Uuid @map("assigned_by_id")
+  assignedAt   DateTime @default(now()) @db.Timestamptz(6) @map("assigned_at")
+  user         User     @relation("UserRole_user", fields: [userId], references: [id], onDelete: Restrict)
+  role         Role     @relation("UserRole_role", fields: [roleId], references: [id], onDelete: Restrict)
+  assignedBy   User?    @relation("UserRole_assignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([assignedById], map: "ix_user_roles_assigned_by_id")
+  @@index([roleId], map: "ix_user_roles_role_id")
+  @@map("user_roles")
+}
+
+model RefreshToken {
+  id                        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                    String         @db.Uuid @map("user_id")
+  tokenHash                 String         @unique(map: "uq_refresh_tokens_token_hash") @db.Char(64) @map("token_hash")
+  familyId                  String         @db.Uuid @map("family_id")
+  expiresAt                 DateTime       @db.Timestamptz(6) @map("expires_at")
+  revokedAt                 DateTime?      @db.Timestamptz(6) @map("revoked_at")
+  revokedReason             RevokeReason?  @map("revoked_reason")
+  revokedById               String?        @db.Uuid @map("revoked_by_id")
+  replacedById              String?        @db.Uuid @map("replaced_by_id")
+  replacedAt                DateTime?      @db.Timestamptz(6) @map("replaced_at")
+  lastActivityAt            DateTime       @default(now()) @db.Timestamptz(6) @map("last_activity_at")
+  userAgent                 String?        @db.VarChar(255) @map("user_agent")
+  ip                        String?        @db.Inet
+  createdAt                 DateTime       @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                 DateTime       @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  user                      User           @relation("RefreshToken_user", fields: [userId], references: [id], onDelete: Restrict)
+  revokedBy                 User?          @relation("RefreshToken_revokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+  replacedBy                RefreshToken?  @relation("RefreshToken_replacedBy", fields: [replacedById], references: [id], onDelete: Restrict)
+  refreshTokensByReplacedBy RefreshToken[] @relation("RefreshToken_replacedBy")
+
+  @@index([userId], map: "ix_refresh_tokens_user_id")
+  @@index([familyId], map: "ix_refresh_tokens_family_id")
+  @@index([replacedById], map: "ix_refresh_tokens_replaced_by_id")
+  @@index([revokedById], map: "ix_refresh_tokens_revoked_by_id")
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String          @db.Uuid @map("user_id")
+  tokenHash    String          @unique(map: "uq_password_reset_tokens_token_hash") @db.Char(64) @map("token_hash")
+  expiresAt    DateTime        @db.Timestamptz(6) @map("expires_at")
+  usedAt       DateTime?       @db.Timestamptz(6) @map("used_at")
+  requestedIp  String?         @db.Inet @map("requested_ip")
+  purpose      ResetPurpose    @default(SELF_SERVICE)
+  issuedById   String?         @db.Uuid @map("issued_by_id")
+  deliveredVia DeliveryChannel @default(EMAIL) @map("delivered_via")
+  revealedAt   DateTime?       @db.Timestamptz(6) @map("revealed_at")
+  createdAt    DateTime        @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt    DateTime        @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  user         User            @relation("PasswordResetToken_user", fields: [userId], references: [id], onDelete: Restrict)
+  issuedBy     User?           @relation("PasswordResetToken_issuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
+
+  @@index([issuedById], map: "ix_password_reset_tokens_issued_by_id")
+  @@index([userId], map: "ix_password_reset_tokens_user_id")
+  @@map("password_reset_tokens")
+}
+
+model Department {
+  id                               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                             String            @db.VarChar(20)
+  name                             String            @db.VarChar(100)
+  headId                           String?           @db.Uuid @map("head_id")
+  parentId                         String?           @db.Uuid @map("parent_id")
+  isProductTeam                    Boolean           @default(false) @map("is_product_team")
+  defaultKitId                     String?           @db.Uuid @map("default_kit_id")
+  archivedAt                       DateTime?         @db.Timestamptz(6) @map("archived_at")
+  createdAt                        DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                        DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  head                             User?             @relation("Department_head", fields: [headId], references: [id], onDelete: Restrict)
+  parent                           Department?       @relation("Department_parent", fields: [parentId], references: [id], onDelete: Restrict)
+  defaultKit                       Kit?              @relation("Department_defaultKit", fields: [defaultKitId], references: [id], onDelete: Restrict)
+  usersByDepartment                User[]            @relation("User_department")
+  departmentsByParent              Department[]      @relation("Department_parent")
+  kitsByDepartment                 Kit[]             @relation("Kit_department")
+  softwareLicensesByCostDepartment SoftwareLicense[] @relation("SoftwareLicense_costDepartment")
+  licenseSeatsByDepartment         LicenseSeat[]     @relation("LicenseSeat_department")
+  approvalRulesByDepartment        ApprovalRule[]    @relation("ApprovalRule_department")
+  purchaseRequestsByDepartment     PurchaseRequest[] @relation("PurchaseRequest_department")
+  employeeEventsByFromDepartment   EmployeeEvent[]   @relation("EmployeeEvent_fromDepartment")
+  employeeEventsByToDepartment     EmployeeEvent[]   @relation("EmployeeEvent_toDepartment")
+
+  @@index([defaultKitId], map: "ix_departments_default_kit_id")
+  @@index([headId], map: "ix_departments_head_id")
+  @@index([parentId], map: "ix_departments_parent_id")
+  @@map("departments")
+}
+
+model Location {
+  id                                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId                          String?            @db.Uuid @map("parent_id")
+  type                              LocationType
+  name                              String             @db.VarChar(100)
+  code                              String?            @db.VarChar(30)
+  site                              String             @default("HQ") @db.VarChar(60)
+  floorNumber                       Int?               @map("floor_number")
+  path                              String             @db.Text
+  archivedAt                        DateTime?          @db.Timestamptz(6) @map("archived_at")
+  createdAt                         DateTime           @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                         DateTime           @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  parent                            Location?          @relation("Location_parent", fields: [parentId], references: [id], onDelete: Restrict)
+  usersByFloorLocation              User[]             @relation("User_floorLocation")
+  usersByDeskLocation               User[]             @relation("User_deskLocation")
+  locationsByParent                 Location[]         @relation("Location_parent")
+  assetsByLocation                  Asset[]            @relation("Asset_location")
+  assetHistoriesByFromLocation      AssetHistory[]     @relation("AssetHistory_fromLocation")
+  assetHistoriesByToLocation        AssetHistory[]     @relation("AssetHistory_toLocation")
+  assetAuditsByLocation             AssetAudit[]       @relation("AssetAudit_location")
+  assetAuditScansByScannedLocation  AssetAuditScan[]   @relation("AssetAuditScan_scannedLocation")
+  assignmentsByLocation             Assignment[]       @relation("Assignment_location")
+  assetTransfersByFromLocation      AssetTransfer[]    @relation("AssetTransfer_fromLocation")
+  assetTransfersByToLocation        AssetTransfer[]    @relation("AssetTransfer_toLocation")
+  stockLocationsByLocation          StockLocation[]    @relation("StockLocation_location")
+  goodsReceiptLinesByLocation       GoodsReceiptLine[] @relation("GoodsReceiptLine_location")
+  employeeEventsByFromFloorLocation EmployeeEvent[]    @relation("EmployeeEvent_fromFloorLocation")
+  employeeEventsByToFloorLocation   EmployeeEvent[]    @relation("EmployeeEvent_toFloorLocation")
+  employeeEventsByToDeskLocation    EmployeeEvent[]    @relation("EmployeeEvent_toDeskLocation")
+
+  @@index([parentId], map: "ix_locations_parent_id")
+  @@map("locations")
+}
+
+model Category {
+  id                               String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId                         String?                 @db.Uuid @map("parent_id")
+  name                             String                  @db.VarChar(100)
+  kind                             CategoryKind
+  tagPrefix                        String?                 @db.VarChar(6) @map("tag_prefix")
+  usefulLifeMonths                 Int?                    @map("useful_life_months")
+  depreciationMethod               DepreciationMethod      @default(STRAIGHT_LINE) @map("depreciation_method")
+  salvagePercent                   Decimal                 @default(0) @db.Decimal(5,2) @map("salvage_percent")
+  requiresDataWipe                 Boolean                 @default(false) @map("requires_data_wipe")
+  isLoanPoolEligible               Boolean                 @default(false) @map("is_loan_pool_eligible")
+  isDeskBound                      Boolean                 @default(false) @map("is_desk_bound")
+  managedByRoleId                  String?                 @db.Uuid @map("managed_by_role_id")
+  sortOrder                        Int                     @default(0) @map("sort_order")
+  archivedAt                       DateTime?               @db.Timestamptz(6) @map("archived_at")
+  createdAt                        DateTime                @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                        DateTime                @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  parent                           Category?               @relation("Category_parent", fields: [parentId], references: [id], onDelete: Restrict)
+  managedByRole                    Role?                   @relation("Category_managedByRole", fields: [managedByRoleId], references: [id], onDelete: Restrict)
+  categoriesByParent               Category[]              @relation("Category_parent")
+  customFieldDefinitionsByCategory CustomFieldDefinition[] @relation("CustomFieldDefinition_category")
+  itemModelsByCategory             ItemModel[]             @relation("ItemModel_category")
+  softwareLicensesByCategory       SoftwareLicense[]       @relation("SoftwareLicense_category")
+  approvalRulesByCategory          ApprovalRule[]          @relation("ApprovalRule_category")
+  maintenanceSchedulesByCategory   MaintenanceSchedule[]   @relation("MaintenanceSchedule_category")
+  settingsByCategory               Setting[]               @relation("Setting_category")
+
+  @@index([managedByRoleId], map: "ix_categories_managed_by_role_id")
+  @@index([parentId], map: "ix_categories_parent_id")
+  @@map("categories")
+}
+
+model CustomFieldDefinition {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId String            @db.Uuid @map("category_id")
+  target     CustomFieldTarget @default(ASSET)
+  key        String            @db.VarChar(40)
+  label      String            @db.VarChar(80)
+  type       CustomFieldType
+  options    Json?             @db.JsonB
+  required   Boolean           @default(false)
+  helpText   String?           @db.VarChar(200) @map("help_text")
+  sortOrder  Int               @default(0) @map("sort_order")
+  archivedAt DateTime?         @db.Timestamptz(6) @map("archived_at")
+  createdAt  DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt  DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  category   Category          @relation("CustomFieldDefinition_category", fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([categoryId], map: "ix_custom_field_definitions_category_id")
+  @@map("custom_field_definitions")
+}
+
+model ItemModel {
+  id                              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId                      String                @db.Uuid @map("category_id")
+  manufacturer                    String?               @db.VarChar(80)
+  name                            String                @db.VarChar(150)
+  modelNumber                     String?               @db.VarChar(60) @map("model_number")
+  sku                             String?               @db.VarChar(60)
+  unit                            String                @default("pcs") @db.VarChar(20)
+  isSerialised                    Boolean               @default(false) @map("is_serialised")
+  specs                           Json                  @default("{}") @db.JsonB
+  isRequestable                   Boolean               @default(true) @map("is_requestable")
+  reorderPoint                    Decimal?              @db.Decimal(12,3) @map("reorder_point")
+  reorderQuantity                 Decimal?              @db.Decimal(12,3) @map("reorder_quantity")
+  defaultUnitCost                 Decimal?              @db.Decimal(14,2) @map("default_unit_cost")
+  lastUnitPrice                   Decimal?              @db.Decimal(14,2) @map("last_unit_price")
+  lastUnitPriceAt                 DateTime?             @db.Date @map("last_unit_price_at")
+  packSize                        Int                   @default(1) @map("pack_size")
+  purchaseUnit                    String?               @db.VarChar(20) @map("purchase_unit")
+  currency                        String                @default("PKR") @db.Char(3)
+  preferredVendorId               String?               @db.Uuid @map("preferred_vendor_id")
+  isLoanPoolModel                 Boolean               @default(false) @map("is_loan_pool_model")
+  customFields                    Json                  @default("{}") @db.JsonB @map("custom_fields")
+  archivedAt                      DateTime?             @db.Timestamptz(6) @map("archived_at")
+  createdAt                       DateTime              @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                       DateTime              @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  category                        Category              @relation("ItemModel_category", fields: [categoryId], references: [id], onDelete: Restrict)
+  preferredVendor                 Vendor?               @relation("ItemModel_preferredVendor", fields: [preferredVendorId], references: [id], onDelete: Restrict)
+  kitItemsByItemModel             KitItem[]             @relation("KitItem_itemModel")
+  assetsByItemModel               Asset[]               @relation("Asset_itemModel")
+  loanReservationsByItemModel     LoanReservation[]     @relation("LoanReservation_itemModel")
+  stockLevelsByItemModel          StockLevel[]          @relation("StockLevel_itemModel")
+  stockMovementsByItemModel       StockMovement[]       @relation("StockMovement_itemModel")
+  stockCountLinesByItemModel      StockCountLine[]      @relation("StockCountLine_itemModel")
+  stockAdjustmentsByItemModel     StockAdjustment[]     @relation("StockAdjustment_itemModel")
+  requestLinesByItemModel         RequestLine[]         @relation("RequestLine_itemModel")
+  purchaseRequestLinesByItemModel PurchaseRequestLine[] @relation("PurchaseRequestLine_itemModel")
+  purchaseOrderLinesByItemModel   PurchaseOrderLine[]   @relation("PurchaseOrderLine_itemModel")
+
+  @@index([categoryId], map: "ix_item_models_category_id")
+  @@index([preferredVendorId], map: "ix_item_models_preferred_vendor_id")
+  @@map("item_models")
+}
+
+model Vendor {
+  id                           String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                         String                @db.VarChar(150)
+  contactName                  String?               @db.VarChar(100) @map("contact_name")
+  phone                        String?               @db.VarChar(30)
+  email                        String?               @db.VarChar(150)
+  address                      String?               @db.Text
+  taxNumber                    String?               @db.VarChar(30) @map("tax_number")
+  strn                         String?               @db.VarChar(30)
+  withholdingRate              Decimal               @default(0) @db.Decimal(5,2) @map("withholding_rate")
+  paymentTerms                 String?               @db.VarChar(100) @map("payment_terms")
+  isRepairShop                 Boolean               @default(false) @map("is_repair_shop")
+  notes                        String?               @db.Text
+  archivedAt                   DateTime?             @db.Timestamptz(6) @map("archived_at")
+  createdAt                    DateTime              @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                    DateTime              @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  itemModelsByPreferredVendor  ItemModel[]           @relation("ItemModel_preferredVendor")
+  assetsByVendor               Asset[]               @relation("Asset_vendor")
+  softwareLicensesByVendor     SoftwareLicense[]     @relation("SoftwareLicense_vendor")
+  maintenanceTicketsByVendor   MaintenanceTicket[]   @relation("MaintenanceTicket_vendor")
+  maintenanceSchedulesByVendor MaintenanceSchedule[] @relation("MaintenanceSchedule_vendor")
+  purchaseRequestsByVendor     PurchaseRequest[]     @relation("PurchaseRequest_vendor")
+  purchaseQuotesByVendor       PurchaseQuote[]       @relation("PurchaseQuote_vendor")
+  purchaseOrdersByVendor       PurchaseOrder[]       @relation("PurchaseOrder_vendor")
+  vendorReturnsByVendor        VendorReturn[]        @relation("VendorReturn_vendor")
+
+  @@map("vendors")
+}
+
+model Kit {
+  id                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                    String           @db.VarChar(100)
+  description             String?          @db.Text
+  baseKitId               String?          @db.Uuid @map("base_kit_id")
+  departmentId            String?          @db.Uuid @map("department_id")
+  roleId                  String?          @db.Uuid @map("role_id")
+  preApproved             Boolean          @default(true) @map("pre_approved")
+  employmentTypes         EmploymentType[] @default([EMPLOYEE, INTERN, CONTRACTOR, CONSULTANT]) @map("employment_types")
+  archivedAt              DateTime?        @db.Timestamptz(6) @map("archived_at")
+  createdAt               DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt               DateTime         @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  baseKit                 Kit?             @relation("Kit_baseKit", fields: [baseKitId], references: [id], onDelete: Restrict)
+  department              Department?      @relation("Kit_department", fields: [departmentId], references: [id], onDelete: Restrict)
+  role                    Role?            @relation("Kit_role", fields: [roleId], references: [id], onDelete: Restrict)
+  departmentsByDefaultKit Department[]     @relation("Department_defaultKit")
+  kitsByBaseKit           Kit[]            @relation("Kit_baseKit")
+  kitItemsByKit           KitItem[]        @relation("KitItem_kit")
+  employeeEventsByKit     EmployeeEvent[]  @relation("EmployeeEvent_kit")
+
+  @@index([baseKitId], map: "ix_kits_base_kit_id")
+  @@index([departmentId], map: "ix_kits_department_id")
+  @@index([roleId], map: "ix_kits_role_id")
+  @@map("kits")
+}
+
+model KitItem {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kitId             String           @db.Uuid @map("kit_id")
+  itemModelId       String?          @db.Uuid @map("item_model_id")
+  softwareLicenseId String?          @db.Uuid @map("software_license_id")
+  quantity          Int              @default(1)
+  deskBound         Boolean          @default(false) @map("desk_bound")
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt         DateTime         @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  kit               Kit              @relation("KitItem_kit", fields: [kitId], references: [id], onDelete: Restrict)
+  itemModel         ItemModel?       @relation("KitItem_itemModel", fields: [itemModelId], references: [id], onDelete: Restrict)
+  softwareLicense   SoftwareLicense? @relation("KitItem_softwareLicense", fields: [softwareLicenseId], references: [id], onDelete: Restrict)
+
+  @@index([itemModelId], map: "ix_kit_items_item_model_id")
+  @@index([kitId], map: "ix_kit_items_kit_id")
+  @@index([softwareLicenseId], map: "ix_kit_items_software_license_id")
+  @@map("kit_items")
+}
+
+model Asset {
+  id                              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tag                             String                @unique(map: "uq_assets_tag") @db.VarChar(20)
+  serial                          String?               @db.VarChar(80)
+  itemModelId                     String                @db.Uuid @map("item_model_id")
+  status                          AssetStatus           @default(IN_STOCK)
+  condition                       AssetCondition        @default(NEW)
+  locationId                      String?               @db.Uuid @map("location_id")
+  currentHolderId                 String?               @db.Uuid @map("current_holder_id")
+  isLoanPool                      Boolean               @default(false) @map("is_loan_pool")
+  lossReviewPending               Boolean               @default(false) @map("loss_review_pending")
+  disposalPending                 Boolean               @default(false) @map("disposal_pending")
+  pendingDisposalId               String?               @db.Uuid @map("pending_disposal_id")
+  purchaseDate                    DateTime?             @db.Date @map("purchase_date")
+  purchaseCost                    Decimal               @default(0) @db.Decimal(14,2) @map("purchase_cost")
+  taxAmount                       Decimal               @default(0) @db.Decimal(14,2) @map("tax_amount")
+  currency                        String                @default("PKR") @db.Char(3)
+  vendorId                        String?               @db.Uuid @map("vendor_id")
+  invoiceRef                      String?               @db.VarChar(60) @map("invoice_ref")
+  warrantyEnd                     DateTime?             @db.Date @map("warranty_end")
+  inServiceDate                   DateTime?             @db.Date @map("in_service_date")
+  salvageValue                    Decimal               @default(0) @db.Decimal(14,2) @map("salvage_value")
+  usefulLifeMonthsOverride        Int?                  @map("useful_life_months_override")
+  purchaseOrderLineId             String?               @db.Uuid @map("purchase_order_line_id")
+  goodsReceiptLineId              String?               @db.Uuid @map("goods_receipt_line_id")
+  statusChangedAt                 DateTime              @default(now()) @db.Timestamptz(6) @map("status_changed_at")
+  labelPrintedAt                  DateTime?             @db.Timestamptz(6) @map("label_printed_at")
+  labelPrintCount                 Int                   @default(0) @map("label_print_count")
+  notes                           String?               @db.Text
+  customFields                    Json                  @default("{}") @db.JsonB @map("custom_fields")
+  version                         Int                   @default(1)
+  createdAt                       DateTime              @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                       DateTime              @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  itemModel                       ItemModel             @relation("Asset_itemModel", fields: [itemModelId], references: [id], onDelete: Restrict)
+  location                        Location?             @relation("Asset_location", fields: [locationId], references: [id], onDelete: Restrict)
+  currentHolder                   User?                 @relation("Asset_currentHolder", fields: [currentHolderId], references: [id], onDelete: Restrict)
+  pendingDisposal                 Disposal?             @relation("Asset_pendingDisposal", fields: [pendingDisposalId], references: [id], onDelete: Restrict)
+  vendor                          Vendor?               @relation("Asset_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  purchaseOrderLine               PurchaseOrderLine?    @relation("Asset_purchaseOrderLine", fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
+  goodsReceiptLine                GoodsReceiptLine?     @relation("Asset_goodsReceiptLine", fields: [goodsReceiptLineId], references: [id], onDelete: Restrict)
+  assetHistoriesByAsset           AssetHistory[]        @relation("AssetHistory_asset")
+  assetAuditScansByAsset          AssetAuditScan[]      @relation("AssetAuditScan_asset")
+  assignmentsByAsset              Assignment[]          @relation("Assignment_asset")
+  assetTransfersByAsset           AssetTransfer[]       @relation("AssetTransfer_asset")
+  loansByAsset                    Loan[]                @relation("Loan_asset")
+  requestsByAsset                 Request[]             @relation("Request_asset")
+  requestLinesByAsset             RequestLine[]         @relation("RequestLine_asset")
+  maintenanceTicketsByAsset       MaintenanceTicket[]   @relation("MaintenanceTicket_asset")
+  maintenanceTicketsByLoanerAsset MaintenanceTicket[]   @relation("MaintenanceTicket_loanerAsset")
+  maintenanceSchedulesByAsset     MaintenanceSchedule[] @relation("MaintenanceSchedule_asset")
+  disposalsByAsset                Disposal[]            @relation("Disposal_asset")
+  clearanceLinesByAsset           ClearanceLine[]       @relation("ClearanceLine_asset")
+
+  @@index([status, itemModelId], map: "ix_assets_status_item_model_id")
+  @@index([locationId, status], map: "ix_assets_location_id_status")
+  @@index([itemModelId], map: "ix_assets_item_model_id")
+  @@index([goodsReceiptLineId], map: "ix_assets_goods_receipt_line_id")
+  @@index([pendingDisposalId], map: "ix_assets_pending_disposal_id")
+  @@index([purchaseOrderLineId], map: "ix_assets_purchase_order_line_id")
+  @@index([vendorId], map: "ix_assets_vendor_id")
+  @@map("assets")
+}
+
+model AssetHistory {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId        String           @db.Uuid @map("asset_id")
+  eventType      AssetHistoryType @map("event_type")
+  fromStatus     AssetStatus?     @map("from_status")
+  toStatus       AssetStatus?     @map("to_status")
+  fromHolderId   String?          @db.Uuid @map("from_holder_id")
+  toHolderId     String?          @db.Uuid @map("to_holder_id")
+  fromLocationId String?          @db.Uuid @map("from_location_id")
+  toLocationId   String?          @db.Uuid @map("to_location_id")
+  fromCondition  AssetCondition?  @map("from_condition")
+  toCondition    AssetCondition?  @map("to_condition")
+  actorId        String?          @db.Uuid @map("actor_id")
+  reason         String?          @db.VarChar(500)
+  refType        String?          @db.VarChar(40) @map("ref_type")
+  refId          String?          @db.Uuid @map("ref_id")
+  occurredAt     DateTime         @default(now()) @db.Timestamptz(6) @map("occurred_at")
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  asset          Asset            @relation("AssetHistory_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  fromHolder     User?            @relation("AssetHistory_fromHolder", fields: [fromHolderId], references: [id], onDelete: Restrict)
+  toHolder       User?            @relation("AssetHistory_toHolder", fields: [toHolderId], references: [id], onDelete: Restrict)
+  fromLocation   Location?        @relation("AssetHistory_fromLocation", fields: [fromLocationId], references: [id], onDelete: Restrict)
+  toLocation     Location?        @relation("AssetHistory_toLocation", fields: [toLocationId], references: [id], onDelete: Restrict)
+  actor          User?            @relation("AssetHistory_actor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([assetId, occurredAt(sort: Desc)], map: "ix_asset_history_asset_id_occurred_at")
+  @@index([actorId], map: "ix_asset_history_actor_id")
+  @@index([fromHolderId], map: "ix_asset_history_from_holder_id")
+  @@index([fromLocationId], map: "ix_asset_history_from_location_id")
+  @@index([toHolderId], map: "ix_asset_history_to_holder_id")
+  @@index([toLocationId], map: "ix_asset_history_to_location_id")
+  @@map("asset_history")
+}
+
+model AssetAudit {
+  id                          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  locationId                  String           @db.Uuid @map("location_id")
+  status                      AssetAuditStatus @default(OPEN)
+  startedById                 String           @db.Uuid @map("started_by_id")
+  startedAt                   DateTime         @default(now()) @db.Timestamptz(6) @map("started_at")
+  closedById                  String?          @db.Uuid @map("closed_by_id")
+  closedAt                    DateTime?        @db.Timestamptz(6) @map("closed_at")
+  expectedCount               Int              @default(0) @map("expected_count")
+  countedCount                Int              @default(0) @map("counted_count")
+  foundCount                  Int              @default(0) @map("found_count")
+  accuracyPercent             Decimal?         @db.Decimal(5,2) @map("accuracy_percent")
+  note                        String?          @db.Text
+  createdAt                   DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                   DateTime         @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  location                    Location         @relation("AssetAudit_location", fields: [locationId], references: [id], onDelete: Restrict)
+  startedBy                   User             @relation("AssetAudit_startedBy", fields: [startedById], references: [id], onDelete: Restrict)
+  closedBy                    User?            @relation("AssetAudit_closedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  assetAuditScansByAssetAudit AssetAuditScan[] @relation("AssetAuditScan_assetAudit")
+
+  @@index([closedById], map: "ix_asset_audits_closed_by_id")
+  @@index([locationId], map: "ix_asset_audits_location_id")
+  @@index([startedById], map: "ix_asset_audits_started_by_id")
+  @@map("asset_audits")
+}
+
+model AssetAuditScan {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetAuditId      String          @db.Uuid @map("asset_audit_id")
+  scannedTag        String          @db.VarChar(20) @map("scanned_tag")
+  assetId           String?         @db.Uuid @map("asset_id")
+  scannedLocationId String?         @db.Uuid @map("scanned_location_id")
+  result            AuditScanResult
+  scannedById       String          @db.Uuid @map("scanned_by_id")
+  scannedAt         DateTime        @default(now()) @db.Timestamptz(6) @map("scanned_at")
+  clientScanId      String?         @db.VarChar(64) @map("client_scan_id")
+  createdAt         DateTime        @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt         DateTime        @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  assetAudit        AssetAudit      @relation("AssetAuditScan_assetAudit", fields: [assetAuditId], references: [id], onDelete: Restrict)
+  asset             Asset?          @relation("AssetAuditScan_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  scannedLocation   Location?       @relation("AssetAuditScan_scannedLocation", fields: [scannedLocationId], references: [id], onDelete: Restrict)
+  scannedBy         User            @relation("AssetAuditScan_scannedBy", fields: [scannedById], references: [id], onDelete: Restrict)
+
+  @@unique([assetAuditId, scannedTag], map: "uq_asset_audit_scans_asset_audit_id_scanned_tag")
+  @@index([assetAuditId, result], map: "ix_asset_audit_scans_asset_audit_id_result")
+  @@index([assetId], map: "ix_asset_audit_scans_asset_id")
+  @@index([scannedById], map: "ix_asset_audit_scans_scanned_by_id")
+  @@index([scannedLocationId], map: "ix_asset_audit_scans_scanned_location_id")
+  @@map("asset_audit_scans")
+}
+
+model Assignment {
+  id                 String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId            String                 @db.Uuid @map("asset_id")
+  userId             String?                @db.Uuid @map("user_id")
+  locationId         String?                @db.Uuid @map("location_id")
+  assignedById       String                 @db.Uuid @map("assigned_by_id")
+  assignedAt         DateTime               @default(now()) @db.Timestamptz(6) @map("assigned_at")
+  expectedReturnAt   DateTime?              @db.Date @map("expected_return_at")
+  returnedAt         DateTime?              @db.Timestamptz(6) @map("returned_at")
+  closeReason        AssignmentCloseReason? @map("close_reason")
+  receivedById       String?                @db.Uuid @map("received_by_id")
+  conditionOut       AssetCondition         @map("condition_out")
+  conditionIn        AssetCondition?        @map("condition_in")
+  dataWipeMethod     DataWipeMethod?        @map("data_wipe_method")
+  wipedById          String?                @db.Uuid @map("wiped_by_id")
+  wipedAt            DateTime?              @db.Timestamptz(6) @map("wiped_at")
+  voidedAt           DateTime?              @db.Timestamptz(6) @map("voided_at")
+  voidedById         String?                @db.Uuid @map("voided_by_id")
+  voidReason         String?                @db.VarChar(500) @map("void_reason")
+  openedByTransferId String?                @db.Uuid @map("opened_by_transfer_id")
+  closedByTransferId String?                @db.Uuid @map("closed_by_transfer_id")
+  acknowledgedAt     DateTime?              @db.Timestamptz(6) @map("acknowledged_at")
+  requestId          String?                @db.Uuid @map("request_id")
+  loanerForTicketId  String?                @db.Uuid @map("loaner_for_ticket_id")
+  note               String?                @db.Text
+  createdAt          DateTime               @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt          DateTime               @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  asset              Asset                  @relation("Assignment_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  user               User?                  @relation("Assignment_user", fields: [userId], references: [id], onDelete: Restrict)
+  location           Location?              @relation("Assignment_location", fields: [locationId], references: [id], onDelete: Restrict)
+  assignedBy         User                   @relation("Assignment_assignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  receivedBy         User?                  @relation("Assignment_receivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  wipedBy            User?                  @relation("Assignment_wipedBy", fields: [wipedById], references: [id], onDelete: Restrict)
+  voidedBy           User?                  @relation("Assignment_voidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
+  openedByTransfer   AssetTransfer?         @relation("Assignment_openedByTransfer", fields: [openedByTransferId], references: [id], onDelete: Restrict)
+  closedByTransfer   AssetTransfer?         @relation("Assignment_closedByTransfer", fields: [closedByTransferId], references: [id], onDelete: Restrict)
+  request            Request?               @relation("Assignment_request", fields: [requestId], references: [id], onDelete: Restrict)
+  loanerForTicket    MaintenanceTicket?     @relation("Assignment_loanerForTicket", fields: [loanerForTicketId], references: [id], onDelete: Restrict)
+
+  @@index([assetId, assignedAt(sort: Desc)], map: "ix_assignments_asset_id_assigned_at")
+  @@index([assignedById], map: "ix_assignments_assigned_by_id")
+  @@index([closedByTransferId], map: "ix_assignments_closed_by_transfer_id")
+  @@index([loanerForTicketId], map: "ix_assignments_loaner_for_ticket_id")
+  @@index([locationId], map: "ix_assignments_location_id")
+  @@index([openedByTransferId], map: "ix_assignments_opened_by_transfer_id")
+  @@index([receivedById], map: "ix_assignments_received_by_id")
+  @@index([requestId], map: "ix_assignments_request_id")
+  @@index([voidedById], map: "ix_assignments_voided_by_id")
+  @@index([wipedById], map: "ix_assignments_wiped_by_id")
+  @@map("assignments")
+}
+
+model AssetTransfer {
+  id                            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId                       String       @db.Uuid @map("asset_id")
+  kind                          TransferKind
+  fromUserId                    String?      @db.Uuid @map("from_user_id")
+  toUserId                      String?      @db.Uuid @map("to_user_id")
+  fromLocationId                String?      @db.Uuid @map("from_location_id")
+  toLocationId                  String?      @db.Uuid @map("to_location_id")
+  reason                        String       @db.VarChar(500)
+  performedById                 String       @db.Uuid @map("performed_by_id")
+  requestId                     String?      @db.Uuid @map("request_id")
+  bulkBatchId                   String?      @db.Uuid @map("bulk_batch_id")
+  occurredAt                    DateTime     @default(now()) @db.Timestamptz(6) @map("occurred_at")
+  createdAt                     DateTime     @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                     DateTime     @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  asset                         Asset        @relation("AssetTransfer_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  fromUser                      User?        @relation("AssetTransfer_fromUser", fields: [fromUserId], references: [id], onDelete: Restrict)
+  toUser                        User?        @relation("AssetTransfer_toUser", fields: [toUserId], references: [id], onDelete: Restrict)
+  fromLocation                  Location?    @relation("AssetTransfer_fromLocation", fields: [fromLocationId], references: [id], onDelete: Restrict)
+  toLocation                    Location?    @relation("AssetTransfer_toLocation", fields: [toLocationId], references: [id], onDelete: Restrict)
+  performedBy                   User         @relation("AssetTransfer_performedBy", fields: [performedById], references: [id], onDelete: Restrict)
+  request                       Request?     @relation("AssetTransfer_request", fields: [requestId], references: [id], onDelete: Restrict)
+  assignmentsByOpenedByTransfer Assignment[] @relation("Assignment_openedByTransfer")
+  assignmentsByClosedByTransfer Assignment[] @relation("Assignment_closedByTransfer")
+
+  @@index([assetId, occurredAt(sort: Desc)], map: "ix_asset_transfers_asset_id_occurred_at")
+  @@index([bulkBatchId], map: "ix_asset_transfers_bulk_batch_id")
+  @@index([fromLocationId], map: "ix_asset_transfers_from_location_id")
+  @@index([fromUserId], map: "ix_asset_transfers_from_user_id")
+  @@index([performedById], map: "ix_asset_transfers_performed_by_id")
+  @@index([requestId], map: "ix_asset_transfers_request_id")
+  @@index([toLocationId], map: "ix_asset_transfers_to_location_id")
+  @@index([toUserId], map: "ix_asset_transfers_to_user_id")
+  @@map("asset_transfers")
+}
+
+model Loan {
+  id                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId              String           @db.Uuid @map("asset_id")
+  borrowerId           String           @db.Uuid @map("borrower_id")
+  status               LoanStatus       @default(ACTIVE)
+  loanedAt             DateTime         @default(now()) @db.Timestamptz(6) @map("loaned_at")
+  dueAt                DateTime?        @db.Date @map("due_at")
+  extensionCount       Int              @default(0) @map("extension_count")
+  extendedUntil        DateTime?        @db.Date @map("extended_until")
+  returnedAt           DateTime?        @db.Timestamptz(6) @map("returned_at")
+  conditionOut         AssetCondition?  @map("condition_out")
+  conditionIn          AssetCondition?  @map("condition_in")
+  dataWipeMethod       DataWipeMethod?  @map("data_wipe_method")
+  wipedById            String?          @db.Uuid @map("wiped_by_id")
+  wipedAt              DateTime?        @db.Timestamptz(6) @map("wiped_at")
+  lostConfirmedById    String?          @db.Uuid @map("lost_confirmed_by_id")
+  lostConfirmedAt      DateTime?        @db.Timestamptz(6) @map("lost_confirmed_at")
+  issuedById           String           @db.Uuid @map("issued_by_id")
+  receivedById         String?          @db.Uuid @map("received_by_id")
+  overdueStage         Int              @default(0) @map("overdue_stage")
+  reservationId        String?          @db.Uuid @map("reservation_id")
+  requestId            String?          @db.Uuid @map("request_id")
+  note                 String?          @db.Text
+  createdAt            DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt            DateTime         @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  asset                Asset            @relation("Loan_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  borrower             User             @relation("Loan_borrower", fields: [borrowerId], references: [id], onDelete: Restrict)
+  wipedBy              User?            @relation("Loan_wipedBy", fields: [wipedById], references: [id], onDelete: Restrict)
+  lostConfirmedBy      User?            @relation("Loan_lostConfirmedBy", fields: [lostConfirmedById], references: [id], onDelete: Restrict)
+  issuedBy             User             @relation("Loan_issuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
+  receivedBy           User?            @relation("Loan_receivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  reservation          LoanReservation? @relation("Loan_reservation", fields: [reservationId], references: [id], onDelete: Restrict)
+  request              Request?         @relation("Loan_request", fields: [requestId], references: [id], onDelete: Restrict)
+  clearanceLinesByLoan ClearanceLine[]  @relation("ClearanceLine_loan")
+
+  @@index([borrowerId, status], map: "ix_loans_borrower_id_status")
+  @@index([assetId], map: "ix_loans_asset_id")
+  @@index([issuedById], map: "ix_loans_issued_by_id")
+  @@index([lostConfirmedById], map: "ix_loans_lost_confirmed_by_id")
+  @@index([receivedById], map: "ix_loans_received_by_id")
+  @@index([requestId], map: "ix_loans_request_id")
+  @@index([reservationId], map: "ix_loans_reservation_id")
+  @@index([wipedById], map: "ix_loans_wiped_by_id")
+  @@map("loans")
+}
+
+model LoanReservation {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String            @db.Uuid @map("user_id")
+  itemModelId        String            @db.Uuid @map("item_model_id")
+  status             ReservationStatus @default(WAITING)
+  queuedAt           DateTime          @default(now()) @db.Timestamptz(6) @map("queued_at")
+  neededFrom         DateTime?         @db.Date @map("needed_from")
+  neededUntil        DateTime?         @db.Date @map("needed_until")
+  expiresAt          DateTime?         @db.Timestamptz(6) @map("expires_at")
+  requestId          String?           @db.Uuid @map("request_id")
+  note               String?           @db.Text
+  createdAt          DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt          DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  user               User              @relation("LoanReservation_user", fields: [userId], references: [id], onDelete: Restrict)
+  itemModel          ItemModel         @relation("LoanReservation_itemModel", fields: [itemModelId], references: [id], onDelete: Restrict)
+  request            Request?          @relation("LoanReservation_request", fields: [requestId], references: [id], onDelete: Restrict)
+  loansByReservation Loan[]            @relation("Loan_reservation")
+
+  @@index([itemModelId], map: "ix_loan_reservations_item_model_id")
+  @@index([requestId], map: "ix_loan_reservations_request_id")
+  @@index([userId], map: "ix_loan_reservations_user_id")
+  @@map("loan_reservations")
+}
+
+model StockLocation {
+  id                              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                            String            @db.VarChar(100)
+  kind                            StockLocationKind
+  locationId                      String?           @db.Uuid @map("location_id")
+  responsiblePersonId             String?           @db.Uuid @map("responsible_person_id")
+  responsibleName                 String?           @db.VarChar(100) @map("responsible_name")
+  archivedAt                      DateTime?         @db.Timestamptz(6) @map("archived_at")
+  createdAt                       DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                       DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  location                        Location?         @relation("StockLocation_location", fields: [locationId], references: [id], onDelete: Restrict)
+  responsiblePerson               User?             @relation("StockLocation_responsiblePerson", fields: [responsiblePersonId], references: [id], onDelete: Restrict)
+  stockLevelsByStockLocation      StockLevel[]      @relation("StockLevel_stockLocation")
+  stockMovementsByStockLocation   StockMovement[]   @relation("StockMovement_stockLocation")
+  stockCountsByStockLocation      StockCount[]      @relation("StockCount_stockLocation")
+  stockAdjustmentsByStockLocation StockAdjustment[] @relation("StockAdjustment_stockLocation")
+  goodsReceiptsByStockLocation    GoodsReceipt[]    @relation("GoodsReceipt_stockLocation")
+
+  @@index([locationId], map: "ix_stock_locations_location_id")
+  @@index([responsiblePersonId], map: "ix_stock_locations_responsible_person_id")
+  @@map("stock_locations")
+}
+
+model StockLevel {
+  id                                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itemModelId                        String            @db.Uuid @map("item_model_id")
+  stockLocationId                    String            @db.Uuid @map("stock_location_id")
+  quantity                           Decimal           @default(0) @db.Decimal(12,3)
+  reorderPoint                       Decimal?          @db.Decimal(12,3) @map("reorder_point")
+  lowStockNotifiedAt                 DateTime?         @db.Timestamptz(6) @map("low_stock_notified_at")
+  createdAt                          DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                          DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  itemModel                          ItemModel         @relation("StockLevel_itemModel", fields: [itemModelId], references: [id], onDelete: Restrict)
+  stockLocation                      StockLocation     @relation("StockLevel_stockLocation", fields: [stockLocationId], references: [id], onDelete: Restrict)
+  purchaseRequestsBySourceStockLevel PurchaseRequest[] @relation("PurchaseRequest_sourceStockLevel")
+
+  @@unique([itemModelId, stockLocationId], map: "uq_stock_levels_item_model_id_stock_location_id")
+  @@index([stockLocationId], map: "ix_stock_levels_stock_location_id")
+  @@map("stock_levels")
+}
+
+model StockMovement {
+  id                                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itemModelId                        String            @db.Uuid @map("item_model_id")
+  stockLocationId                    String            @db.Uuid @map("stock_location_id")
+  type                               StockMovementType
+  quantity                           Decimal           @db.Decimal(12,3)
+  balanceAfter                       Decimal           @db.Decimal(12,3) @map("balance_after")
+  unitCost                           Decimal?          @db.Decimal(14,2) @map("unit_cost")
+  currency                           String            @default("PKR") @db.Char(3)
+  reasonCode                         AdjustmentReason? @map("reason_code")
+  reference                          String?           @db.VarChar(120)
+  counterpartId                      String?           @db.Uuid @map("counterpart_id")
+  reversesMovementId                 String?           @db.Uuid @map("reverses_movement_id")
+  goodsReceiptLineId                 String?           @db.Uuid @map("goods_receipt_line_id")
+  stockCountLineId                   String?           @db.Uuid @map("stock_count_line_id")
+  stockAdjustmentId                  String?           @db.Uuid @map("stock_adjustment_id")
+  requestId                          String?           @db.Uuid @map("request_id")
+  approvalId                         String?           @db.Uuid @map("approval_id")
+  performedById                      String            @db.Uuid @map("performed_by_id")
+  recipientUserId                    String?           @db.Uuid @map("recipient_user_id")
+  recipientName                      String?           @db.VarChar(100) @map("recipient_name")
+  occurredAt                         DateTime          @default(now()) @db.Timestamptz(6) @map("occurred_at")
+  note                               String?           @db.Text
+  createdAt                          DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                          DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  itemModel                          ItemModel         @relation("StockMovement_itemModel", fields: [itemModelId], references: [id], onDelete: Restrict)
+  stockLocation                      StockLocation     @relation("StockMovement_stockLocation", fields: [stockLocationId], references: [id], onDelete: Restrict)
+  counterpart                        StockMovement?    @relation("StockMovement_counterpart", fields: [counterpartId], references: [id], onDelete: Restrict)
+  reversesMovement                   StockMovement?    @relation("StockMovement_reversesMovement", fields: [reversesMovementId], references: [id], onDelete: Restrict)
+  goodsReceiptLine                   GoodsReceiptLine? @relation("StockMovement_goodsReceiptLine", fields: [goodsReceiptLineId], references: [id], onDelete: Restrict)
+  stockCountLine                     StockCountLine?   @relation("StockMovement_stockCountLine", fields: [stockCountLineId], references: [id], onDelete: Restrict)
+  stockAdjustment                    StockAdjustment?  @relation("StockMovement_stockAdjustment", fields: [stockAdjustmentId], references: [id], onDelete: Restrict)
+  request                            Request?          @relation("StockMovement_request", fields: [requestId], references: [id], onDelete: Restrict)
+  approval                           Approval?         @relation("StockMovement_approval", fields: [approvalId], references: [id], onDelete: Restrict)
+  performedBy                        User              @relation("StockMovement_performedBy", fields: [performedById], references: [id], onDelete: Restrict)
+  recipientUser                      User?             @relation("StockMovement_recipientUser", fields: [recipientUserId], references: [id], onDelete: Restrict)
+  stockMovementsByCounterpart        StockMovement[]   @relation("StockMovement_counterpart")
+  stockMovementsByReversesMovement   StockMovement[]   @relation("StockMovement_reversesMovement")
+  stockAdjustmentsByReversesMovement StockAdjustment[] @relation("StockAdjustment_reversesMovement")
+
+  @@index([itemModelId, stockLocationId, occurredAt(sort: Desc)], map: "ix_stock_movements_item_model_id_stock_location_id_occurred_at")
+  @@index([goodsReceiptLineId], map: "ix_stock_movements_goods_receipt_line_id")
+  @@index([requestId], map: "ix_stock_movements_request_id")
+  @@index([approvalId], map: "ix_stock_movements_approval_id")
+  @@index([counterpartId], map: "ix_stock_movements_counterpart_id")
+  @@index([performedById], map: "ix_stock_movements_performed_by_id")
+  @@index([recipientUserId], map: "ix_stock_movements_recipient_user_id")
+  @@index([reversesMovementId], map: "ix_stock_movements_reverses_movement_id")
+  @@index([stockAdjustmentId], map: "ix_stock_movements_stock_adjustment_id")
+  @@index([stockCountLineId], map: "ix_stock_movements_stock_count_line_id")
+  @@index([stockLocationId], map: "ix_stock_movements_stock_location_id")
+  @@map("stock_movements")
+}
+
+model StockCount {
+  id                          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stockLocationId             String           @db.Uuid @map("stock_location_id")
+  periodMonth                 DateTime         @default(dbgenerated("(date_trunc('month'::text, now()))::date")) @db.Date @map("period_month")
+  status                      StockCountStatus @default(OPEN)
+  countedById                 String           @db.Uuid @map("counted_by_id")
+  startedAt                   DateTime         @default(now()) @db.Timestamptz(6) @map("started_at")
+  submittedAt                 DateTime?        @db.Timestamptz(6) @map("submitted_at")
+  appliedAt                   DateTime?        @db.Timestamptz(6) @map("applied_at")
+  note                        String?          @db.Text
+  createdAt                   DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                   DateTime         @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  stockLocation               StockLocation    @relation("StockCount_stockLocation", fields: [stockLocationId], references: [id], onDelete: Restrict)
+  countedBy                   User             @relation("StockCount_countedBy", fields: [countedById], references: [id], onDelete: Restrict)
+  stockCountLinesByStockCount StockCountLine[] @relation("StockCountLine_stockCount")
+
+  @@index([countedById], map: "ix_stock_counts_counted_by_id")
+  @@index([stockLocationId], map: "ix_stock_counts_stock_location_id")
+  @@map("stock_counts")
+}
+
+model StockCountLine {
+  id                               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  stockCountId                     String            @db.Uuid @map("stock_count_id")
+  itemModelId                      String            @db.Uuid @map("item_model_id")
+  expectedQty                      Decimal           @db.Decimal(12,3) @map("expected_qty")
+  countedQty                       Decimal?          @db.Decimal(12,3) @map("counted_qty")
+  variance                         Decimal?          @db.Decimal(12,3)
+  reasonCode                       AdjustmentReason? @map("reason_code")
+  note                             String?           @db.Text
+  createdAt                        DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                        DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  stockCount                       StockCount        @relation("StockCountLine_stockCount", fields: [stockCountId], references: [id], onDelete: Restrict)
+  itemModel                        ItemModel         @relation("StockCountLine_itemModel", fields: [itemModelId], references: [id], onDelete: Restrict)
+  stockMovementsByStockCountLine   StockMovement[]   @relation("StockMovement_stockCountLine")
+  stockAdjustmentsByStockCountLine StockAdjustment[] @relation("StockAdjustment_stockCountLine")
+
+  @@unique([stockCountId, itemModelId], map: "uq_stock_count_lines_stock_count_id_item_model_id")
+  @@index([itemModelId], map: "ix_stock_count_lines_item_model_id")
+  @@map("stock_count_lines")
+}
+
+model StockAdjustment {
+  id                              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number                          Int                   @unique(map: "uq_stock_adjustments_number") @default(autoincrement())
+  stockLocationId                 String                @db.Uuid @map("stock_location_id")
+  itemModelId                     String                @db.Uuid @map("item_model_id")
+  delta                           Decimal               @db.Decimal(12,3)
+  reasonCode                      AdjustmentReason      @map("reason_code")
+  reversesMovementId              String?               @db.Uuid @map("reverses_movement_id")
+  valueAmount                     Decimal               @default(0) @db.Decimal(14,2) @map("value_amount")
+  percentOfLevel                  Decimal               @default(0) @db.Decimal(7,2) @map("percent_of_level")
+  status                          StockAdjustmentStatus @default(PENDING_APPROVAL)
+  requestedById                   String                @db.Uuid @map("requested_by_id")
+  decidedById                     String?               @db.Uuid @map("decided_by_id")
+  decidedAt                       DateTime?             @db.Timestamptz(6) @map("decided_at")
+  appliedAt                       DateTime?             @db.Timestamptz(6) @map("applied_at")
+  stockCountLineId                String?               @db.Uuid @map("stock_count_line_id")
+  rejectionReason                 String?               @db.Text @map("rejection_reason")
+  note                            String?               @db.Text
+  createdAt                       DateTime              @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                       DateTime              @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  stockLocation                   StockLocation         @relation("StockAdjustment_stockLocation", fields: [stockLocationId], references: [id], onDelete: Restrict)
+  itemModel                       ItemModel             @relation("StockAdjustment_itemModel", fields: [itemModelId], references: [id], onDelete: Restrict)
+  reversesMovement                StockMovement?        @relation("StockAdjustment_reversesMovement", fields: [reversesMovementId], references: [id], onDelete: Restrict)
+  requestedBy                     User                  @relation("StockAdjustment_requestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy                       User?                 @relation("StockAdjustment_decidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  stockCountLine                  StockCountLine?       @relation("StockAdjustment_stockCountLine", fields: [stockCountLineId], references: [id], onDelete: Restrict)
+  stockMovementsByStockAdjustment StockMovement[]       @relation("StockMovement_stockAdjustment")
+
+  @@index([decidedById], map: "ix_stock_adjustments_decided_by_id")
+  @@index([itemModelId], map: "ix_stock_adjustments_item_model_id")
+  @@index([requestedById], map: "ix_stock_adjustments_requested_by_id")
+  @@index([reversesMovementId], map: "ix_stock_adjustments_reverses_movement_id")
+  @@index([stockCountLineId], map: "ix_stock_adjustments_stock_count_line_id")
+  @@index([stockLocationId], map: "ix_stock_adjustments_stock_location_id")
+  @@map("stock_adjustments")
+}
+
+model SoftwareLicense {
+  id                                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                                  String                @db.VarChar(120)
+  vendorId                              String?               @db.Uuid @map("vendor_id")
+  categoryId                            String                @db.Uuid @map("category_id")
+  licenseType                           LicenseType           @default(PER_SEAT) @map("license_type")
+  seatsBought                           Int                   @map("seats_bought")
+  seatsAssigned                         Int                   @default(0) @map("seats_assigned")
+  costPerSeat                           Decimal               @db.Decimal(14,2) @map("cost_per_seat")
+  currency                              String                @default("PKR") @db.Char(3)
+  exchangeRateToPkr                     Decimal               @default(1) @db.Decimal(12,6) @map("exchange_rate_to_pkr")
+  exchangeRateDate                      DateTime?             @db.Date @map("exchange_rate_date")
+  billingCycle                          BillingCycle          @default(MONTHLY) @map("billing_cycle")
+  startDate                             DateTime              @db.Date @map("start_date")
+  renewalDate                           DateTime?             @db.Date @map("renewal_date")
+  autoRenew                             Boolean               @default(true) @map("auto_renew")
+  status                                LicenseStatus         @default(ACTIVE)
+  ownerId                               String?               @db.Uuid @map("owner_id")
+  costDepartmentId                      String?               @db.Uuid @map("cost_department_id")
+  adminAccount                          String?               @db.VarChar(150) @map("admin_account")
+  notes                                 String?               @db.Text
+  customFields                          Json                  @default("{}") @db.JsonB @map("custom_fields")
+  version                               Int                   @default(1)
+  archivedAt                            DateTime?             @db.Timestamptz(6) @map("archived_at")
+  createdAt                             DateTime              @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                             DateTime              @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  vendor                                Vendor?               @relation("SoftwareLicense_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  category                              Category              @relation("SoftwareLicense_category", fields: [categoryId], references: [id], onDelete: Restrict)
+  owner                                 User?                 @relation("SoftwareLicense_owner", fields: [ownerId], references: [id], onDelete: Restrict)
+  costDepartment                        Department?           @relation("SoftwareLicense_costDepartment", fields: [costDepartmentId], references: [id], onDelete: Restrict)
+  kitItemsBySoftwareLicense             KitItem[]             @relation("KitItem_softwareLicense")
+  licenseSeatsByLicense                 LicenseSeat[]         @relation("LicenseSeat_license")
+  licenseRenewalsByLicense              LicenseRenewal[]      @relation("LicenseRenewal_license")
+  requestLinesBySoftwareLicense         RequestLine[]         @relation("RequestLine_softwareLicense")
+  purchaseRequestLinesBySoftwareLicense PurchaseRequestLine[] @relation("PurchaseRequestLine_softwareLicense")
+  purchaseOrderLinesBySoftwareLicense   PurchaseOrderLine[]   @relation("PurchaseOrderLine_softwareLicense")
+
+  @@index([categoryId], map: "ix_software_licenses_category_id")
+  @@index([costDepartmentId], map: "ix_software_licenses_cost_department_id")
+  @@index([ownerId], map: "ix_software_licenses_owner_id")
+  @@index([vendorId], map: "ix_software_licenses_vendor_id")
+  @@map("software_licenses")
+}
+
+model LicenseSeat {
+  id                          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  licenseId                   String           @db.Uuid @map("license_id")
+  userId                      String?          @db.Uuid @map("user_id")
+  departmentId                String?          @db.Uuid @map("department_id")
+  assignedById                String           @db.Uuid @map("assigned_by_id")
+  assignedAt                  DateTime         @default(now()) @db.Timestamptz(6) @map("assigned_at")
+  revokedAt                   DateTime?        @db.Timestamptz(6) @map("revoked_at")
+  revokedById                 String?          @db.Uuid @map("revoked_by_id")
+  accessGrantedAt             DateTime?        @db.Timestamptz(6) @map("access_granted_at")
+  accessRemovedAt             DateTime?        @db.Timestamptz(6) @map("access_removed_at")
+  requestId                   String?          @db.Uuid @map("request_id")
+  lastUsedAt                  DateTime?        @db.Timestamptz(6) @map("last_used_at")
+  lastUsedSource              SeatUsageSource? @map("last_used_source")
+  reclaimNoticeAt             DateTime?        @db.Timestamptz(6) @map("reclaim_notice_at")
+  reclaimRepliedAt            DateTime?        @db.Timestamptz(6) @map("reclaim_replied_at")
+  reclaimReply                String?          @db.VarChar(300) @map("reclaim_reply")
+  reclaimTaskAt               DateTime?        @db.Timestamptz(6) @map("reclaim_task_at")
+  note                        String?          @db.Text
+  createdAt                   DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                   DateTime         @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  license                     SoftwareLicense  @relation("LicenseSeat_license", fields: [licenseId], references: [id], onDelete: Restrict)
+  user                        User?            @relation("LicenseSeat_user", fields: [userId], references: [id], onDelete: Restrict)
+  department                  Department?      @relation("LicenseSeat_department", fields: [departmentId], references: [id], onDelete: Restrict)
+  assignedBy                  User             @relation("LicenseSeat_assignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  revokedBy                   User?            @relation("LicenseSeat_revokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+  request                     Request?         @relation("LicenseSeat_request", fields: [requestId], references: [id], onDelete: Restrict)
+  clearanceLinesByLicenseSeat ClearanceLine[]  @relation("ClearanceLine_licenseSeat")
+
+  @@index([assignedById], map: "ix_license_seats_assigned_by_id")
+  @@index([departmentId], map: "ix_license_seats_department_id")
+  @@index([requestId], map: "ix_license_seats_request_id")
+  @@index([revokedById], map: "ix_license_seats_revoked_by_id")
+  @@map("license_seats")
+}
+
+model LicenseRenewal {
+  id                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  licenseId           String          @db.Uuid @map("license_id")
+  status              RenewalStatus   @default(PENDING_APPROVAL)
+  previousRenewalDate DateTime?       @db.Date @map("previous_renewal_date")
+  newRenewalDate      DateTime        @db.Date @map("new_renewal_date")
+  seatsBought         Int             @map("seats_bought")
+  costPerSeat         Decimal         @db.Decimal(14,2) @map("cost_per_seat")
+  currency            String          @default("PKR") @db.Char(3)
+  exchangeRateToPkr   Decimal         @default(1) @db.Decimal(12,6) @map("exchange_rate_to_pkr")
+  exchangeRateDate    DateTime        @db.Date @map("exchange_rate_date")
+  annualCostPkr       Decimal         @db.Decimal(14,2) @map("annual_cost_pkr")
+  requiresApproval    Boolean         @default(false) @map("requires_approval")
+  requestedById       String          @db.Uuid @map("requested_by_id")
+  decidedById         String?         @db.Uuid @map("decided_by_id")
+  decidedAt           DateTime?       @db.Timestamptz(6) @map("decided_at")
+  rejectionReason     String?         @db.Text @map("rejection_reason")
+  appliedAt           DateTime?       @db.Timestamptz(6) @map("applied_at")
+  autoRenewed         Boolean         @default(false) @map("auto_renewed")
+  reviewedAt          DateTime?       @db.Timestamptz(6) @map("reviewed_at")
+  reviewedById        String?         @db.Uuid @map("reviewed_by_id")
+  note                String?         @db.Text
+  createdAt           DateTime        @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt           DateTime        @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  license             SoftwareLicense @relation("LicenseRenewal_license", fields: [licenseId], references: [id], onDelete: Restrict)
+  requestedBy         User            @relation("LicenseRenewal_requestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy           User?           @relation("LicenseRenewal_decidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  reviewedBy          User?           @relation("LicenseRenewal_reviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@index([licenseId, createdAt(sort: Desc)], map: "ix_license_renewals_license_id_created_at")
+  @@index([decidedById], map: "ix_license_renewals_decided_by_id")
+  @@index([requestedById], map: "ix_license_renewals_requested_by_id")
+  @@index([reviewedById], map: "ix_license_renewals_reviewed_by_id")
+  @@map("license_renewals")
+}
+
+model RequestType {
+  id                         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                       String          @db.VarChar(40)
+  name                       String          @db.VarChar(100)
+  kind                       RequestKind
+  approvalSubject            ApprovalSubject @default(REQUEST) @map("approval_subject")
+  formSchema                 Json            @default("[]") @db.JsonB @map("form_schema")
+  requiresApproval           Boolean         @default(true) @map("requires_approval")
+  approvalRuleId             String?         @db.Uuid @map("approval_rule_id")
+  allowUrgent                Boolean         @default(true) @map("allow_urgent")
+  description                String?         @db.Text
+  archivedAt                 DateTime?       @db.Timestamptz(6) @map("archived_at")
+  createdAt                  DateTime        @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                  DateTime        @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  approvalRule               ApprovalRule?   @relation("RequestType_approvalRule", fields: [approvalRuleId], references: [id], onDelete: Restrict)
+  requestsByRequestType      Request[]       @relation("Request_requestType")
+  approvalRulesByRequestType ApprovalRule[]  @relation("ApprovalRule_requestType")
+
+  @@index([approvalRuleId], map: "ix_request_types_approval_rule_id")
+  @@map("request_types")
+}
+
+model Request {
+  id                          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number                      Int                 @unique(map: "uq_requests_number") @default(autoincrement())
+  requestTypeId               String              @db.Uuid @map("request_type_id")
+  kind                        RequestKind
+  status                      RequestStatus       @default(DRAFT)
+  requesterId                 String              @db.Uuid @map("requester_id")
+  beneficiaryId               String?             @db.Uuid @map("beneficiary_id")
+  createdById                 String              @db.Uuid @map("created_by_id")
+  reason                      String              @db.Text
+  urgent                      Boolean             @default(false)
+  urgentReason                String?             @db.Text @map("urgent_reason")
+  fulfilledBeforeApproval     Boolean             @default(false) @map("fulfilled_before_approval")
+  assetId                     String?             @db.Uuid @map("asset_id")
+  employeeEventId             String?             @db.Uuid @map("employee_event_id")
+  estimatedValue              Decimal             @default(0) @db.Decimal(14,2) @map("estimated_value")
+  currency                    String              @default("PKR") @db.Char(3)
+  currentStep                 Int                 @default(0) @map("current_step")
+  formData                    Json                @default("{}") @db.JsonB @map("form_data")
+  rejectionReason             String?             @db.Text @map("rejection_reason")
+  submittedAt                 DateTime?           @db.Timestamptz(6) @map("submitted_at")
+  decidedAt                   DateTime?           @db.Timestamptz(6) @map("decided_at")
+  completedAt                 DateTime?           @db.Timestamptz(6) @map("completed_at")
+  cancelledAt                 DateTime?           @db.Timestamptz(6) @map("cancelled_at")
+  cancelledById               String?             @db.Uuid @map("cancelled_by_id")
+  cancelReason                String?             @db.VarChar(1000) @map("cancel_reason")
+  overriddenById              String?             @db.Uuid @map("overridden_by_id")
+  overrideReason              String?             @db.Text @map("override_reason")
+  overriddenAt                DateTime?           @db.Timestamptz(6) @map("overridden_at")
+  version                     Int                 @default(1)
+  createdAt                   DateTime            @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                   DateTime            @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  requestType                 RequestType         @relation("Request_requestType", fields: [requestTypeId], references: [id], onDelete: Restrict)
+  requester                   User                @relation("Request_requester", fields: [requesterId], references: [id], onDelete: Restrict)
+  beneficiary                 User?               @relation("Request_beneficiary", fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  createdBy                   User                @relation("Request_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
+  asset                       Asset?              @relation("Request_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  employeeEvent               EmployeeEvent?      @relation("Request_employeeEvent", fields: [employeeEventId], references: [id], onDelete: Restrict)
+  cancelledBy                 User?               @relation("Request_cancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  overriddenBy                User?               @relation("Request_overriddenBy", fields: [overriddenById], references: [id], onDelete: Restrict)
+  assignmentsByRequest        Assignment[]        @relation("Assignment_request")
+  assetTransfersByRequest     AssetTransfer[]     @relation("AssetTransfer_request")
+  loansByRequest              Loan[]              @relation("Loan_request")
+  loanReservationsByRequest   LoanReservation[]   @relation("LoanReservation_request")
+  stockMovementsByRequest     StockMovement[]     @relation("StockMovement_request")
+  licenseSeatsByRequest       LicenseSeat[]       @relation("LicenseSeat_request")
+  requestLinesByRequest       RequestLine[]       @relation("RequestLine_request")
+  commentsByRequest           Comment[]           @relation("Comment_request")
+  maintenanceTicketsByRequest MaintenanceTicket[] @relation("MaintenanceTicket_request")
+  purchaseRequestsByRequest   PurchaseRequest[]   @relation("PurchaseRequest_request")
+
+  @@index([requesterId, status, createdAt(sort: Desc)], map: "ix_requests_requester_id_status_created_at")
+  @@index([status, urgent, createdAt], map: "ix_requests_status_urgent_created_at")
+  @@index([employeeEventId], map: "ix_requests_employee_event_id")
+  @@index([assetId], map: "ix_requests_asset_id")
+  @@index([beneficiaryId], map: "ix_requests_beneficiary_id")
+  @@index([cancelledById], map: "ix_requests_cancelled_by_id")
+  @@index([createdById], map: "ix_requests_created_by_id")
+  @@index([overriddenById], map: "ix_requests_overridden_by_id")
+  @@index([requestTypeId], map: "ix_requests_request_type_id")
+  @@map("requests")
+}
+
+model RequestLine {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId         String            @db.Uuid @map("request_id")
+  itemModelId       String?           @db.Uuid @map("item_model_id")
+  softwareLicenseId String?           @db.Uuid @map("software_license_id")
+  assetId           String?           @db.Uuid @map("asset_id")
+  quantity          Decimal           @default(1) @db.Decimal(12,3)
+  estimatedUnitCost Decimal           @default(0) @db.Decimal(14,2) @map("estimated_unit_cost")
+  fulfilledQuantity Decimal           @default(0) @db.Decimal(12,3) @map("fulfilled_quantity")
+  returnStatus      ReturnLineStatus? @map("return_status")
+  note              String?           @db.Text
+  createdAt         DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt         DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  request           Request           @relation("RequestLine_request", fields: [requestId], references: [id], onDelete: Restrict)
+  itemModel         ItemModel?        @relation("RequestLine_itemModel", fields: [itemModelId], references: [id], onDelete: Restrict)
+  softwareLicense   SoftwareLicense?  @relation("RequestLine_softwareLicense", fields: [softwareLicenseId], references: [id], onDelete: Restrict)
+  asset             Asset?            @relation("RequestLine_asset", fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@index([assetId], map: "ix_request_lines_asset_id")
+  @@index([itemModelId], map: "ix_request_lines_item_model_id")
+  @@index([requestId], map: "ix_request_lines_request_id")
+  @@index([softwareLicenseId], map: "ix_request_lines_software_license_id")
+  @@map("request_lines")
+}
+
+model Comment {
+  id        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId String?            @db.Uuid @map("request_id")
+  ticketId  String?            @db.Uuid @map("ticket_id")
+  authorId  String             @db.Uuid @map("author_id")
+  body      String             @db.VarChar(2000)
+  createdAt DateTime           @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt DateTime           @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  request   Request?           @relation("Comment_request", fields: [requestId], references: [id], onDelete: Restrict)
+  ticket    MaintenanceTicket? @relation("Comment_ticket", fields: [ticketId], references: [id], onDelete: Restrict)
+  author    User               @relation("Comment_author", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, createdAt], map: "ix_comments_request_id_created_at")
+  @@index([ticketId, createdAt], map: "ix_comments_ticket_id_created_at")
+  @@index([authorId], map: "ix_comments_author_id")
+  @@map("comments")
+}
+
+model ApprovalRule {
+  id                         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                       String             @db.VarChar(120)
+  subject                    ApprovalSubject
+  requestTypeId              String?            @db.Uuid @map("request_type_id")
+  categoryId                 String?            @db.Uuid @map("category_id")
+  departmentId               String?            @db.Uuid @map("department_id")
+  minAmount                  Decimal?           @db.Decimal(14,2) @map("min_amount")
+  maxAmount                  Decimal?           @db.Decimal(14,2) @map("max_amount")
+  isAdditive                 Boolean            @default(false) @map("is_additive")
+  priority                   Int                @default(100)
+  active                     Boolean            @default(true)
+  archivedAt                 DateTime?          @db.Timestamptz(6) @map("archived_at")
+  createdAt                  DateTime           @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                  DateTime           @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  requestType                RequestType?       @relation("ApprovalRule_requestType", fields: [requestTypeId], references: [id], onDelete: Restrict)
+  category                   Category?          @relation("ApprovalRule_category", fields: [categoryId], references: [id], onDelete: Restrict)
+  department                 Department?        @relation("ApprovalRule_department", fields: [departmentId], references: [id], onDelete: Restrict)
+  requestTypesByApprovalRule RequestType[]      @relation("RequestType_approvalRule")
+  approvalRuleStepsByRule    ApprovalRuleStep[] @relation("ApprovalRuleStep_rule")
+  approvalsByRule            Approval[]         @relation("Approval_rule")
+
+  @@index([categoryId], map: "ix_approval_rules_category_id")
+  @@index([departmentId], map: "ix_approval_rules_department_id")
+  @@index([requestTypeId], map: "ix_approval_rules_request_type_id")
+  @@map("approval_rules")
+}
+
+model ApprovalRuleStep {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ruleId       String       @db.Uuid @map("rule_id")
+  stepOrder    Int          @map("step_order")
+  approverType ApproverType @map("approver_type")
+  roleId       String?      @db.Uuid @map("role_id")
+  userId       String?      @db.Uuid @map("user_id")
+  positionKey  PositionKey? @map("position_key")
+  createdAt    DateTime     @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt    DateTime     @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  rule         ApprovalRule @relation("ApprovalRuleStep_rule", fields: [ruleId], references: [id], onDelete: Restrict)
+  role         Role?        @relation("ApprovalRuleStep_role", fields: [roleId], references: [id], onDelete: Restrict)
+  user         User?        @relation("ApprovalRuleStep_user", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([ruleId, stepOrder], map: "uq_approval_rule_steps_rule_id_step_order")
+  @@index([roleId], map: "ix_approval_rule_steps_role_id")
+  @@index([userId], map: "ix_approval_rule_steps_user_id")
+  @@map("approval_rule_steps")
+}
+
+model Approval {
+  id                          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectType                 ApprovalSubject @map("subject_type")
+  subjectId                   String          @db.Uuid @map("subject_id")
+  stepOrder                   Int             @map("step_order")
+  attempt                     Int             @default(1)
+  ruleId                      String?         @db.Uuid @map("rule_id")
+  approverType                ApproverType    @map("approver_type")
+  approverId                  String          @db.Uuid @map("approver_id")
+  status                      ApprovalStatus  @default(PENDING)
+  decidedById                 String?         @db.Uuid @map("decided_by_id")
+  delegationId                String?         @db.Uuid @map("delegation_id")
+  comment                     String?         @db.Text
+  skipReason                  String?         @db.VarChar(60) @map("skip_reason")
+  escalatedFromId             String?         @db.Uuid @map("escalated_from_id")
+  amountSnapshot              Decimal?        @db.Decimal(14,2) @map("amount_snapshot")
+  activatedAt                 DateTime?       @db.Timestamptz(6) @map("activated_at")
+  remindedAt                  DateTime?       @db.Timestamptz(6) @map("reminded_at")
+  escalatedAt                 DateTime?       @db.Timestamptz(6) @map("escalated_at")
+  decidedAt                   DateTime?       @db.Timestamptz(6) @map("decided_at")
+  isExecutiveDecision         Boolean         @default(false) @map("is_executive_decision")
+  isOverride                  Boolean         @default(false) @map("is_override")
+  overriddenById              String?         @db.Uuid @map("overridden_by_id")
+  overrideApprovalId          String?         @db.Uuid @map("override_approval_id")
+  overrideReason              String?         @db.Text @map("override_reason")
+  createdAt                   DateTime        @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                   DateTime        @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  rule                        ApprovalRule?   @relation("Approval_rule", fields: [ruleId], references: [id], onDelete: Restrict)
+  approver                    User            @relation("Approval_approver", fields: [approverId], references: [id], onDelete: Restrict)
+  decidedBy                   User?           @relation("Approval_decidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  delegation                  Delegation?     @relation("Approval_delegation", fields: [delegationId], references: [id], onDelete: Restrict)
+  escalatedFrom               Approval?       @relation("Approval_escalatedFrom", fields: [escalatedFromId], references: [id], onDelete: Restrict)
+  overriddenBy                User?           @relation("Approval_overriddenBy", fields: [overriddenById], references: [id], onDelete: Restrict)
+  overrideApproval            Approval?       @relation("Approval_overrideApproval", fields: [overrideApprovalId], references: [id], onDelete: Restrict)
+  stockMovementsByApproval    StockMovement[] @relation("StockMovement_approval")
+  approvalsByEscalatedFrom    Approval[]      @relation("Approval_escalatedFrom")
+  approvalsByOverrideApproval Approval[]      @relation("Approval_overrideApproval")
+
+  @@unique([subjectType, subjectId, stepOrder, attempt], map: "uq_approvals_subject_type_subject_id_step_order_attempt")
+  @@index([decidedById], map: "ix_approvals_decided_by_id")
+  @@index([delegationId], map: "ix_approvals_delegation_id")
+  @@index([escalatedFromId], map: "ix_approvals_escalated_from_id")
+  @@index([overriddenById], map: "ix_approvals_overridden_by_id")
+  @@index([overrideApprovalId], map: "ix_approvals_override_approval_id")
+  @@index([ruleId], map: "ix_approvals_rule_id")
+  @@map("approvals")
+}
+
+model Delegation {
+  id                    String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  delegatorId           String     @db.Uuid @map("delegator_id")
+  delegateId            String     @db.Uuid @map("delegate_id")
+  startsAt              DateTime   @db.Timestamptz(6) @map("starts_at")
+  endsAt                DateTime   @db.Timestamptz(6) @map("ends_at")
+  reason                String?    @db.VarChar(200)
+  revokedAt             DateTime?  @db.Timestamptz(6) @map("revoked_at")
+  createdAt             DateTime   @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt             DateTime   @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  delegator             User       @relation("Delegation_delegator", fields: [delegatorId], references: [id], onDelete: Restrict)
+  delegate              User       @relation("Delegation_delegate", fields: [delegateId], references: [id], onDelete: Restrict)
+  approvalsByDelegation Approval[] @relation("Approval_delegation")
+
+  @@index([delegatorId], map: "ix_delegations_delegator_id")
+  @@map("delegations")
+}
+
+model MaintenanceTicket {
+  id                           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number                       Int                  @unique(map: "uq_maintenance_tickets_number") @default(autoincrement())
+  assetId                      String               @db.Uuid @map("asset_id")
+  type                         TicketType           @default(CORRECTIVE)
+  status                       TicketStatus         @default(OPEN)
+  priority                     Priority             @default(MEDIUM)
+  title                        String               @db.VarChar(150)
+  issue                        String               @db.Text
+  reportedById                 String               @db.Uuid @map("reported_by_id")
+  assigneeId                   String?              @db.Uuid @map("assignee_id")
+  vendorId                     String?              @db.Uuid @map("vendor_id")
+  warrantyClaim                Boolean              @default(false) @map("warranty_claim")
+  warrantyClaimRef             String?              @db.VarChar(80) @map("warranty_claim_ref")
+  diagnosis                    String?              @db.Text
+  resolution                   String?              @db.Text
+  partsCost                    Decimal              @default(0) @db.Decimal(14,2) @map("parts_cost")
+  labourCost                   Decimal              @default(0) @db.Decimal(14,2) @map("labour_cost")
+  currency                     String               @default("PKR") @db.Char(3)
+  downtimeHours                Decimal?             @db.Decimal(8,2) @map("downtime_hours")
+  loanerAssetId                String?              @db.Uuid @map("loaner_asset_id")
+  assetStatusBefore            AssetStatus          @map("asset_status_before")
+  recommendRetire              Boolean              @default(false) @map("recommend_retire")
+  retireDeclinedAt             DateTime?            @db.Timestamptz(6) @map("retire_declined_at")
+  retireDeclinedById           String?              @db.Uuid @map("retire_declined_by_id")
+  retireDeclinedReason         String?              @db.VarChar(500) @map("retire_declined_reason")
+  scheduleId                   String?              @db.Uuid @map("schedule_id")
+  requestId                    String?              @db.Uuid @map("request_id")
+  openedAt                     DateTime             @default(now()) @db.Timestamptz(6) @map("opened_at")
+  resolvedAt                   DateTime?            @db.Timestamptz(6) @map("resolved_at")
+  closedAt                     DateTime?            @db.Timestamptz(6) @map("closed_at")
+  cancelReason                 String?              @db.VarChar(500) @map("cancel_reason")
+  createdAt                    DateTime             @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                    DateTime             @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  asset                        Asset                @relation("MaintenanceTicket_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  reportedBy                   User                 @relation("MaintenanceTicket_reportedBy", fields: [reportedById], references: [id], onDelete: Restrict)
+  assignee                     User?                @relation("MaintenanceTicket_assignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  vendor                       Vendor?              @relation("MaintenanceTicket_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  loanerAsset                  Asset?               @relation("MaintenanceTicket_loanerAsset", fields: [loanerAssetId], references: [id], onDelete: Restrict)
+  retireDeclinedBy             User?                @relation("MaintenanceTicket_retireDeclinedBy", fields: [retireDeclinedById], references: [id], onDelete: Restrict)
+  schedule                     MaintenanceSchedule? @relation("MaintenanceTicket_schedule", fields: [scheduleId], references: [id], onDelete: Restrict)
+  request                      Request?             @relation("MaintenanceTicket_request", fields: [requestId], references: [id], onDelete: Restrict)
+  assignmentsByLoanerForTicket Assignment[]         @relation("Assignment_loanerForTicket")
+  commentsByTicket             Comment[]            @relation("Comment_ticket")
+
+  @@index([assetId, openedAt(sort: Desc)], map: "ix_maintenance_tickets_asset_id_opened_at")
+  @@index([status, priority], map: "ix_maintenance_tickets_status_priority")
+  @@index([loanerAssetId], map: "ix_maintenance_tickets_loaner_asset_id")
+  @@index([reportedById], map: "ix_maintenance_tickets_reported_by_id")
+  @@index([requestId], map: "ix_maintenance_tickets_request_id")
+  @@index([retireDeclinedById], map: "ix_maintenance_tickets_retire_declined_by_id")
+  @@index([scheduleId], map: "ix_maintenance_tickets_schedule_id")
+  @@index([vendorId], map: "ix_maintenance_tickets_vendor_id")
+  @@map("maintenance_tickets")
+}
+
+model MaintenanceSchedule {
+  id                           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId                      String?             @db.Uuid @map("asset_id")
+  categoryId                   String?             @db.Uuid @map("category_id")
+  title                        String              @db.VarChar(150)
+  checklist                    String?             @db.Text
+  intervalDays                 Int                 @map("interval_days")
+  nextDueDate                  DateTime            @db.Date @map("next_due_date")
+  lastRunDate                  DateTime?           @db.Date @map("last_run_date")
+  leadDays                     Int                 @default(3) @map("lead_days")
+  priority                     Priority            @default(LOW)
+  assigneeId                   String?             @db.Uuid @map("assignee_id")
+  vendorId                     String?             @db.Uuid @map("vendor_id")
+  active                       Boolean             @default(true)
+  createdAt                    DateTime            @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                    DateTime            @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  asset                        Asset?              @relation("MaintenanceSchedule_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  category                     Category?           @relation("MaintenanceSchedule_category", fields: [categoryId], references: [id], onDelete: Restrict)
+  assignee                     User?               @relation("MaintenanceSchedule_assignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  vendor                       Vendor?             @relation("MaintenanceSchedule_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  maintenanceTicketsBySchedule MaintenanceTicket[] @relation("MaintenanceTicket_schedule")
+
+  @@index([assetId], map: "ix_maintenance_schedules_asset_id")
+  @@index([assigneeId], map: "ix_maintenance_schedules_assignee_id")
+  @@index([categoryId], map: "ix_maintenance_schedules_category_id")
+  @@index([vendorId], map: "ix_maintenance_schedules_vendor_id")
+  @@map("maintenance_schedules")
+}
+
+model PurchaseRequest {
+  id                                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number                                Int                   @unique(map: "uq_purchase_requests_number") @default(autoincrement())
+  status                                PurchaseRequestStatus @default(DRAFT)
+  requesterId                           String                @db.Uuid @map("requester_id")
+  departmentId                          String                @db.Uuid @map("department_id")
+  vendorId                              String?               @db.Uuid @map("vendor_id")
+  justification                         String                @db.Text
+  subtotalEstimate                      Decimal               @default(0) @db.Decimal(14,2) @map("subtotal_estimate")
+  taxEstimate                           Decimal               @default(0) @db.Decimal(14,2) @map("tax_estimate")
+  totalEstimate                         Decimal               @default(0) @db.Decimal(14,2) @map("total_estimate")
+  selectedQuoteId                       String?               @db.Uuid @map("selected_quote_id")
+  quoteExceptionReason                  String?               @db.VarChar(500) @map("quote_exception_reason")
+  currency                              String                @default("PKR") @db.Char(3)
+  isItOrSoftware                        Boolean               @default(false) @map("is_it_or_software")
+  sourceStockLevelId                    String?               @db.Uuid @map("source_stock_level_id")
+  requestId                             String?               @db.Uuid @map("request_id")
+  submittedAt                           DateTime?             @db.Timestamptz(6) @map("submitted_at")
+  decidedAt                             DateTime?             @db.Timestamptz(6) @map("decided_at")
+  rejectionReason                       String?               @db.Text @map("rejection_reason")
+  version                               Int                   @default(1)
+  createdAt                             DateTime              @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                             DateTime              @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  requester                             User                  @relation("PurchaseRequest_requester", fields: [requesterId], references: [id], onDelete: Restrict)
+  department                            Department            @relation("PurchaseRequest_department", fields: [departmentId], references: [id], onDelete: Restrict)
+  vendor                                Vendor?               @relation("PurchaseRequest_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  selectedQuote                         PurchaseQuote?        @relation("PurchaseRequest_selectedQuote", fields: [selectedQuoteId], references: [id], onDelete: Restrict)
+  sourceStockLevel                      StockLevel?           @relation("PurchaseRequest_sourceStockLevel", fields: [sourceStockLevelId], references: [id], onDelete: Restrict)
+  request                               Request?              @relation("PurchaseRequest_request", fields: [requestId], references: [id], onDelete: Restrict)
+  purchaseRequestLinesByPurchaseRequest PurchaseRequestLine[] @relation("PurchaseRequestLine_purchaseRequest")
+  purchaseQuotesByPurchaseRequest       PurchaseQuote[]       @relation("PurchaseQuote_purchaseRequest")
+  purchaseOrdersByPurchaseRequest       PurchaseOrder[]       @relation("PurchaseOrder_purchaseRequest")
+
+  @@index([status, createdAt(sort: Desc)], map: "ix_purchase_requests_status_created_at")
+  @@index([requesterId], map: "ix_purchase_requests_requester_id")
+  @@index([departmentId], map: "ix_purchase_requests_department_id")
+  @@index([requestId], map: "ix_purchase_requests_request_id")
+  @@index([selectedQuoteId], map: "ix_purchase_requests_selected_quote_id")
+  @@index([sourceStockLevelId], map: "ix_purchase_requests_source_stock_level_id")
+  @@index([vendorId], map: "ix_purchase_requests_vendor_id")
+  @@map("purchase_requests")
+}
+
+model PurchaseRequestLine {
+  id                                      String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  purchaseRequestId                       String              @db.Uuid @map("purchase_request_id")
+  itemModelId                             String?             @db.Uuid @map("item_model_id")
+  softwareLicenseId                       String?             @db.Uuid @map("software_license_id")
+  description                             String              @db.VarChar(200)
+  quantity                                Decimal             @db.Decimal(12,3)
+  estimatedUnitCost                       Decimal             @db.Decimal(14,2) @map("estimated_unit_cost")
+  taxRate                                 Decimal             @default(0) @db.Decimal(5,2) @map("tax_rate")
+  createdAt                               DateTime            @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                               DateTime            @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  purchaseRequest                         PurchaseRequest     @relation("PurchaseRequestLine_purchaseRequest", fields: [purchaseRequestId], references: [id], onDelete: Restrict)
+  itemModel                               ItemModel?          @relation("PurchaseRequestLine_itemModel", fields: [itemModelId], references: [id], onDelete: Restrict)
+  softwareLicense                         SoftwareLicense?    @relation("PurchaseRequestLine_softwareLicense", fields: [softwareLicenseId], references: [id], onDelete: Restrict)
+  purchaseOrderLinesByPurchaseRequestLine PurchaseOrderLine[] @relation("PurchaseOrderLine_purchaseRequestLine")
+
+  @@index([itemModelId], map: "ix_purchase_request_lines_item_model_id")
+  @@index([purchaseRequestId], map: "ix_purchase_request_lines_purchase_request_id")
+  @@index([softwareLicenseId], map: "ix_purchase_request_lines_software_license_id")
+  @@map("purchase_request_lines")
+}
+
+model PurchaseQuote {
+  id                              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  purchaseRequestId               String            @db.Uuid @map("purchase_request_id")
+  vendorId                        String            @db.Uuid @map("vendor_id")
+  quoteRef                        String            @db.VarChar(60) @map("quote_ref")
+  quoteDate                       DateTime          @db.Date @map("quote_date")
+  validUntil                      DateTime?         @db.Date @map("valid_until")
+  amount                          Decimal           @db.Decimal(14,2)
+  currency                        String            @default("PKR") @db.Char(3)
+  attachmentId                    String?           @db.Uuid @map("attachment_id")
+  isSelected                      Boolean           @default(false) @map("is_selected")
+  note                            String?           @db.VarChar(500)
+  createdAt                       DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                       DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  purchaseRequest                 PurchaseRequest   @relation("PurchaseQuote_purchaseRequest", fields: [purchaseRequestId], references: [id], onDelete: Restrict)
+  vendor                          Vendor            @relation("PurchaseQuote_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  attachment                      Attachment?       @relation("PurchaseQuote_attachment", fields: [attachmentId], references: [id], onDelete: Restrict)
+  purchaseRequestsBySelectedQuote PurchaseRequest[] @relation("PurchaseRequest_selectedQuote")
+
+  @@unique([purchaseRequestId, vendorId, quoteRef], map: "uq_purchase_quotes_purchase_request_id_vendor_id_quote_ref")
+  @@index([purchaseRequestId], map: "ix_purchase_quotes_purchase_request_id")
+  @@index([attachmentId], map: "ix_purchase_quotes_attachment_id")
+  @@index([vendorId], map: "ix_purchase_quotes_vendor_id")
+  @@map("purchase_quotes")
+}
+
+model PurchaseOrder {
+  id                                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number                            Int                 @unique(map: "uq_purchase_orders_number") @default(autoincrement())
+  purchaseRequestId                 String              @db.Uuid @map("purchase_request_id")
+  vendorId                          String              @db.Uuid @map("vendor_id")
+  status                            PurchaseOrderStatus @default(DRAFT)
+  issuedById                        String?             @db.Uuid @map("issued_by_id")
+  issuedAt                          DateTime?           @db.Timestamptz(6) @map("issued_at")
+  expectedDelivery                  DateTime?           @db.Date @map("expected_delivery")
+  subtotal                          Decimal             @default(0) @db.Decimal(14,2)
+  taxAmount                         Decimal             @default(0) @db.Decimal(14,2) @map("tax_amount")
+  total                             Decimal             @default(0) @db.Decimal(14,2)
+  withholdingTaxRate                Decimal             @default(0) @db.Decimal(5,2) @map("withholding_tax_rate")
+  withholdingTaxAmount              Decimal             @default(0) @db.Decimal(14,2) @map("withholding_tax_amount")
+  netPayable                        Decimal             @default(0) @db.Decimal(14,2) @map("net_payable")
+  currency                          String              @default("PKR") @db.Char(3)
+  paymentTerms                      String?             @db.VarChar(100) @map("payment_terms")
+  closedShortAt                     DateTime?           @db.Timestamptz(6) @map("closed_short_at")
+  closedShortById                   String?             @db.Uuid @map("closed_short_by_id")
+  closedShortReason                 String?             @db.VarChar(1000) @map("closed_short_reason")
+  closedShortValue                  Decimal?            @db.Decimal(14,2) @map("closed_short_value")
+  version                           Int                 @default(1)
+  notes                             String?             @db.Text
+  createdAt                         DateTime            @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                         DateTime            @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  purchaseRequest                   PurchaseRequest     @relation("PurchaseOrder_purchaseRequest", fields: [purchaseRequestId], references: [id], onDelete: Restrict)
+  vendor                            Vendor              @relation("PurchaseOrder_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  issuedBy                          User?               @relation("PurchaseOrder_issuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
+  closedShortBy                     User?               @relation("PurchaseOrder_closedShortBy", fields: [closedShortById], references: [id], onDelete: Restrict)
+  purchaseOrderLinesByPurchaseOrder PurchaseOrderLine[] @relation("PurchaseOrderLine_purchaseOrder")
+  goodsReceiptsByPurchaseOrder      GoodsReceipt[]      @relation("GoodsReceipt_purchaseOrder")
+
+  @@index([closedShortById], map: "ix_purchase_orders_closed_short_by_id")
+  @@index([issuedById], map: "ix_purchase_orders_issued_by_id")
+  @@index([purchaseRequestId], map: "ix_purchase_orders_purchase_request_id")
+  @@index([vendorId], map: "ix_purchase_orders_vendor_id")
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id                                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  purchaseOrderId                      String              @db.Uuid @map("purchase_order_id")
+  purchaseRequestLineId                String              @db.Uuid @map("purchase_request_line_id")
+  itemModelId                          String?             @db.Uuid @map("item_model_id")
+  softwareLicenseId                    String?             @db.Uuid @map("software_license_id")
+  description                          String              @db.VarChar(200)
+  quantityOrdered                      Decimal             @db.Decimal(12,3) @map("quantity_ordered")
+  quantityReceived                     Decimal             @default(0) @db.Decimal(12,3) @map("quantity_received")
+  quantityShortClosed                  Decimal             @default(0) @db.Decimal(12,3) @map("quantity_short_closed")
+  unitPrice                            Decimal             @db.Decimal(14,2) @map("unit_price")
+  taxRate                              Decimal             @default(0) @db.Decimal(5,2) @map("tax_rate")
+  createdAt                            DateTime            @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                            DateTime            @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  purchaseOrder                        PurchaseOrder       @relation("PurchaseOrderLine_purchaseOrder", fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  purchaseRequestLine                  PurchaseRequestLine @relation("PurchaseOrderLine_purchaseRequestLine", fields: [purchaseRequestLineId], references: [id], onDelete: Restrict)
+  itemModel                            ItemModel?          @relation("PurchaseOrderLine_itemModel", fields: [itemModelId], references: [id], onDelete: Restrict)
+  softwareLicense                      SoftwareLicense?    @relation("PurchaseOrderLine_softwareLicense", fields: [softwareLicenseId], references: [id], onDelete: Restrict)
+  assetsByPurchaseOrderLine            Asset[]             @relation("Asset_purchaseOrderLine")
+  goodsReceiptLinesByPurchaseOrderLine GoodsReceiptLine[]  @relation("GoodsReceiptLine_purchaseOrderLine")
+
+  @@index([purchaseRequestLineId], map: "ix_purchase_order_lines_purchase_request_line_id")
+  @@index([purchaseOrderId], map: "ix_purchase_order_lines_purchase_order_id")
+  @@index([itemModelId], map: "ix_purchase_order_lines_item_model_id")
+  @@index([softwareLicenseId], map: "ix_purchase_order_lines_software_license_id")
+  @@map("purchase_order_lines")
+}
+
+model GoodsReceipt {
+  id                              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number                          Int                @unique(map: "uq_goods_receipts_number") @default(autoincrement())
+  purchaseOrderId                 String             @db.Uuid @map("purchase_order_id")
+  receivedById                    String             @db.Uuid @map("received_by_id")
+  receivedAt                      DateTime           @default(now()) @db.Timestamptz(6) @map("received_at")
+  stockLocationId                 String?            @db.Uuid @map("stock_location_id")
+  invoiceRef                      String?            @db.VarChar(60) @map("invoice_ref")
+  invoiceDate                     DateTime?          @db.Date @map("invoice_date")
+  invoiceSubtotal                 Decimal?           @db.Decimal(14,2) @map("invoice_subtotal")
+  invoiceTaxAmount                Decimal?           @db.Decimal(14,2) @map("invoice_tax_amount")
+  withholdingTaxAmount            Decimal            @default(0) @db.Decimal(14,2) @map("withholding_tax_amount")
+  status                          GoodsReceiptStatus @default(POSTED)
+  reversedAt                      DateTime?          @db.Timestamptz(6) @map("reversed_at")
+  reversedById                    String?            @db.Uuid @map("reversed_by_id")
+  reversalReason                  String?            @db.VarChar(500) @map("reversal_reason")
+  flaggedForReview                Boolean            @default(false) @map("flagged_for_review")
+  note                            String?            @db.Text
+  createdAt                       DateTime           @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                       DateTime           @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  purchaseOrder                   PurchaseOrder      @relation("GoodsReceipt_purchaseOrder", fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  receivedBy                      User               @relation("GoodsReceipt_receivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  stockLocation                   StockLocation?     @relation("GoodsReceipt_stockLocation", fields: [stockLocationId], references: [id], onDelete: Restrict)
+  reversedBy                      User?              @relation("GoodsReceipt_reversedBy", fields: [reversedById], references: [id], onDelete: Restrict)
+  goodsReceiptLinesByGoodsReceipt GoodsReceiptLine[] @relation("GoodsReceiptLine_goodsReceipt")
+
+  @@index([purchaseOrderId], map: "ix_goods_receipts_purchase_order_id")
+  @@index([receivedById], map: "ix_goods_receipts_received_by_id")
+  @@index([reversedById], map: "ix_goods_receipts_reversed_by_id")
+  @@index([stockLocationId], map: "ix_goods_receipts_stock_location_id")
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptLine {
+  id                               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  goodsReceiptId                   String            @db.Uuid @map("goods_receipt_id")
+  purchaseOrderLineId              String            @db.Uuid @map("purchase_order_line_id")
+  quantityReceived                 Decimal           @db.Decimal(12,3) @map("quantity_received")
+  quantityRejected                 Decimal           @default(0) @db.Decimal(12,3) @map("quantity_rejected")
+  rejectionReason                  String?           @db.VarChar(300) @map("rejection_reason")
+  unitCost                         Decimal           @db.Decimal(14,2) @map("unit_cost")
+  warrantyEnd                      DateTime?         @db.Date @map("warranty_end")
+  serials                          Json              @default("[]") @db.JsonB
+  locationId                       String?           @db.Uuid @map("location_id")
+  note                             String?           @db.Text
+  createdAt                        DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                        DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  goodsReceipt                     GoodsReceipt      @relation("GoodsReceiptLine_goodsReceipt", fields: [goodsReceiptId], references: [id], onDelete: Restrict)
+  purchaseOrderLine                PurchaseOrderLine @relation("GoodsReceiptLine_purchaseOrderLine", fields: [purchaseOrderLineId], references: [id], onDelete: Restrict)
+  location                         Location?         @relation("GoodsReceiptLine_location", fields: [locationId], references: [id], onDelete: Restrict)
+  assetsByGoodsReceiptLine         Asset[]           @relation("Asset_goodsReceiptLine")
+  stockMovementsByGoodsReceiptLine StockMovement[]   @relation("StockMovement_goodsReceiptLine")
+  vendorReturnsByGoodsReceiptLine  VendorReturn[]    @relation("VendorReturn_goodsReceiptLine")
+
+  @@index([goodsReceiptId], map: "ix_goods_receipt_lines_goods_receipt_id")
+  @@index([locationId], map: "ix_goods_receipt_lines_location_id")
+  @@index([purchaseOrderLineId], map: "ix_goods_receipt_lines_purchase_order_line_id")
+  @@map("goods_receipt_lines")
+}
+
+model VendorReturn {
+  id                    String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number                Int                @unique(map: "uq_vendor_returns_number") @default(autoincrement())
+  goodsReceiptLineId    String             @db.Uuid @map("goods_receipt_line_id")
+  vendorId              String             @db.Uuid @map("vendor_id")
+  quantity              Decimal            @db.Decimal(12,3)
+  reason                String             @db.VarChar(300)
+  status                VendorReturnStatus @default(OPEN)
+  debitNoteRef          String?            @db.VarChar(60) @map("debit_note_ref")
+  creditAmount          Decimal?           @db.Decimal(14,2) @map("credit_amount")
+  debitNoteAttachmentId String?            @db.Uuid @map("debit_note_attachment_id")
+  createdById           String             @db.Uuid @map("created_by_id")
+  sentAt                DateTime?          @db.Timestamptz(6) @map("sent_at")
+  creditedAt            DateTime?          @db.Timestamptz(6) @map("credited_at")
+  note                  String?            @db.Text
+  createdAt             DateTime           @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt             DateTime           @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  goodsReceiptLine      GoodsReceiptLine   @relation("VendorReturn_goodsReceiptLine", fields: [goodsReceiptLineId], references: [id], onDelete: Restrict)
+  vendor                Vendor             @relation("VendorReturn_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
+  debitNoteAttachment   Attachment?        @relation("VendorReturn_debitNoteAttachment", fields: [debitNoteAttachmentId], references: [id], onDelete: Restrict)
+  createdBy             User               @relation("VendorReturn_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([goodsReceiptLineId], map: "ix_vendor_returns_goods_receipt_line_id")
+  @@index([createdById], map: "ix_vendor_returns_created_by_id")
+  @@index([debitNoteAttachmentId], map: "ix_vendor_returns_debit_note_attachment_id")
+  @@index([vendorId], map: "ix_vendor_returns_vendor_id")
+  @@map("vendor_returns")
+}
+
+model Disposal {
+  id                      String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assetId                 String         @db.Uuid @map("asset_id")
+  status                  DisposalStatus @default(PROPOSED)
+  method                  DisposalMethod
+  reason                  String         @db.Text
+  proposedById            String         @db.Uuid @map("proposed_by_id")
+  approvedById            String?        @db.Uuid @map("approved_by_id")
+  policeReportRef         String?        @db.VarChar(60) @map("police_report_ref")
+  approvedAt              DateTime?      @db.Timestamptz(6) @map("approved_at")
+  rejectionReason         String?        @db.Text @map("rejection_reason")
+  dataWipeMethod          DataWipeMethod @default(NOT_APPLICABLE) @map("data_wipe_method")
+  wipeDoneById            String?        @db.Uuid @map("wipe_done_by_id")
+  wipeDoneAt              DateTime?      @db.Timestamptz(6) @map("wipe_done_at")
+  counterparty            String?        @db.VarChar(150)
+  proceeds                Decimal        @default(0) @db.Decimal(14,2)
+  currency                String         @default("PKR") @db.Char(3)
+  bookValueAtDisposal     Decimal?       @db.Decimal(14,2) @map("book_value_at_disposal")
+  certificateAttachmentId String?        @db.Uuid @map("certificate_attachment_id")
+  completedAt             DateTime?      @db.Timestamptz(6) @map("completed_at")
+  createdAt               DateTime       @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt               DateTime       @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  asset                   Asset          @relation("Disposal_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  proposedBy              User           @relation("Disposal_proposedBy", fields: [proposedById], references: [id], onDelete: Restrict)
+  approvedBy              User?          @relation("Disposal_approvedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  wipeDoneBy              User?          @relation("Disposal_wipeDoneBy", fields: [wipeDoneById], references: [id], onDelete: Restrict)
+  certificateAttachment   Attachment?    @relation("Disposal_certificateAttachment", fields: [certificateAttachmentId], references: [id], onDelete: Restrict)
+  assetsByPendingDisposal Asset[]        @relation("Asset_pendingDisposal")
+
+  @@index([approvedById], map: "ix_disposals_approved_by_id")
+  @@index([assetId], map: "ix_disposals_asset_id")
+  @@index([certificateAttachmentId], map: "ix_disposals_certificate_attachment_id")
+  @@index([proposedById], map: "ix_disposals_proposed_by_id")
+  @@index([wipeDoneById], map: "ix_disposals_wipe_done_by_id")
+  @@map("disposals")
+}
+
+model EmployeeEvent {
+  id                                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type                               EmployeeEventType
+  status                             EmployeeEventStatus  @default(PLANNED)
+  userId                             String               @db.Uuid @map("user_id")
+  effectiveDate                      DateTime             @db.Date @map("effective_date")
+  createdById                        String?              @db.Uuid @map("created_by_id")
+  fromDepartmentId                   String?              @db.Uuid @map("from_department_id")
+  toDepartmentId                     String?              @db.Uuid @map("to_department_id")
+  fromManagerId                      String?              @db.Uuid @map("from_manager_id")
+  toManagerId                        String?              @db.Uuid @map("to_manager_id")
+  fromFloorLocationId                String?              @db.Uuid @map("from_floor_location_id")
+  toFloorLocationId                  String?              @db.Uuid @map("to_floor_location_id")
+  toDeskLocationId                   String?              @db.Uuid @map("to_desk_location_id")
+  kitId                              String?              @db.Uuid @map("kit_id")
+  itSignedById                       String?              @db.Uuid @map("it_signed_by_id")
+  itSignedAt                         DateTime?            @db.Timestamptz(6) @map("it_signed_at")
+  adminSignedById                    String?              @db.Uuid @map("admin_signed_by_id")
+  adminSignedAt                      DateTime?            @db.Timestamptz(6) @map("admin_signed_at")
+  appliedAt                          DateTime?            @db.Timestamptz(6) @map("applied_at")
+  completedAt                        DateTime?            @db.Timestamptz(6) @map("completed_at")
+  note                               String?              @db.Text
+  createdAt                          DateTime             @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                          DateTime             @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  user                               User                 @relation("EmployeeEvent_user", fields: [userId], references: [id], onDelete: Restrict)
+  createdBy                          User?                @relation("EmployeeEvent_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
+  fromDepartment                     Department?          @relation("EmployeeEvent_fromDepartment", fields: [fromDepartmentId], references: [id], onDelete: Restrict)
+  toDepartment                       Department?          @relation("EmployeeEvent_toDepartment", fields: [toDepartmentId], references: [id], onDelete: Restrict)
+  fromManager                        User?                @relation("EmployeeEvent_fromManager", fields: [fromManagerId], references: [id], onDelete: Restrict)
+  toManager                          User?                @relation("EmployeeEvent_toManager", fields: [toManagerId], references: [id], onDelete: Restrict)
+  fromFloorLocation                  Location?            @relation("EmployeeEvent_fromFloorLocation", fields: [fromFloorLocationId], references: [id], onDelete: Restrict)
+  toFloorLocation                    Location?            @relation("EmployeeEvent_toFloorLocation", fields: [toFloorLocationId], references: [id], onDelete: Restrict)
+  toDeskLocation                     Location?            @relation("EmployeeEvent_toDeskLocation", fields: [toDeskLocationId], references: [id], onDelete: Restrict)
+  kit                                Kit?                 @relation("EmployeeEvent_kit", fields: [kitId], references: [id], onDelete: Restrict)
+  itSignedBy                         User?                @relation("EmployeeEvent_itSignedBy", fields: [itSignedById], references: [id], onDelete: Restrict)
+  adminSignedBy                      User?                @relation("EmployeeEvent_adminSignedBy", fields: [adminSignedById], references: [id], onDelete: Restrict)
+  requestsByEmployeeEvent            Request[]            @relation("Request_employeeEvent")
+  clearanceLinesByEmployeeEvent      ClearanceLine[]      @relation("ClearanceLine_employeeEvent")
+  leaverReassignmentsByEmployeeEvent LeaverReassignment[] @relation("LeaverReassignment_employeeEvent")
+
+  @@index([adminSignedById], map: "ix_employee_events_admin_signed_by_id")
+  @@index([createdById], map: "ix_employee_events_created_by_id")
+  @@index([fromDepartmentId], map: "ix_employee_events_from_department_id")
+  @@index([fromFloorLocationId], map: "ix_employee_events_from_floor_location_id")
+  @@index([fromManagerId], map: "ix_employee_events_from_manager_id")
+  @@index([itSignedById], map: "ix_employee_events_it_signed_by_id")
+  @@index([kitId], map: "ix_employee_events_kit_id")
+  @@index([toDepartmentId], map: "ix_employee_events_to_department_id")
+  @@index([toDeskLocationId], map: "ix_employee_events_to_desk_location_id")
+  @@index([toFloorLocationId], map: "ix_employee_events_to_floor_location_id")
+  @@index([toManagerId], map: "ix_employee_events_to_manager_id")
+  @@index([userId], map: "ix_employee_events_user_id")
+  @@map("employee_events")
+}
+
+model ClearanceLine {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeEventId String            @db.Uuid @map("employee_event_id")
+  kind            ClearanceLineKind
+  assetId         String?           @db.Uuid @map("asset_id")
+  licenseSeatId   String?           @db.Uuid @map("license_seat_id")
+  loanId          String?           @db.Uuid @map("loan_id")
+  status          ReturnLineStatus  @default(OPEN)
+  closedById      String?           @db.Uuid @map("closed_by_id")
+  closedAt        DateTime?         @db.Timestamptz(6) @map("closed_at")
+  note            String?           @db.Text
+  createdAt       DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt       DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  employeeEvent   EmployeeEvent     @relation("ClearanceLine_employeeEvent", fields: [employeeEventId], references: [id], onDelete: Restrict)
+  asset           Asset?            @relation("ClearanceLine_asset", fields: [assetId], references: [id], onDelete: Restrict)
+  licenseSeat     LicenseSeat?      @relation("ClearanceLine_licenseSeat", fields: [licenseSeatId], references: [id], onDelete: Restrict)
+  loan            Loan?             @relation("ClearanceLine_loan", fields: [loanId], references: [id], onDelete: Restrict)
+  closedBy        User?             @relation("ClearanceLine_closedBy", fields: [closedById], references: [id], onDelete: Restrict)
+
+  @@index([employeeEventId, status], map: "ix_clearance_lines_employee_event_id_status")
+  @@index([assetId], map: "ix_clearance_lines_asset_id")
+  @@index([closedById], map: "ix_clearance_lines_closed_by_id")
+  @@index([licenseSeatId], map: "ix_clearance_lines_license_seat_id")
+  @@index([loanId], map: "ix_clearance_lines_loan_id")
+  @@map("clearance_lines")
+}
+
+model LeaverReassignment {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeEventId String             @db.Uuid @map("employee_event_id")
+  kind            ReassignmentKind
+  entityType      String             @db.VarChar(40) @map("entity_type")
+  entityId        String             @db.Uuid @map("entity_id")
+  fromUserId      String             @db.Uuid @map("from_user_id")
+  toUserId        String?            @db.Uuid @map("to_user_id")
+  status          ReassignmentStatus @default(OPEN)
+  doneById        String?            @db.Uuid @map("done_by_id")
+  doneAt          DateTime?          @db.Timestamptz(6) @map("done_at")
+  note            String?            @db.VarChar(500)
+  createdAt       DateTime           @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt       DateTime           @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  employeeEvent   EmployeeEvent      @relation("LeaverReassignment_employeeEvent", fields: [employeeEventId], references: [id], onDelete: Restrict)
+  fromUser        User               @relation("LeaverReassignment_fromUser", fields: [fromUserId], references: [id], onDelete: Restrict)
+  toUser          User?              @relation("LeaverReassignment_toUser", fields: [toUserId], references: [id], onDelete: Restrict)
+  doneBy          User?              @relation("LeaverReassignment_doneBy", fields: [doneById], references: [id], onDelete: Restrict)
+
+  @@unique([employeeEventId, kind, entityType, entityId], map: "uq_leaver_reassignments_item")
+  @@index([employeeEventId, status], map: "ix_leaver_reassignments_employee_event_id_status")
+  @@index([doneById], map: "ix_leaver_reassignments_done_by_id")
+  @@index([fromUserId], map: "ix_leaver_reassignments_from_user_id")
+  @@index([toUserId], map: "ix_leaver_reassignments_to_user_id")
+  @@map("leaver_reassignments")
+}
+
+model Attachment {
+  id                                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerType                          String          @db.VarChar(40) @map("owner_type")
+  kind                               AttachmentKind  @default(OTHER)
+  ownerId                            String          @db.Uuid @map("owner_id")
+  fileName                           String          @db.VarChar(255) @map("file_name")
+  mimeType                           String          @db.VarChar(100) @map("mime_type")
+  sizeBytes                          Int             @map("size_bytes")
+  storageKey                         String          @unique(map: "uq_attachments_storage_key") @db.VarChar(120) @map("storage_key")
+  sha256                             String          @db.Char(64)
+  uploadedById                       String          @db.Uuid @map("uploaded_by_id")
+  createdAt                          DateTime        @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                          DateTime        @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  uploadedBy                         User            @relation("Attachment_uploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  purchaseQuotesByAttachment         PurchaseQuote[] @relation("PurchaseQuote_attachment")
+  vendorReturnsByDebitNoteAttachment VendorReturn[]  @relation("VendorReturn_debitNoteAttachment")
+  disposalsByCertificateAttachment   Disposal[]      @relation("Disposal_certificateAttachment")
+  importBatchesByAttachment          ImportBatch[]   @relation("ImportBatch_attachment")
+
+  @@index([ownerType, ownerId], map: "ix_attachments_owner_type_owner_id")
+  @@index([uploadedById], map: "ix_attachments_uploaded_by_id")
+  @@map("attachments")
+}
+
+model Notification {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String           @db.Uuid @map("user_id")
+  type        NotificationType
+  title       String           @db.VarChar(150)
+  message     String           @db.VarChar(500)
+  link        String?          @db.VarChar(255)
+  entityType  String?          @db.VarChar(40) @map("entity_type")
+  entityId    String?          @db.Uuid @map("entity_id")
+  dedupeKey   String           @db.VarChar(160) @map("dedupe_key")
+  seenAt      DateTime?        @db.Timestamptz(6) @map("seen_at")
+  readAt      DateTime?        @db.Timestamptz(6) @map("read_at")
+  dismissedAt DateTime?        @db.Timestamptz(6) @map("dismissed_at")
+  emailedAt   DateTime?        @db.Timestamptz(6) @map("emailed_at")
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime         @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  user        User             @relation("Notification_user", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, dedupeKey], map: "uq_notifications_user_id_dedupe_key")
+  @@map("notifications")
+}
+
+model AuditLog {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sequence      BigInt         @unique(map: "uq_audit_logs_sequence")
+  createdAt     DateTime       @db.Timestamptz(3) @map("created_at")
+  actorType     AuditActorType @default(USER) @map("actor_type")
+  actorId       String?        @db.Uuid @map("actor_id")
+  actorName     String         @db.VarChar(120) @map("actor_name")
+  jobName       String?        @db.VarChar(60) @map("job_name")
+  onBehalfOfId  String?        @db.Uuid @map("on_behalf_of_id")
+  sessionId     String?        @db.VarChar(64) @map("session_id")
+  correlationId String         @default(dbgenerated("gen_random_uuid()")) @db.Uuid @map("correlation_id")
+  action        String         @db.VarChar(60)
+  outcome       AuditOutcome   @default(SUCCESS)
+  entityType    String         @db.VarChar(40) @map("entity_type")
+  entityId      String?        @db.Uuid @map("entity_id")
+  reason        String?        @db.Text
+  before        Json?          @db.JsonB
+  after         Json?          @db.JsonB
+  ip            String?        @db.Inet
+  userAgent     String?        @db.VarChar(255) @map("user_agent")
+  requestId     String?        @db.VarChar(64) @map("request_id")
+  prevHash      String         @db.Char(64) @map("prev_hash")
+  rowHash       String         @db.Char(64) @map("row_hash")
+  actor         User?          @relation("AuditLog_actor", fields: [actorId], references: [id], onDelete: Restrict)
+  onBehalfOf    User?          @relation("AuditLog_onBehalfOf", fields: [onBehalfOfId], references: [id], onDelete: Restrict)
+
+  @@index([actorId, createdAt(sort: Desc)], map: "ix_audit_logs_actor_id_created_at")
+  @@index([entityType, entityId, createdAt(sort: Desc)], map: "ix_audit_logs_entity_type_entity_id_created_at")
+  @@index([correlationId], map: "ix_audit_logs_correlation_id")
+  @@index([action, createdAt(sort: Desc)], map: "ix_audit_logs_action_created_at")
+  @@index([onBehalfOfId], map: "ix_audit_logs_on_behalf_of_id")
+  @@map("audit_logs")
+}
+
+model PendingAdminChange {
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  targetUserId  String              @db.Uuid @map("target_user_id")
+  changeType    PendingChangeType   @default(ROLE) @map("change_type")
+  roleCode      String?             @db.VarChar(40) @map("role_code")
+  change        String?             @db.VarChar(20)
+  payload       Json?               @db.JsonB
+  reason        String              @db.Text
+  requestedById String              @db.Uuid @map("requested_by_id")
+  status        PendingChangeStatus @default(PENDING)
+  decidedById   String?             @db.Uuid @map("decided_by_id")
+  decidedAt     DateTime?           @db.Timestamptz(6) @map("decided_at")
+  expiresAt     DateTime            @default(dbgenerated("(now() + '48:00:00'::interval)")) @db.Timestamptz(6) @map("expires_at")
+  createdAt     DateTime            @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt     DateTime            @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  targetUser    User                @relation("PendingAdminChange_targetUser", fields: [targetUserId], references: [id], onDelete: Restrict)
+  requestedBy   User                @relation("PendingAdminChange_requestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy     User?               @relation("PendingAdminChange_decidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([decidedById], map: "ix_pending_admin_changes_decided_by_id")
+  @@index([requestedById], map: "ix_pending_admin_changes_requested_by_id")
+  @@index([targetUserId], map: "ix_pending_admin_changes_target_user_id")
+  @@map("pending_admin_changes")
+}
+
+model JobRun {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobName         String       @db.VarChar(60) @map("job_name")
+  startedAt       DateTime     @default(now()) @db.Timestamptz(6) @map("started_at")
+  finishedAt      DateTime?    @db.Timestamptz(6) @map("finished_at")
+  status          JobRunStatus @default(RUNNING)
+  itemsProcessed  Int          @default(0) @map("items_processed")
+  itemsCreated    Int          @default(0) @map("items_created")
+  itemsSkipped    Int          @default(0) @map("items_skipped")
+  error           String?      @db.Text
+  triggeredBy     JobTrigger   @default(SCHEDULE) @map("triggered_by")
+  triggeredById   String?      @db.Uuid @map("triggered_by_id")
+  asOf            DateTime?    @db.Date @map("as_of")
+  details         Json?        @db.JsonB
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt       DateTime     @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  triggeredByUser User?        @relation("JobRun_triggeredByUser", fields: [triggeredById], references: [id], onDelete: Restrict)
+
+  @@index([jobName, startedAt(sort: Desc)], map: "ix_job_runs_job_name_started_at")
+  @@index([triggeredById], map: "ix_job_runs_triggered_by_id")
+  @@map("job_runs")
+}
+
+model Setting {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key         String    @db.VarChar(80)
+  categoryId  String?   @db.Uuid @map("category_id")
+  value       Json      @db.JsonB
+  valueType   String    @db.VarChar(20) @map("value_type")
+  group       String    @db.VarChar(40)
+  description String?   @db.VarChar(250)
+  updatedById String?   @db.Uuid @map("updated_by_id")
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt   DateTime  @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  category    Category? @relation("Setting_category", fields: [categoryId], references: [id], onDelete: Restrict)
+  updatedBy   User?     @relation("Setting_updatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@index([categoryId], map: "ix_settings_category_id")
+  @@index([updatedById], map: "ix_settings_updated_by_id")
+  @@map("settings")
+}
+
+model TagSequence {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  prefix    String   @unique(map: "uq_tag_sequences_prefix") @db.VarChar(6)
+  nextValue BigInt   @default(1) @map("next_value")
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+
+  @@map("tag_sequences")
+}
+
+model ImportBatch {
+  id                           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entity                       ImportKind
+  dryRun                       Boolean          @default(true) @map("dry_run")
+  sourceBatchId                String?          @db.Uuid @map("source_batch_id")
+  status                       ImportStatus     @default(VALIDATED)
+  fileName                     String           @db.VarChar(255) @map("file_name")
+  fileHash                     String           @db.Char(64) @map("file_hash")
+  attachmentId                 String?          @db.Uuid @map("attachment_id")
+  credentialsFileKey           String?          @db.VarChar(120) @map("credentials_file_key")
+  totalRows                    Int              @default(0) @map("total_rows")
+  toCreate                     Int              @default(0) @map("to_create")
+  toUpdate                     Int              @default(0) @map("to_update")
+  rejected                     Int              @default(0)
+  uploadedById                 String           @db.Uuid @map("uploaded_by_id")
+  appliedById                  String?          @db.Uuid @map("applied_by_id")
+  appliedAt                    DateTime?        @db.Timestamptz(6) @map("applied_at")
+  correlationId                String?          @db.Uuid @map("correlation_id")
+  note                         String?          @db.VarChar(500)
+  createdAt                    DateTime         @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt                    DateTime         @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  sourceBatch                  ImportBatch?     @relation("ImportBatch_sourceBatch", fields: [sourceBatchId], references: [id], onDelete: Restrict)
+  attachment                   Attachment?      @relation("ImportBatch_attachment", fields: [attachmentId], references: [id], onDelete: Restrict)
+  uploadedBy                   User             @relation("ImportBatch_uploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  appliedBy                    User?            @relation("ImportBatch_appliedBy", fields: [appliedById], references: [id], onDelete: Restrict)
+  importBatchesBySourceBatch   ImportBatch[]    @relation("ImportBatch_sourceBatch")
+  importRowErrorsByImportBatch ImportRowError[] @relation("ImportRowError_importBatch")
+
+  @@index([entity, status, createdAt(sort: Desc)], map: "ix_import_batches_entity_status_created_at")
+  @@index([fileHash], map: "ix_import_batches_file_hash")
+  @@index([appliedById], map: "ix_import_batches_applied_by_id")
+  @@index([attachmentId], map: "ix_import_batches_attachment_id")
+  @@index([sourceBatchId], map: "ix_import_batches_source_batch_id")
+  @@index([uploadedById], map: "ix_import_batches_uploaded_by_id")
+  @@map("import_batches")
+}
+
+model ImportRowError {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  importBatchId String      @db.Uuid @map("import_batch_id")
+  rowNumber     Int         @map("row_number")
+  column        String?     @db.VarChar(60)
+  code          String      @db.VarChar(40)
+  message       String      @db.VarChar(300)
+  value         String?     @db.VarChar(200)
+  createdAt     DateTime    @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt     DateTime    @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  importBatch   ImportBatch @relation("ImportRowError_importBatch", fields: [importBatchId], references: [id], onDelete: Restrict)
+
+  @@index([importBatchId, rowNumber], map: "ix_import_row_errors_import_batch_id_row_number")
+  @@map("import_row_errors")
+}
+
+model YearEndSnapshot {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fiscalYearStart     DateTime @db.Date @map("fiscal_year_start")
+  fiscalYearEnd       DateTime @db.Date @map("fiscal_year_end")
+  generatedById       String   @db.Uuid @map("generated_by_id")
+  assetCount          Int      @default(0) @map("asset_count")
+  totalCost           Decimal  @default(0) @db.Decimal(14,2) @map("total_cost")
+  totalBookValue      Decimal  @default(0) @db.Decimal(14,2) @map("total_book_value")
+  depreciationForYear Decimal  @default(0) @db.Decimal(14,2) @map("depreciation_for_year")
+  purchaseSpend       Decimal  @default(0) @db.Decimal(14,2) @map("purchase_spend")
+  licenseSpend        Decimal  @default(0) @db.Decimal(14,2) @map("license_spend")
+  payload             Json     @default("{}") @db.JsonB
+  sha256              String   @db.Char(64)
+  createdAt           DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  updatedAt           DateTime @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  generatedBy         User     @relation("YearEndSnapshot_generatedBy", fields: [generatedById], references: [id], onDelete: Restrict)
+
+  @@unique([fiscalYearStart], map: "uq_year_end_snapshots_year")
+  @@index([generatedById], map: "ix_year_end_snapshots_generated_by_id")
+  @@map("year_end_snapshots")
 }
