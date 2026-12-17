@@ -34,7 +34,17 @@ export class VendorsService {
       isRepairShop: r.isRepairShop,
       contactMasked: !full,
       ...(full
-        ? { contactName: r.contactName, phone: r.phone, email: r.email, address: r.address, taxNumber: r.taxNumber, strn: r.strn, withholdingRate: decStr(r.withholdingRate) as string, paymentTerms: r.paymentTerms, notes: r.notes }
+        ? {
+            contactName: r.contactName,
+            phone: r.phone,
+            email: r.email,
+            address: r.address,
+            taxNumber: r.taxNumber,
+            strn: r.strn,
+            withholdingRate: decStr(r.withholdingRate) as string,
+            paymentTerms: r.paymentTerms,
+            notes: r.notes,
+          }
         : {}),
       archivedAt: r.archivedAt?.toISOString() ?? null,
     };
@@ -55,7 +65,11 @@ export class VendorsService {
     const where = this.where(q);
     const db = this.prisma.client;
     const [total, rows] = await Promise.all([db.vendor.count({ where }), db.vendor.findMany({ where, orderBy: orderBy(sort), skip: paging.skip, take: paging.take })]);
-    return toPage(rows.map((r) => this.view(r, p)), total, paging);
+    return toPage(
+      rows.map((r) => this.view(r, p)),
+      total,
+      paging,
+    );
   }
 
   async get(id: string, p: Principal): Promise<VendorResponse> {

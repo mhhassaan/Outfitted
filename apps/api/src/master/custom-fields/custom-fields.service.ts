@@ -57,7 +57,10 @@ export class CustomFieldsService {
 
   async list(q: ListCustomFieldsQuery): Promise<Page<CustomFieldResponse>> {
     const paging = parsePagination(q);
-    const sort = parseSort(q.sort, SORTS, [{ field: 'sortOrder', direction: 'asc' }, { field: 'key', direction: 'asc' }]);
+    const sort = parseSort(q.sort, SORTS, [
+      { field: 'sortOrder', direction: 'asc' },
+      { field: 'key', direction: 'asc' },
+    ]);
     const where = this.where(q);
     const db = this.prisma.client;
     const [total, rows] = await Promise.all([db.customFieldDefinition.count({ where }), db.customFieldDefinition.findMany({ where, orderBy: orderBy(sort), skip: paging.skip, take: paging.take })]);
@@ -77,7 +80,12 @@ export class CustomFieldsService {
 
   async export(q: { q?: string; sort?: string; filter?: Record<string, unknown> }, res: Response): Promise<void> {
     const sort = parseSort(q.sort, SORTS, [{ field: 'sortOrder', direction: 'asc' }]);
-    const rows = await this.prisma.client.customFieldDefinition.findMany({ where: this.where(q), orderBy: orderBy(sort), include: { category: { select: { name: true } } }, take: MAX_EXPORT_ROWS + 1 });
+    const rows = await this.prisma.client.customFieldDefinition.findMany({
+      where: this.where(q),
+      orderBy: orderBy(sort),
+      include: { category: { select: { name: true } } },
+      take: MAX_EXPORT_ROWS + 1,
+    });
     if (rows.length > MAX_EXPORT_ROWS) throw ApiError.validation([{ field: 'filter', message: `export is limited to ${MAX_EXPORT_ROWS} rows; narrow the filters` }]);
     await this.csv.respond(res, {
       entity: 'custom-fields',
@@ -131,7 +139,10 @@ export class CustomFieldsService {
   /** Key unique in the category, its parents and its descendants for the same target (inherited keys count). */
   private async assertKeyFree(categoryId: string, target: CustomFieldTarget, key: string, selfId?: string): Promise<void> {
     const chain = new Set([...(await this.tree.ancestors(categoryId)), ...(await this.tree.subtree(categoryId))]);
-    const clash = await this.prisma.client.customFieldDefinition.findFirst({ where: { categoryId: { in: [...chain] }, target, key, archivedAt: null, ...(selfId ? { id: { not: selfId } } : {}) }, select: { id: true, categoryId: true } });
+    const clash = await this.prisma.client.customFieldDefinition.findFirst({
+      where: { categoryId: { in: [...chain] }, target, key, archivedAt: null, ...(selfId ? { id: { not: selfId } } : {}) },
+      select: { id: true, categoryId: true },
+    });
     if (clash) throw ApiError.conflict('A field with this key exists in the category, a parent or a child category', { field: 'key', existingId: clash.id, categoryId: clash.categoryId });
   }
 
@@ -146,7 +157,17 @@ export class CustomFieldsService {
       if (!cat || cat.archivedAt) throw ApiError.validation([{ field: 'categoryId', message: 'unknown or archived category' }]);
       await this.assertKeyFree(body.categoryId, target, body.key);
       const row = await db.customFieldDefinition.create({
-        data: { categoryId: body.categoryId, target, key: body.key, label: body.label.trim(), type: body.type, options: options ?? undefined, required: body.required ?? false, helpText: body.helpText ?? null, sortOrder: body.sortOrder ?? 0 },
+        data: {
+          categoryId: body.categoryId,
+          target,
+          key: body.key,
+          label: body.label.trim(),
+          type: body.type,
+          options: options ?? undefined,
+          required: body.required ?? false,
+          helpText: body.helpText ?? null,
+          sortOrder: body.sortOrder ?? 0,
+        },
       });
       await this.audit.record({ action: AuditAction.CUSTOMFIELD_CREATE, entityType: 'custom_field_definition', entityId: row.id, after: pickKeys(row, SNAP) });
       return row.id;

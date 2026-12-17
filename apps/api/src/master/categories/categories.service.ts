@@ -16,7 +16,21 @@ import { TAG_PREFIX_RE, TagSequenceService } from './tag-sequence.service';
 
 const FILTERS = ['archived', 'kind', 'parentId', 'isLoanPoolEligible', 'isDeskBound'] as const;
 const SORTS = ['name', 'sortOrder', 'kind', 'createdAt'] as const;
-const SNAP = ['name', 'kind', 'parentId', 'tagPrefix', 'usefulLifeMonths', 'depreciationMethod', 'salvagePercent', 'requiresDataWipe', 'isLoanPoolEligible', 'isDeskBound', 'managedByRoleId', 'sortOrder', 'archivedAt'];
+const SNAP = [
+  'name',
+  'kind',
+  'parentId',
+  'tagPrefix',
+  'usefulLifeMonths',
+  'depreciationMethod',
+  'salvagePercent',
+  'requiresDataWipe',
+  'isLoanPoolEligible',
+  'isDeskBound',
+  'managedByRoleId',
+  'sortOrder',
+  'archivedAt',
+];
 
 const upperPrefix = (p: string | null | undefined): string | null | undefined => (typeof p === 'string' ? p.trim().toUpperCase() : p);
 
@@ -79,11 +93,18 @@ export class CategoriesService {
       return roots;
     }
     const paging = parsePagination(q);
-    const sort = parseSort(q.sort, SORTS, [{ field: 'sortOrder', direction: 'asc' }, { field: 'name', direction: 'asc' }]);
+    const sort = parseSort(q.sort, SORTS, [
+      { field: 'sortOrder', direction: 'asc' },
+      { field: 'name', direction: 'asc' },
+    ]);
     const where = this.where(q);
     const db = this.prisma.client;
     const [total, rows] = await Promise.all([db.category.count({ where }), db.category.findMany({ where, orderBy: orderBy(sort), skip: paging.skip, take: paging.take })]);
-    return toPage(rows.map((r) => this.view(r, p)), total, paging);
+    return toPage(
+      rows.map((r) => this.view(r, p)),
+      total,
+      paging,
+    );
   }
 
   async get(id: string, p: Principal): Promise<CategoryResponse> {

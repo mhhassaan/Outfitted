@@ -51,14 +51,16 @@ export function boolFilter(f: Record<string, string[]>, key: string): boolean | 
 export function uuidFilter(f: Record<string, string[]>, key: string): string[] | undefined {
   const v = f[key];
   if (!v) return undefined;
-  for (const x of v) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x)) throw new ApiError('INVALID_FILTER', `filter[${key}] must hold UUIDs`, { field: `filter[${key}]` });
+  for (const x of v)
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x)) throw new ApiError('INVALID_FILTER', `filter[${key}] must hold UUIDs`, { field: `filter[${key}]` });
   return v;
 }
 
 export function enumFilter<T extends string>(f: Record<string, string[]>, key: string, allowed: readonly T[]): T[] | undefined {
   const v = f[key];
   if (!v) return undefined;
-  for (const x of v) if (!(allowed as readonly string[]).includes(x)) throw new ApiError('INVALID_FILTER', `filter[${key}] must be one of ${allowed.join(', ')}`, { field: `filter[${key}]`, allowed: [...allowed] });
+  for (const x of v)
+    if (!(allowed as readonly string[]).includes(x)) throw new ApiError('INVALID_FILTER', `filter[${key}] must be one of ${allowed.join(', ')}`, { field: `filter[${key}]`, allowed: [...allowed] });
   return v as T[];
 }
 
@@ -84,7 +86,6 @@ export function changedKeys(current: Record<string, unknown>, next: Record<strin
 }
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 
 /** Permission codes of this slice (SRS 5.5). `Perm` in common/permissions only holds the Phase 1 subset. */
 export const MPerm = {

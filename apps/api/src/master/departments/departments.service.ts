@@ -121,7 +121,11 @@ export class DepartmentsService {
   }
 
   private async codeFor(name: string): Promise<string> {
-    const base = name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'DEPT';
+    const base =
+      name
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 8) || 'DEPT';
     for (let i = 0; i < 100; i++) {
       const code = i === 0 ? base : `${base}${i + 1}`;
       if (!(await this.prisma.client.department.findFirst({ where: { code: { equals: code, mode: 'insensitive' }, archivedAt: null }, select: { id: true } }))) return code;
@@ -157,7 +161,10 @@ export class DepartmentsService {
     const keys = changedKeys(cur as unknown as Record<string, unknown>, next);
     if (keys.length === 0) return this.get(id);
     if (keys.includes('headId')) await this.assertHead(next.headId as string | null);
-    await this.assertRefs({ parentId: keys.includes('parentId') ? (next.parentId as string | null) : undefined, defaultKitId: keys.includes('defaultKitId') ? (next.defaultKitId as string | null) : undefined }, id);
+    await this.assertRefs(
+      { parentId: keys.includes('parentId') ? (next.parentId as string | null) : undefined, defaultKitId: keys.includes('defaultKitId') ? (next.defaultKitId as string | null) : undefined },
+      id,
+    );
     await this.prisma.runInTx(async () => {
       const data = Object.fromEntries(keys.map((k) => [k, next[k]]));
       const row = await this.prisma.client.department.update({ where: { id }, data });
@@ -176,7 +183,11 @@ export class DepartmentsService {
       const activeUsers = await db.user.count({ where: { departmentId: id, status: { in: ['ACTIVE', 'NOTICE'] } } });
       const children = await db.department.count({ where: { parentId: id, archivedAt: null } });
       if (activeUsers > 0 || children > 0) {
-        throw new ApiError('IN_USE', 'The department is in use and cannot be archived', { activeUsers, activeChildDepartments: children, hint: 'Move the users with the bulk department change first' });
+        throw new ApiError('IN_USE', 'The department is in use and cannot be archived', {
+          activeUsers,
+          activeChildDepartments: children,
+          hint: 'Move the users with the bulk department change first',
+        });
       }
       const row = await db.department.update({ where: { id }, data: { archivedAt: new Date() } });
       await this.audit.record({ action: AuditAction.MASTER_ARCHIVE, entityType: 'department', entityId: id, before: pickKeys(cur, SNAP), after: pickKeys(row, SNAP), reason });

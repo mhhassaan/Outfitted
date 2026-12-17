@@ -9,9 +9,20 @@ export class CreateCategoryBody {
   @ApiProperty({ minLength: 2, maxLength: 100 }) @IsString() @Length(2, 100) name!: string;
   @ApiProperty({ enum: CATEGORY_KINDS }) @IsIn(CATEGORY_KINDS) kind!: CategoryKind;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() parentId?: string | null;
-  @ApiPropertyOptional({ nullable: true, minimum: 1, maximum: 600, description: 'Required for kind ASSET.' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsInt() @Min(1) @Max(600) usefulLifeMonths?: number | null;
+  @ApiPropertyOptional({ nullable: true, minimum: 1, maximum: 600, description: 'Required for kind ASSET.' })
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsInt()
+  @Min(1)
+  @Max(600)
+  usefulLifeMonths?: number | null;
   @ApiPropertyOptional({ enum: ['STRAIGHT_LINE'] }) @IsOptional() @IsIn(['STRAIGHT_LINE']) depreciationMethod?: 'STRAIGHT_LINE';
-  @ApiPropertyOptional({ nullable: true, description: '2 to 6 characters A-Z or 0-9, unique among active categories. Required for kind ASSET.' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @Length(2, 6) tagPrefix?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: '2 to 6 characters A-Z or 0-9, unique among active categories. Required for kind ASSET.' })
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsString()
+  @Length(2, 6)
+  tagPrefix?: string | null;
   @ApiPropertyOptional({ minimum: 0, maximum: 100 }) @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) salvagePercent?: number;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() requiresDataWipe?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isLoanPoolEligible?: boolean;

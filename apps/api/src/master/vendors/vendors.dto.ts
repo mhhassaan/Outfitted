@@ -8,7 +8,12 @@ const RATE = /^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/;
 export class CreateVendorBody {
   @ApiProperty({ minLength: 2, maxLength: 150 }) @IsString() @Length(2, 150) name!: string;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(100) contactName?: string | null;
-  @ApiPropertyOptional({ nullable: true, description: 'Digits, spaces, plus and hyphen; 7 to 20 characters.' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @Matches(VENDOR_PHONE_RE) phone?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Digits, spaces, plus and hyphen; 7 to 20 characters.' })
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsString()
+  @Matches(VENDOR_PHONE_RE)
+  phone?: string | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsEmail() @MaxLength(150) email?: string | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(1000) address?: string | null;
   @ApiPropertyOptional({ nullable: true, description: 'NTN' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(30) taxNumber?: string | null;

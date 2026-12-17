@@ -14,6 +14,14 @@ import type { CreateLocationBody, ListLocationsQuery, LocationDetailResponse, Lo
 /** SITE, BUILDING, FLOOR, ROOM or AREA, DESK: a child must rank below its parent (an AREA may sit in a ROOM). */
 const RANK: Record<LocationType, number> = { SITE: 0, BUILDING: 1, FLOOR: 2, ROOM: 3, AREA: 3, DESK: 4 };
 export const MAX_LOCATION_DEPTH = 6;
+
+/** null when `type` may sit under `parentType` (null parent = root), otherwise the reason. */
+export function locationTypeProblem(type: LocationType, parentType: LocationType | null): string | null {
+  if (type === 'SITE') return parentType ? 'a SITE is a root location and has no parent' : null;
+  if (!parentType) return `a ${type} needs a parent location`;
+  const ok = RANK[type] > RANK[parentType] || (type === 'AREA' && parentType === 'ROOM');
+  return ok ? null : `a ${type} cannot sit under a ${parentType}`;
+}
 const FILTERS = ['archived', 'parentId', 'floor', 'type', 'site'] as const;
 const SORTS = ['name', 'path', 'type', 'createdAt'] as const;
 const SNAP = ['type', 'name', 'code', 'site', 'floorNumber', 'path', 'parentId', 'archivedAt'];
@@ -57,7 +65,11 @@ export class LocationsService {
     const where = this.where(q);
     const db = this.prisma.client;
     const [total, rows] = await Promise.all([db.location.count({ where }), db.location.findMany({ where, orderBy: orderBy(sort), skip: paging.skip, take: paging.take })]);
-    return toPage(rows.map((r) => this.view(r)), total, paging);
+    return toPage(
+      rows.map((r) => this.view(r)),
+      total,
+      paging,
+    );
   }
 
   private async tree(q: ListLocationsQuery): Promise<LocationNode[]> {
@@ -110,8 +122,15 @@ export class LocationsService {
     if (f.site) and.push({ site: { in: f.site } });
     if (q.q) and.push({ OR: [{ name: { contains: q.q, mode: 'insensitive' } }, { path: { contains: q.q, mode: 'insensitive' } }] });
     const where: Prisma.LocationWhereInput = { AND: and };
-    const [total, rows] = await Promise.all([this.prisma.client.location.count({ where }), this.prisma.client.location.findMany({ where, orderBy: { path: 'asc' }, skip: paging.skip, take: paging.take })]);
-    return toPage(rows.map((r) => this.view(r)), total, paging);
+    const [total, rows] = await Promise.all([
+      this.prisma.client.location.count({ where }),
+      this.prisma.client.location.findMany({ where, orderBy: { path: 'asc' }, skip: paging.skip, take: paging.take }),
+    ]);
+    return toPage(
+      rows.map((r) => this.view(r)),
+      total,
+      paging,
+    );
   }
 
   async export(q: { q?: string; sort?: string; filter?: Record<string, unknown> }, res: Response): Promise<void> {
@@ -162,13 +181,8 @@ export class LocationsService {
   }
 
   private assertTypeFits(type: LocationType, parent: { type: LocationType } | null, field = 'type'): void {
-    if (type === 'SITE') {
-      if (parent) throw ApiError.validation([{ field: 'parentId', message: 'a SITE is a root location and has no parent' }]);
-      return;
-    }
-    if (!parent) throw ApiError.validation([{ field: 'parentId', message: `a ${type} needs a parent location` }]);
-    const ok = RANK[type] > RANK[parent.type] || (type === 'AREA' && parent.type === 'ROOM');
-    if (!ok) throw ApiError.validation([{ field, message: `a ${type} cannot sit under a ${parent.type}` }]);
+    const problem = locationTypeProblem(type, parent?.type ?? null);
+    if (problem) throw ApiError.validation([{ field: type === 'SITE' || !parent ? 'parentId' : field, message: problem }]);
   }
 
   private cleanName(raw: string): string {
@@ -266,7 +280,11 @@ export class LocationsService {
       db.location.findMany({ where: { parentId: id, archivedAt: null }, select: { id: true, name: true }, take: 20 }),
       db.asset.findMany({ where: { locationId: id }, select: { id: true, tag: true }, take: 20 }),
       db.assignment.findMany({ where: { locationId: id, returnedAt: null, voidedAt: null }, select: { id: true, assetId: true }, take: 20 }),
-      db.stockLevel.findMany({ where: { quantity: { gt: 0 }, stockLocation: { locationId: id } }, select: { stockLocationId: true, itemModelId: true, quantity: true, stockLocation: { select: { name: true } } }, take: 20 }),
+      db.stockLevel.findMany({
+        where: { quantity: { gt: 0 }, stockLocation: { locationId: id } },
+        select: { stockLocationId: true, itemModelId: true, quantity: true, stockLocation: { select: { name: true } } },
+        take: 20,
+      }),
       db.user.findMany({ where: { status: { in: ['ACTIVE', 'NOTICE'] }, OR: [{ floorLocationId: id }, { deskLocationId: id }] }, select: { id: true, name: true }, take: 20 }),
     ]);
     const out: Record<string, unknown[]> = {};

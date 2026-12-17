@@ -15,7 +15,27 @@ import type { CatalogueItem, CreateItemModelBody, ItemModelResponse, ListItemMod
 
 const FILTERS = ['archived', 'categoryId', 'isRequestable', 'kind', 'preferredVendorId', 'isSerialised'] as const;
 const SORTS = ['name', 'manufacturer', 'createdAt', 'sku'] as const;
-const SNAP = ['categoryId', 'manufacturer', 'name', 'modelNumber', 'sku', 'unit', 'isSerialised', 'isRequestable', 'reorderPoint', 'reorderQuantity', 'defaultUnitCost', 'packSize', 'purchaseUnit', 'currency', 'preferredVendorId', 'isLoanPoolModel', 'customFields', 'specs', 'archivedAt'];
+const SNAP = [
+  'categoryId',
+  'manufacturer',
+  'name',
+  'modelNumber',
+  'sku',
+  'unit',
+  'isSerialised',
+  'isRequestable',
+  'reorderPoint',
+  'reorderQuantity',
+  'defaultUnitCost',
+  'packSize',
+  'purchaseUnit',
+  'currency',
+  'preferredVendorId',
+  'isLoanPoolModel',
+  'customFields',
+  'specs',
+  'archivedAt',
+];
 const KINDS = ['ASSET', 'CONSUMABLE', 'LICENSE'] as const;
 const MAX_SPECS_BYTES = 8000;
 
@@ -74,7 +94,15 @@ export class ItemModelsService {
     if (ser !== undefined) and.push({ isSerialised: ser });
     const vendor = uuidFilter(f, 'preferredVendorId');
     if (vendor) and.push({ preferredVendorId: { in: vendor } });
-    if (q.q) and.push({ OR: [{ name: { contains: q.q, mode: 'insensitive' } }, { manufacturer: { contains: q.q, mode: 'insensitive' } }, { modelNumber: { contains: q.q, mode: 'insensitive' } }, { sku: { contains: q.q, mode: 'insensitive' } }] });
+    if (q.q)
+      and.push({
+        OR: [
+          { name: { contains: q.q, mode: 'insensitive' } },
+          { manufacturer: { contains: q.q, mode: 'insensitive' } },
+          { modelNumber: { contains: q.q, mode: 'insensitive' } },
+          { sku: { contains: q.q, mode: 'insensitive' } },
+        ],
+      });
     return { AND: and };
   }
 
@@ -87,7 +115,11 @@ export class ItemModelsService {
       db.itemModel.count({ where }),
       db.itemModel.findMany({ where, include: { category: { select: { name: true, kind: true } } }, orderBy: orderBy(sort), skip: paging.skip, take: paging.take }),
     ]);
-    return toPage(rows.map((r) => this.view(r, p)), total, paging);
+    return toPage(
+      rows.map((r) => this.view(r, p)),
+      total,
+      paging,
+    );
   }
 
   /** FR-MDS-006: active, requestable models in active categories, filtered by category kind and name. No cost fields. */
@@ -126,7 +158,12 @@ export class ItemModelsService {
 
   async export(q: { q?: string; sort?: string; filter?: Record<string, unknown> }, res: Response, p: Principal): Promise<void> {
     const sort = parseSort(q.sort, SORTS, [{ field: 'name', direction: 'asc' }]);
-    const rows = await this.prisma.client.itemModel.findMany({ where: this.where(q), include: { category: { select: { name: true, kind: true } } }, orderBy: orderBy(sort), take: MAX_EXPORT_ROWS + 1 });
+    const rows = await this.prisma.client.itemModel.findMany({
+      where: this.where(q),
+      include: { category: { select: { name: true, kind: true } } },
+      orderBy: orderBy(sort),
+      take: MAX_EXPORT_ROWS + 1,
+    });
     if (rows.length > MAX_EXPORT_ROWS) throw ApiError.validation([{ field: 'filter', message: `export is limited to ${MAX_EXPORT_ROWS} rows; narrow the filters` }]);
     const cost = canReadCost(p, MPerm.PURCHASES_READ, MPerm.CATALOGUE_MANAGE);
     // Custom fields get one column per key found in the result (FR-CFG-009).
@@ -221,13 +258,33 @@ export class ItemModelsService {
       const cur = await db.itemModel.findUnique({ where: { id } });
       if (!cur) throw ApiError.notFound('Item model');
       const next: Record<string, unknown> = {};
-      for (const k of ['categoryId', 'manufacturer', 'modelNumber', 'sku', 'unit', 'isSerialised', 'isRequestable', 'reorderPoint', 'reorderQuantity', 'packSize', 'purchaseUnit', 'currency', 'preferredVendorId', 'isLoanPoolModel'] as const) {
+      for (const k of [
+        'categoryId',
+        'manufacturer',
+        'modelNumber',
+        'sku',
+        'unit',
+        'isSerialised',
+        'isRequestable',
+        'reorderPoint',
+        'reorderQuantity',
+        'packSize',
+        'purchaseUnit',
+        'currency',
+        'preferredVendorId',
+        'isLoanPoolModel',
+      ] as const) {
         if (body[k] !== undefined) next[k] = body[k];
       }
       if (body.name !== undefined) next.name = checkedName(body.name, 'name', 150);
       if (body.defaultUnitCost !== undefined) next.defaultUnitCost = body.defaultUnitCost;
       if (body.specs !== undefined) next.specs = this.checkSpecs(body.specs);
-      const current: Record<string, unknown> = { ...cur, reorderPoint: cur.reorderPoint === null ? null : Number(cur.reorderPoint), reorderQuantity: cur.reorderQuantity === null ? null : Number(cur.reorderQuantity), defaultUnitCost: decStr(cur.defaultUnitCost) };
+      const current: Record<string, unknown> = {
+        ...cur,
+        reorderPoint: cur.reorderPoint === null ? null : Number(cur.reorderPoint),
+        reorderQuantity: cur.reorderQuantity === null ? null : Number(cur.reorderQuantity),
+        defaultUnitCost: decStr(cur.defaultUnitCost),
+      };
       const keys = changedKeys(current, next);
       const categoryId = (next.categoryId as string | undefined) ?? cur.categoryId;
       if (keys.includes('categoryId')) {

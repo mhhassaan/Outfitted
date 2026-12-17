@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { ListQueryBase } from '../master.util';
 
 export class CreateItemModelBody {
@@ -12,15 +12,29 @@ export class CreateItemModelBody {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isSerialised?: boolean;
   @ApiPropertyOptional({ type: 'object', additionalProperties: true }) @IsOptional() @IsObject() specs?: Record<string, unknown>;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isRequestable?: boolean;
-  @ApiPropertyOptional({ nullable: true, description: 'Consumable categories only; integer 0 to 1,000,000.' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsInt() @Min(0) @Max(1_000_000) reorderPoint?: number | null;
-  @ApiPropertyOptional({ nullable: true, description: 'Consumable categories only.' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsInt() @Min(0) @Max(1_000_000) reorderQuantity?: number | null;
-  @ApiPropertyOptional({ nullable: true, example: '125000.00', description: 'Decimal string or number, two places.' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @Matches(/^\d{1,12}(\.\d{1,2})?$/) defaultUnitCost?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Consumable categories only; integer 0 to 1,000,000.' })
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  reorderPoint?: number | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Consumable categories only.' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsInt() @Min(0) @Max(1_000_000) reorderQuantity?:
+    number | null;
+  @ApiPropertyOptional({ nullable: true, example: '125000.00', description: 'Decimal string or number, two places.' })
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @Matches(/^\d{1,12}(\.\d{1,2})?$/)
+  defaultUnitCost?: string | null;
   @ApiPropertyOptional({ minimum: 1 }) @IsOptional() @IsInt() @Min(1) @Max(100000) packSize?: number;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(20) purchaseUnit?: string | null;
   @ApiPropertyOptional({ example: 'PKR' }) @IsOptional() @IsString() @Matches(/^[A-Z]{3}$/) currency?: string;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() preferredVendorId?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isLoanPoolModel?: boolean;
-  @ApiPropertyOptional({ type: 'object', additionalProperties: true, description: 'Validated against the category custom field definitions (target ITEM_MODEL).' }) @IsOptional() @IsObject() customFields?: Record<string, unknown>;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true, description: 'Validated against the category custom field definitions (target ITEM_MODEL).' })
+  @IsOptional()
+  @IsObject()
+  customFields?: Record<string, unknown>;
 }
 
 export class UpdateItemModelBody {
@@ -63,7 +77,8 @@ export class ItemModelResponse {
   @ApiProperty() isRequestable!: boolean;
   @ApiProperty({ nullable: true }) reorderPoint!: number | null;
   @ApiProperty({ nullable: true }) reorderQuantity!: number | null;
-  @ApiPropertyOptional({ nullable: true, example: '125000.00', description: 'Cost fields are omitted (costMasked) without assets.cost.read, reports.finance, purchases.read or catalogue.manage.' }) defaultUnitCost?: string | null;
+  @ApiPropertyOptional({ nullable: true, example: '125000.00', description: 'Cost fields are omitted (costMasked) without assets.cost.read, reports.finance, purchases.read or catalogue.manage.' })
+  defaultUnitCost?: string | null;
   @ApiPropertyOptional({ nullable: true }) lastUnitPrice?: string | null;
   @ApiPropertyOptional({ nullable: true }) lastUnitPriceAt?: string | null;
   @ApiProperty() costMasked!: boolean;
