@@ -117,7 +117,7 @@ export class AuditVerifier {
       return h[0];
     };
 
-    let head = await readHead();
+    let head: Awaited<ReturnType<typeof readHead>>;
     for (;;) {
       const rows = await db.$queryRaw<RawRow[]>`
         SELECT sequence,
