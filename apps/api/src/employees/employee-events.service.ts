@@ -555,8 +555,8 @@ export class EmployeeEventsService {
             seatLines += 1;
           }
         }
-        // License cost follows the new department from the effective date, never backdated (BR-071).
-        await this.db.licenseSeat.updateMany({ where: { userId: user.id, revokedAt: null }, data: { departmentId: e.toDepartmentId } });
+        // BR-071: a person's seats cost the department the person belongs to, so switching the user's department above moves the
+        // cost from the effective date and never backdates it (reports use the department valid on the report date).
       }
       if (Object.keys(data).length) await this.db.user.update({ where: { id: user.id }, data });
       for (const m of moved) {
