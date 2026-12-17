@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, StreamableFile } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { AuditAction } from '../audit/audit-actions';
 import { Audited } from '../audit/audited.decorator';
 import { CurrentPrincipal } from '../auth/current-principal.decorator';
@@ -7,6 +8,7 @@ import { ApiErrorResponses } from '../common/api-docs';
 import { ApiError } from '../common/api-error';
 import { Authenticated, Principal, RequirePermission } from '../common/permissions';
 import { AssetPerm } from './asset-permissions';
+import { flatQuery } from './flat-query';
 import { AssignmentsService } from './assignments.service';
 import {
   AcknowledgeBody,
@@ -62,8 +64,13 @@ export class AssetsController {
   @ApiOperation({ summary: 'List assets inside the caller scope with search, sort and filters; cost fields are null without assets.cost.read' })
   @ApiOkResponse({ type: AssetPage })
   @ApiErrorResponses(400, 401, 403)
-  list(@Query() q: ListAssetsQuery, @CurrentPrincipal() principal: Principal) {
-    return this.assets.list(q, principal);
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'sort', required: false })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'pageSize', required: false })
+  @ApiQuery({ name: 'filter[status]', required: false, description: ListAssetsQuery.name })
+  list(@Query() raw: Record<string, unknown>, @CurrentPrincipal() principal: Principal) {
+    return this.assets.list(flatQuery(raw), principal);
   }
 
   @Post()
@@ -82,9 +89,9 @@ export class AssetsController {
   @Audited(AuditAction.ASSET_LABEL_PRINT)
   @ApiOperation({ summary: 'Printable PDF of QR labels (A4 3x8 or 50x25 mm roll); counts a print, a reprint needs a reason' })
   @ApiErrorResponses(400, 401, 403, 404)
-  async printLabels(@Body() body: LabelsBody, @CurrentPrincipal() principal: Principal) {
+  async printLabels(@Body() body: LabelsBody, @CurrentPrincipal() principal: Principal, @Res() res: Response) {
     const pdf = await this.labels.print(body, principal);
-    return new StreamableFile(pdf, { type: 'application/pdf', disposition: 'attachment; filename="asset-labels.pdf"' });
+    this.sendFile(res, pdf, 'application/pdf', 'attachment; filename="asset-labels.pdf"');
   }
 
   @Post('bulk-move')
@@ -217,8 +224,9 @@ export class AssetsController {
   @ApiOperation({ summary: 'Combined timeline: history, assignments, transfers, loans, tickets and audit scans' })
   @ApiOkResponse({ type: TimelinePage })
   @ApiErrorResponses(400, 401, 403, 404)
-  history(@Param('id', ParseUUIDPipe) id: string, @Query() q: TimelineQuery, @CurrentPrincipal() principal: Principal) {
-    return this.assets.timeline(id, q, principal);
+  @ApiQuery({ name: 'filter[type]', required: false, description: TimelineQuery.name })
+  history(@Param('id', ParseUUIDPipe) id: string, @Query() raw: Record<string, unknown>, @CurrentPrincipal() principal: Principal) {
+    return this.assets.timeline(id, flatQuery(raw), principal);
   }
 
   @Get(':id/assignments')
@@ -244,12 +252,23 @@ export class AssetsController {
   @ApiOperation({ summary: 'One label as PDF or PNG, or its data as JSON (QR as a data URL); does not count as a print' })
   @ApiOkResponse({ type: LabelDataResponse })
   @ApiErrorResponses(401, 403, 404)
-  async label(@Param('id', ParseUUIDPipe) id: string, @Query() q: LabelQuery) {
+  async label(@Param('id', ParseUUIDPipe) id: string, @Query() q: LabelQuery, @Res() res: Response) {
     const format = q.format ?? 'pdf';
-    if (format === 'json') return this.labels.data(id);
-    if (format === 'png') return new StreamableFile(await this.labels.png(id), { type: 'image/png', disposition: 'inline; filename="label.png"' });
-    const size = (q.size ?? '50x25') as keyof typeof LABEL_SIZES;
-    return new StreamableFile(await this.labels.singlePdf(id, size), { type: 'application/pdf', disposition: 'inline; filename="label.pdf"' });
+    if (format === 'json') {
+      res.status(200).json(await this.labels.data(id));
+    } else if (format === 'png') {
+      this.sendFile(res, await this.labels.png(id), 'image/png', 'inline; filename="label.png"');
+    } else {
+      this.sendFile(res, await this.labels.singlePdf(id, (q.size ?? '50x25') as keyof typeof LABEL_SIZES), 'application/pdf', 'inline; filename="label.pdf"');
+    }
+  }
+
+  /** Files are written straight to the response: the global JSON serializer must not see a stream. */
+  private sendFile(res: Response, body: Buffer, type: string, disposition: string): void {
+    res
+      .status(200)
+      .set({ 'Content-Type': type, 'Content-Disposition': disposition, 'Content-Length': String(body.length), 'Cache-Control': 'no-store' })
+      .end(body);
   }
 }
 

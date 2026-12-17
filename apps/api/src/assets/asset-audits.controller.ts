@@ -1,11 +1,12 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { AuditAction } from '../audit/audit-actions';
 import { Audited } from '../audit/audited.decorator';
 import { CurrentPrincipal } from '../auth/current-principal.decorator';
 import { ApiErrorResponses } from '../common/api-docs';
 import { Principal, RequirePermission } from '../common/permissions';
 import { AssetPerm } from './asset-permissions';
+import { flatQuery } from './flat-query';
 import { AssetAuditsService } from './asset-audits.service';
 import { AssetAuditPage, AssetAuditResponse, AuditScanBody, CreateAuditBody, ListAuditsQuery } from './assets.dto';
 
@@ -20,8 +21,9 @@ export class AssetAuditsController {
   @ApiOperation({ summary: 'Physical audit sessions' })
   @ApiOkResponse({ type: AssetAuditPage })
   @ApiErrorResponses(400, 401, 403)
-  list(@Query() q: ListAuditsQuery) {
-    return this.audits.list(q);
+  @ApiQuery({ name: 'filter[status]', required: false, description: ListAuditsQuery.name })
+  list(@Query() raw: Record<string, unknown>) {
+    return this.audits.list(flatQuery(raw));
   }
 
   @Post()

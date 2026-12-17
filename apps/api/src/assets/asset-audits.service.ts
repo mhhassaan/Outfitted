@@ -8,7 +8,8 @@ import type { Principal } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import { AssetLifecycle } from './asset-lifecycle.service';
 import { dateOnly } from './asset-view';
-import type { AuditScanBody, CreateAuditBody, ListAuditsQuery } from './assets.dto';
+import type { AuditScanBody, CreateAuditBody } from './assets.dto';
+import type { FlatQuery } from './flat-query';
 
 /** Assets that count as expected at a location: everything physically in the building that is not ordered, lost or gone. */
 const EXPECTED_STATUSES: AssetStatus[] = ['IN_STOCK', 'ASSIGNED', 'ON_LOAN', 'IN_REPAIR'];
@@ -56,7 +57,7 @@ export class AssetAuditsService {
     return { OR: [{ locationId: loc.id }, { location: { is: { path: { startsWith: `${loc.path}/` } } } }] };
   }
 
-  async list(q: ListAuditsQuery): Promise<Page<ReturnType<AssetAuditsService['view']>>> {
+  async list(q: FlatQuery): Promise<Page<ReturnType<AssetAuditsService['view']>>> {
     const paging = parsePagination(q);
     const f = parseFilters(q as unknown as Record<string, unknown>, ['status', 'locationId']);
     const sort = parseSort(q.sort, ['startedAt', 'closedAt', 'accuracyPercent'], [{ field: 'startedAt', direction: 'desc' }]);

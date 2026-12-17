@@ -14,7 +14,8 @@ import { AssetPerm, canReadCost } from './asset-permissions';
 import { assertCanManageCategory, assetScopeWhere } from './asset-scope';
 import { allowedTargets, assertTransition } from './asset-transitions';
 import { ASSET_INCLUDE, AssetRow, dateOnly, depreciationOf, snapshot, toAssetView, toDate, today } from './asset-view';
-import type { BulkMoveBody, BulkStatusBody, CreateAssetBody, ListAssetsQuery, MoveBody, ReceiveBody, StatusBody, TimelineQuery, UpdateAssetBody } from './assets.dto';
+import type { BulkMoveBody, BulkStatusBody, CreateAssetBody, MoveBody, ReceiveBody, StatusBody, UpdateAssetBody } from './assets.dto';
+import type { FlatQuery } from './flat-query';
 import { depreciationSchedule, money, monthsInService, round2 } from './depreciation';
 import { CUSTOM_FIELDS_VALIDATOR, CustomFieldsValidator, TAG_ALLOCATOR, TagAllocator } from './ports';
 
@@ -90,7 +91,7 @@ export class AssetsService {
 
   // ---- read ------------------------------------------------------------------------------------------------------
 
-  async list(q: ListAssetsQuery, principal: Principal): Promise<Page<Record<string, unknown>>> {
+  async list(q: FlatQuery, principal: Principal): Promise<Page<Record<string, unknown>>> {
     const scope = requireScope(principal, AssetPerm.READ);
     const cost = canReadCost(principal.permissions);
     const paging = parsePagination(q);
@@ -703,7 +704,7 @@ export class AssetsService {
 
   // ---- history, assignments, depreciation ------------------------------------------------------------------------
 
-  async timeline(id: string, q: TimelineQuery, principal: Principal): Promise<Page<Record<string, unknown>>> {
+  async timeline(id: string, q: FlatQuery, principal: Principal): Promise<Page<Record<string, unknown>>> {
     const asset = await this.scoped({ id }, principal);
     const cost = canReadCost(principal.permissions);
     const paging = parsePagination(q);
