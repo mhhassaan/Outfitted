@@ -1,0 +1,17 @@
+{
+  "name": "outfitted",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/*", "packages/*"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "npm run build -w @outfitted/shared && npm run build -w @outfitted/api && npm run build -w @outfitted/web",
+    "dev:api": "npm run start:dev -w @outfitted/api",
+    "dev:web": "npm run dev -w @outfitted/web",
+    "test": "npm run test -w @outfitted/api",
+    "test:e2e": "npm run test:e2e -w @outfitted/api",
+    "lint": "npm run lint -w @outfitted/web",
+    "db:generate": "npm run prisma:generate -w @outfitted/api",
+    "db:migrate": "npm run prisma:migrate -w @outfitted/api"
+  }
+}

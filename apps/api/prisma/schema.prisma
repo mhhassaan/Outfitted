@@ -1,0 +1,15 @@
+// Domain models are added phase by phase (see docs SRS section 4 for the data model).
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Placeholder so the client generates; replaced in the foundation phase.
+model SchemaInfo {
+  id        Int      @id @default(1)
+  createdAt DateTime @default(now())
+}
