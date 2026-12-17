@@ -3,6 +3,7 @@ import { ClsModule } from 'nestjs-cls';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
+import { EmployeesModule } from './employees/employees.module';
 import { requestMetaFromHttp } from './common/request-context.service';
 import { ConfigModule } from './config/config.module';
 import { HealthModule } from './health/health.module';
@@ -32,6 +33,7 @@ import { UsersModule } from './users/users.module';
     AuditModule,
     SettingsModule,
     AuthModule,
+    EmployeesModule,
     UsersModule,
     RbacModule,
     HealthModule,
