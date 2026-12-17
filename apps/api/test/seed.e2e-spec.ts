@@ -85,8 +85,10 @@ describe('seed (small mode, NODE_ENV=test)', () => {
     expect(await n('SELECT count(*) AS n FROM approval_rules')).toBe(11);
     expect(await n('SELECT count(*) AS n FROM approval_rule_steps')).toBe(15);
     expect(await n('SELECT count(*) AS n FROM stock_locations')).toBe(4);
-    // Deferred to later phases: nothing from them is created.
-    expect(await n('SELECT count(*) AS n FROM assets')).toBe(0);
+    // The assets phase seeds about 60 assets with their assignments and history; the other phases create nothing yet.
+    expect(await n('SELECT count(*) AS n FROM assets')).toBe(60);
+    expect(await n('SELECT count(*) AS n FROM assignments WHERE returned_at IS NULL')).toBeGreaterThan(25);
+    expect(await n('SELECT count(*) AS n FROM asset_history')).toBeGreaterThan(120);
     expect(await n('SELECT count(*) AS n FROM requests')).toBe(0);
   });
 

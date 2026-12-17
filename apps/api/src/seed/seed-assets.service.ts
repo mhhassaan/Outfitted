@@ -1,0 +1,221 @@
+import { Injectable } from '@nestjs/common';
+import { AssetAuditsService } from '../assets/asset-audits.service';
+import { AssetPerm } from '../assets/asset-permissions';
+import { AssetsService } from '../assets/assets.service';
+import { AssignmentsService } from '../assets/assignments.service';
+import { LabelsService } from '../assets/labels.service';
+import { ClockService } from '../common/clock.service';
+import type { Principal, Scope } from '../common/permissions';
+import { PrismaService } from '../prisma/prisma.service';
+import type { LocationRefs } from './seed-master.service';
+import { ASSET_MODELS, CATEGORY_LEAVES, SEED_FAKER_SEED } from './seed.data';
+import type { SeedMode } from './seed.options';
+
+/** Assets per leaf category: about half of SRS 4.9.5 in small mode (60 of 120) and a third in full (400 of 1,200). */
+const PLAN: Record<string, { small: number; full: number; pool?: [number, number] }> = {
+  Monitor: { small: 13, full: 92 },
+  'Desktop tower': { small: 7, full: 47 },
+  Desk: { small: 7, full: 47 },
+  Chair: { small: 7, full: 47 },
+  Webcam: { small: 7, full: 47 },
+  Headset: { small: 7, full: 47 },
+  Laptop: { small: 4, full: 27, pool: [2, 20] },
+  Mac: { small: 2, full: 4, pool: [1, 3] },
+  'Air conditioner': { small: 2, full: 8 },
+  'Water dispenser': { small: 1, full: 2 },
+  'Router or switch': { small: 1, full: 12 },
+  Printer: { small: 1, full: 2 },
+  'Meeting room equipment': { small: 1, full: 5 },
+  'Docking station': { small: 0, full: 13 },
+};
+
+/** Small deterministic generator (the seed must give the same data on every run, SRS 4.9). */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
+
+export interface SeedAssetInput {
+  mode: SeedMode;
+  /** `${leaf}|${model name}` to item model id (seedItemModels). */
+  models: Record<string, string>;
+  vendors: Record<string, string>;
+  loc: LocationRefs;
+  /** Demo user keys to ids (it, store, ...). */
+  users: Record<string, string>;
+}
+
+/**
+ * Assets, assignments and history for the demo, written through the same services the API uses, as the IT and Store
+ * demo users (SRS 4.9: "calls the application services as the matching demo user"). Business dates reach the services
+ * as ordinary body fields (purchase date, in-service date); audit and history rows carry the real time of the run.
+ * Skipped when the register already holds assets.
+ */
+@Injectable()
+export class SeedAssetsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly assets: AssetsService,
+    private readonly assignments: AssignmentsService,
+    private readonly audits: AssetAuditsService,
+    private readonly labels: LabelsService,
+    private readonly clock: ClockService,
+  ) {}
+
+  private principal(userId: string, name: string, roleCodes: string[], codes: readonly string[]): Principal {
+    const scopes = new Map<string, Scope>(codes.map((c) => [c, 'ALL' as Scope]));
+    return { userId, name, sessionId: null, permissions: new Set(codes), scopes, roleCodes };
+  }
+
+  async run(input: SeedAssetInput, log: (line: string) => void): Promise<{ created: number; skipped: boolean }> {
+    const db = this.prisma.client;
+    if ((await db.asset.count()) > 0) {
+      log('seed: assets already present, skipped');
+      return { created: 0, skipped: true };
+    }
+    const full = input.mode === 'full';
+    const rand = rng(SEED_FAKER_SEED);
+    const now = this.clock.now();
+    const codes = [...Object.values(AssetPerm), 'loans.manage'];
+    const it = this.principal(input.users.it, 'IT Support', ['IT_ASSET_MANAGER'], codes);
+    const store = this.principal(input.users.store, 'Store Keeper', ['ADMIN_STORE'], codes);
+    const people = await db.user.findMany({ where: { status: 'ACTIVE' }, select: { id: true, name: true }, orderBy: { employeeCode: 'asc' } });
+    const storeRoom = input.loc.rooms[1]?.Store ?? input.loc.rooms[1]?.['Open Office'] ?? input.loc.floors[1];
+    const rooms = Object.values(input.loc.rooms).flatMap((r) => Object.values(r));
+    const vendorIds = Object.values(input.vendors);
+    const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
+
+    // 1. the register, category by category
+    interface Planned {
+      id: string;
+      tag: string;
+      leaf: string;
+      principal: Principal;
+      wantStatus: 'ORDERED' | 'IN_STOCK' | 'ASSIGNED';
+      noWipe: boolean;
+    }
+    const planned: Planned[] = [];
+    let serialNo = 0;
+    let soonWarranty = full ? 6 : 2;
+    let ordered = full ? 4 : 1;
+    for (const [leaf, n] of Object.entries(PLAN)) {
+      const models = ASSET_MODELS.filter((m) => m.leaf === leaf && (full || m.small));
+      const count = full ? n.full : n.small;
+      if (count === 0 || models.length === 0) continue;
+      const cat = CATEGORY_LEAVES.find((c) => c.path[c.path.length - 1] === leaf);
+      const principal = cat?.managedBy === 'ADMIN_STORE' ? store : it;
+      const poolCount = n.pool ? n.pool[full ? 1 : 0] : 0;
+      for (let i = 0; i < count; i++) {
+        const m = models[i % models.length];
+        const modelId = input.models[`${m.leaf}|${m.name}`];
+        const ageDays = 30 + Math.floor(rand() * 1400);
+        const purchase = addDays(now, -ageDays);
+        const cost = Math.round((m.cost * (0.92 + rand() * 0.16)) / 100) * 100;
+        const isPool = i < poolCount;
+        const isOrdered = !isPool && ordered > 0 && leaf === 'Monitor' && i % 7 === 3 && ordered-- > 0;
+        const wantStatus: Planned['wantStatus'] = isOrdered ? 'ORDERED' : isPool || rand() < 0.22 ? 'IN_STOCK' : 'ASSIGNED';
+        let warrantyEnd = addDays(purchase, 365 * (1 + Math.floor(rand() * 3)));
+        if (soonWarranty > 0 && !isOrdered && i % 5 === 1 && warrantyEnd > now) {
+          warrantyEnd = addDays(now, 5 + Math.floor(rand() * 24));
+          soonWarranty--;
+        }
+        if (warrantyEnd < purchase) warrantyEnd = purchase;
+        const body = {
+          itemModelId: modelId,
+          serial: m.serialised ? `SN-${cat?.prefix ?? leaf.slice(0, 3).toUpperCase()}-${String(++serialNo).padStart(5, '0')}` : undefined,
+          status: isOrdered ? ('ORDERED' as const) : ('IN_STOCK' as const),
+          condition: (isOrdered || ageDays < 120 ? 'NEW' : 'GOOD') as 'NEW' | 'GOOD',
+          locationId: wantStatus === 'ASSIGNED' ? pick(rooms) : storeRoom,
+          purchaseDate: isOrdered ? iso(now) : iso(purchase),
+          purchaseCost: cost.toFixed(2),
+          currency: 'PKR',
+          vendorId: vendorIds.length ? pick(vendorIds) : undefined,
+          invoiceRef: `INV-${2022 + Math.floor(rand() * 5)}-${String(1000 + Math.floor(rand() * 8999))}`,
+          warrantyEnd: iso(warrantyEnd),
+          inServiceDate: isOrdered ? undefined : iso(addDays(purchase, 3 + Math.floor(rand() * 8))),
+          isLoanPool: isPool || undefined,
+          taxAmount: Math.round(cost * 0.18).toFixed(2),
+          customFields: {},
+        };
+        if (isOrdered) {
+          delete (body as Record<string, unknown>).warrantyEnd;
+          delete (body as Record<string, unknown>).invoiceRef;
+        }
+        const created = (await this.assets.create(body, principal)) as { id: string; tag: string };
+        planned.push({ id: created.id, tag: created.tag, leaf, principal, wantStatus, noWipe: !(cat?.wipe ?? false) });
+      }
+    }
+    log(`seed: assets ${planned.length} registered`);
+
+    // 2. assignments: a person each, round robin, acknowledged for a share of them
+    const holders = people.length ? people : [{ id: it.userId, name: 'IT' }];
+    let h = 0;
+    let assigned = 0;
+    const assignedList: { asset: Planned; assignmentId: string; userId: string }[] = [];
+    for (const p of planned) {
+      if (p.wantStatus !== 'ASSIGNED') continue;
+      const person = holders[h++ % holders.length];
+      const a = await this.assignments.assign(p.id, { userId: person.id, conditionOut: 'GOOD', note: 'Issued from the store' }, p.principal);
+      assigned++;
+      assignedList.push({ asset: p, assignmentId: a.id, userId: person.id });
+      if (rand() < 0.65) {
+        const holder = this.principal(person.id, person.name, ['EMPLOYEE'], [AssetPerm.READ]);
+        await this.assignments.acknowledge(p.id, { condition: 'GOOD' }, holder);
+      }
+    }
+    log(`seed: assignments ${assigned} created`);
+
+    // 3. life: transfers, moves, one void, damaged returns, a loss, an audit
+    const nTransfers = full ? 4 : 1;
+    const nMoves = full ? 4 : 1;
+    const nDamaged = full ? 3 : 1;
+    const nLost = full ? 2 : 1;
+    const pool = assignedList.filter((x) => x.asset.noWipe);
+    for (let i = 0; i < nTransfers && i < pool.length; i++) {
+      const from = pool[i];
+      const to = holders[(h + i * 3 + 1) % holders.length];
+      if (to.id === from.userId) continue;
+      await this.assignments.transfer(from.asset.id, { toUserId: to.id, reason: 'Handed over to a colleague after a team change' }, from.asset.principal);
+    }
+    const idle = planned.filter((p) => p.wantStatus === 'IN_STOCK');
+    for (let i = 0; i < nMoves && i < idle.length; i++) {
+      await this.assets.move(idle[i].id, { locationId: pick(rooms.filter((r) => r !== storeRoom)), reason: 'Moved to the floor that needs spares' }, idle[i].principal);
+    }
+    const voidable = assignedList.filter((x) => x.asset.noWipe).slice(nTransfers, nTransfers + 1)[0];
+    if (voidable) {
+      await this.assignments.void(voidable.assignmentId, 'Assigned to the wrong person by mistake', voidable.asset.principal);
+    }
+    const damaged = assignedList.filter((x) => x.asset.noWipe && x !== voidable).slice(nTransfers + 1, nTransfers + 1 + nDamaged);
+    for (const d of damaged) {
+      await this.assignments.returnAsset(d.asset.id, { conditionIn: 'DAMAGED', note: 'Cracked casing reported at the desk' }, d.asset.principal);
+    }
+    const lostCandidates = idle.slice(nMoves, nMoves + nLost);
+    for (const l of lostCandidates) {
+      await this.assets.changeStatus(l.id, { toStatus: 'LOST', reason: 'Not found in the store at the quarterly count' }, l.principal);
+    }
+
+    // 4. labels for most of the register, then one physical audit of a room
+    const toLabel = planned.slice(0, Math.floor(planned.length * 0.7));
+    for (let i = 0; i < toLabel.length; i += 100) {
+      await this.labels.print({ ids: toLabel.slice(i, i + 100).map((p) => p.id), layout: 'A4-3x8' }, it);
+    }
+    const roomId = input.loc.rooms[1]?.['Open Office A'] ?? input.loc.rooms[1]?.['Open Office'] ?? input.loc.floors[1];
+    const audit = await this.audits.open({ locationId: roomId, note: 'Seed: opening count' }, it);
+    const here = await db.asset.findMany({ where: { locationId: roomId }, select: { tag: true }, take: 12, orderBy: { tag: 'asc' } });
+    for (const a of here.slice(0, Math.max(0, here.length - 1))) await this.audits.scan(audit.id, { tag: a.tag, scannedLocationId: roomId }, it);
+    await this.audits.close(audit.id, it);
+
+    const counts = await db.asset.groupBy({ by: ['status'], _count: true });
+    log(`seed: assets by status ${counts.map((c: { status: string; _count: number }) => `${c.status} ${c._count}`).join(', ')}`);
+    return { created: planned.length, skipped: false };
+  }
+}
