@@ -10,6 +10,7 @@ import { RbacSeedService } from '../rbac/rbac-seed.service';
 import { SettingsService } from '../settings/settings.service';
 import { SeedCatalogueService } from './seed-catalogue.service';
 import { SeedMasterService, LocationRefs } from './seed-master.service';
+import { SeedPeopleEventsService } from './seed-people-events.service';
 import { headKeyOf, planUsers } from './seed-people';
 import { SeedRecorder } from './seed-recorder.service';
 import { SeedUsersService } from './seed-users.service';
@@ -55,6 +56,7 @@ export class SeedRunner {
     private readonly master: SeedMasterService,
     private readonly catalogue: SeedCatalogueService,
     private readonly users: SeedUsersService,
+    private readonly peopleEvents: SeedPeopleEventsService,
     private readonly rec: SeedRecorder,
     private readonly verifier: AuditVerifier,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -181,6 +183,8 @@ export class SeedRunner {
       }
     }
     await this.master.seedStockLocations(loc, ids.store);
+    // A joiner, a leaver in notice and a mover, through the people services.
+    await this.peopleEvents.seed(log);
     return { created, total: plan.length };
   }
 }
