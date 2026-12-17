@@ -160,6 +160,24 @@ describe('people: directory, joiner, leaver, mover, clearance, audit views (inte
       await owner.user.updateMany({ where: { id: { in: [a.id, b.id] } }, data: { managerId: null, status: 'INACTIVE' } });
     });
 
+    it('CSV exports of the directory and the tree are POSTs, honour scope and filters, and write one export.csv row each', async () => {
+      const before = await countAudit(owner, 'export.csv');
+      const all = await hr.c.post('/employees/export', { status: 'ACTIVE' });
+      expect(all.status).toBe(200);
+      expect(all.headers['content-type']).toMatch(/text\/csv/);
+      expect(all.text).toContain('Employee code');
+      expect(all.text).toContain(hr.user.email);
+      const mine = await emp.c.post('/employees/export', {});
+      expect(mine.status).toBe(200);
+      expect(mine.text).toContain(emp.user.email);
+      expect(mine.text).not.toContain(hr.user.email);
+      expect((await mgr.c.post('/employees/tree/export', {})).status).toBe(403);
+      const tree = await hr.c.post('/employees/tree/export', {});
+      expect(tree.status).toBe(200);
+      expect(tree.text).toContain('Attention');
+      expect(await countAudit(owner, 'export.csv')).toBe(before + 3);
+    });
+
     it('contracts ending lists non-employees with days left and holdings count; others get 403', async () => {
       const c = await makeUser(owner, roles, { name: 'Con Tractor' });
       await owner.user.update({ where: { id: c.id }, data: { employmentType: 'CONTRACTOR', contractEndsAt: new Date(`${ymd(10)}T00:00:00Z`) } });

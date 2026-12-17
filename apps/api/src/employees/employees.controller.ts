@@ -6,7 +6,7 @@ import { Audited } from '../audit/audited.decorator';
 import { CurrentPrincipal } from '../auth/current-principal.decorator';
 import { ApiErrorResponses } from '../common/api-docs';
 import { Principal, RequirePermission } from '../common/permissions';
-import { BulkDepartmentBody, ContractsEndingQuery, ListEmployeesQuery, TreeQuery } from './employees.dto';
+import { BulkDepartmentBody, ContractsEndingQuery, ExportEmployeesBody, ListEmployeesQuery, TreeQuery } from './employees.dto';
 import { EmployeesService } from './employees.service';
 import { PeoplePerm } from './people-permissions';
 
@@ -23,6 +23,26 @@ export class EmployeesController {
   @ApiErrorResponses(400, 401, 403)
   list(@Query() q: ListEmployeesQuery, @CurrentPrincipal() principal: Principal) {
     return this.employees.list(q, principal);
+  }
+
+  @Post('export')
+  @HttpCode(200)
+  @RequirePermission(PeoplePerm.EMPLOYEES_READ)
+  @Audited(AuditAction.EXPORT_CSV)
+  @ApiOperation({ summary: 'CSV export of the directory with the same filters, inside the caller scope; writes export.csv' })
+  @ApiErrorResponses(400, 401, 403)
+  exportCsv(@Body() body: ExportEmployeesBody, @CurrentPrincipal() principal: Principal, @Res() res: Response) {
+    return this.employees.exportCsv(body, principal, res);
+  }
+
+  @Post('tree/export')
+  @HttpCode(200)
+  @RequirePermission(PeoplePerm.EMPLOYEES_READ)
+  @Audited(AuditAction.EXPORT_CSV)
+  @ApiOperation({ summary: 'CSV export of the organisation tree (scope ALL only); writes export.csv' })
+  @ApiErrorResponses(400, 401, 403)
+  exportTree(@Body() body: TreeQuery, @CurrentPrincipal() principal: Principal, @Res() res: Response) {
+    return this.employees.exportTreeCsv(body, principal, res);
   }
 
   @Get('tree')

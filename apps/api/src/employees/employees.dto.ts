@@ -18,6 +18,17 @@ export class ListEmployeesQuery {
   @ApiPropertyOptional({ description: 'field:asc|desc, one of name, employeeCode, joinedAt, status.' }) @IsOptional() @IsString() sort?: string;
 }
 
+/** Body of `POST /employees/export` and `POST /employees/tree/export` (UI-004): the filters of the screen. */
+export class ExportEmployeesBody {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() departmentId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() floorLocationId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() managerId?: string;
+  @ApiPropertyOptional({ enum: USER_STATUSES }) @IsOptional() @IsIn(USER_STATUSES) status?: (typeof USER_STATUSES)[number];
+  @ApiPropertyOptional({ enum: EMPLOYMENT_TYPES }) @IsOptional() @IsIn(EMPLOYMENT_TYPES) employmentType?: (typeof EMPLOYMENT_TYPES)[number];
+  @ApiPropertyOptional() @IsOptional() @IsString() sort?: string;
+}
+
 export class TreeQuery {
   @ApiPropertyOptional() @IsOptional() @IsUUID() departmentId?: string;
   @ApiPropertyOptional({ description: 'Search by name or employee code (nodes that match, with their chain to the root).' }) @IsOptional() @IsString() @MaxLength(100) q?: string;
