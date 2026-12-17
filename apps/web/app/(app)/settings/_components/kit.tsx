@@ -5,7 +5,9 @@ import { Eye } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Button, ConfirmDialog, Drawer, ReasonDialog, Select, notify } from '@/components/ui';
 import { errorMessage } from '@/lib/api/errors';
+import { api } from '@/lib/api/client';
 import { categoriesApi, type CategoryNode } from '@/lib/api/master';
+import type { Page } from '@/lib/api/types';
 import type { useListParams } from '@/lib/hooks/use-url-state';
 import { useCan } from '@/lib/session';
 
@@ -198,4 +200,16 @@ export function useCategoryOptions(kinds?: string[]) {
     return out;
   }, [q.data, kinds]);
   return { options, query: q };
+}
+
+/** Async vendor picker data: first matches for the typed text, plus the currently selected one. */
+export function useVendorOptions() {
+  const [text, setText] = useState('');
+  const q = useQuery({
+    queryKey: ['vendors', 'search', text],
+    queryFn: () => api.get<Page<{ id: string; name: string }>>('/vendors', { q: text, pageSize: 20 }),
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
+  });
+  return { options: (q.data?.items ?? []).map((v) => ({ value: v.id, label: v.name })), onSearch: setText, loading: q.isFetching };
 }
