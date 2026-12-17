@@ -73,7 +73,6 @@ export const AUDIT_KEY = ['audit'] as const;
 
 export const auditApi = {
   logs: (query: QueryParams, signal?: AbortSignal) => api.get<Page<AuditRow>>('/audit/logs', query, { signal }),
-  exportCsv: (body: Record<string, unknown>) => api.post<Blob>('/audit/logs/export', body),
   userActivity: (id: string, query: QueryParams, signal?: AbortSignal) => api.get<Page<AuditRow> & { sessions: AuditSession[] }>(`/audit/users/${id}/activity`, query, { signal }),
   entityHistory: (type: string, id: string, query: QueryParams, signal?: AbortSignal) => api.get<Page<AuditRow>>(`/audit/entities/${type}/${id}`, query, { signal }),
   custody: (query: QueryParams) => api.get<CustodyAssetResult | CustodyUserResult>('/audit/custody', query),
