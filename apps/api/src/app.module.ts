@@ -6,6 +6,7 @@ import { CommonModule } from './common/common.module';
 import { requestMetaFromHttp } from './common/request-context.service';
 import { ConfigModule } from './config/config.module';
 import { HealthModule } from './health/health.module';
+import { MasterModule } from './master/master.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RbacModule } from './rbac/rbac.module';
 import { SettingsModule } from './settings/settings.module';
@@ -35,6 +36,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     RbacModule,
     HealthModule,
+    MasterModule,
   ],
 })
 export class AppModule {}
