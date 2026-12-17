@@ -27,6 +27,7 @@ export function Form<T extends FieldValues>({
   className,
   successMessage,
   guardUnsaved = true,
+  id,
 }: {
   form: UseFormReturn<T, unknown, FieldValues>;
   onSubmit: (values: T) => Promise<unknown> | unknown;
@@ -34,6 +35,8 @@ export function Form<T extends FieldValues>({
   className?: string;
   successMessage?: string;
   guardUnsaved?: boolean;
+  /** Lets a submit button outside the form (drawer footer) use `form={id}`. */
+  id?: string;
 }) {
   const submit = form.handleSubmit(async (values) => {
     try {
@@ -48,7 +51,7 @@ export function Form<T extends FieldValues>({
   return (
     <FormProvider {...(form as unknown as UseFormReturn<FieldValues>)}>
       {guardUnsaved && <UnsavedChangesGuard dirty={dirty} />}
-      <form noValidate className={className} onSubmit={(e: FormEvent) => void submit(e)}>
+      <form id={id} noValidate className={className} onSubmit={(e: FormEvent) => void submit(e)}>
         <FormRootError />
         {children}
       </form>

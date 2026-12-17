@@ -41,7 +41,8 @@ export interface CategoryBody {
 }
 
 export const categoriesApi = {
-  tree: (archived = false) => api.get<CategoryNode[]>('/categories', { tree: 'true', 'filter[archived]': archived ? 'true' : undefined }),
+  /** `all` returns archived nodes too (marked by archivedAt). */
+  tree: (archived: 'false' | 'all' = 'false') => api.get<CategoryNode[]>('/categories', { tree: 'true', 'filter[archived]': archived }),
   all: (pageSize = 100) => api.get<Page<Category>>('/categories', { pageSize, 'filter[archived]': 'false' }),
   create: (b: CategoryBody) => api.post<Category>('/categories', b),
   update: (id: string, b: CategoryBody) => api.patch<Category>(`/categories/${id}`, b),
