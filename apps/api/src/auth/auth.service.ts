@@ -121,9 +121,15 @@ export class AuthService {
     if (user.locked_until && user.locked_until > now) {
       const retry = Math.max(1, Math.ceil((user.locked_until.getTime() - now.getTime()) / 1000));
       await this.audit.recordFailedLogin({ email, ip, errorCode: 'ACCOUNT_LOCKED' });
-      throw new ApiError('ACCOUNT_LOCKED', 'Account is locked, try again later or ask an administrator to unlock it', { lockedUntil: user.locked_until.toISOString(), retryAfterSeconds: retry }, undefined, {
-        'Retry-After': String(retry),
-      });
+      throw new ApiError(
+        'ACCOUNT_LOCKED',
+        'Account is locked, try again later or ask an administrator to unlock it',
+        { lockedUntil: user.locked_until.toISOString(), retryAfterSeconds: retry },
+        undefined,
+        {
+          'Retry-After': String(retry),
+        },
+      );
     }
 
     const ok = await this.passwords.verify(user.password_hash, input.password);

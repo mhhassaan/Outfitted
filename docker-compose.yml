@@ -12,13 +12,13 @@ services:
       IMS_OWNER_PASSWORD: ${IMS_OWNER_PASSWORD:-ims_owner_dev}
       IMS_APP_PASSWORD: ${IMS_APP_PASSWORD:-ims_app_dev}
       IMS_RETENTION_PASSWORD: ${IMS_RETENTION_PASSWORD:-ims_retention_dev}
-      IMS_DEV_CREATEDB: "true"
-    ports: ["5432:5432"]
+      IMS_DEV_CREATEDB: 'true'
+    ports: ['5432:5432']
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d ims"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d ims']
       interval: 5s
       retries: 10
   api:
@@ -33,12 +33,12 @@ services:
       AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:-change-me}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
     depends_on: { db: { condition: service_healthy } }
-    ports: ["3001:3001"]
+    ports: ['3001:3001']
   web:
     build: { context: ., dockerfile: apps/web/Dockerfile }
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:3001
     depends_on: [api]
-    ports: ["3000:3000"]
+    ports: ['3000:3000']
 volumes:
   pgdata:

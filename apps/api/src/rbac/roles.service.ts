@@ -7,14 +7,7 @@ import { ApiError } from '../common/api-error';
 import { ClockService } from '../common/clock.service';
 import { Page, parsePagination, toPage } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  LAST_HOLDER_PERMISSIONS,
-  PERMISSION_CATALOGUE,
-  PROTECTED_ROLE_CODE,
-  SYSTEM_ROLE_CODES,
-  findPermission,
-  isProtectedPermission,
-} from './permission-catalogue';
+import { LAST_HOLDER_PERMISSIONS, PERMISSION_CATALOGUE, PROTECTED_ROLE_CODE, SYSTEM_ROLE_CODES, findPermission, isProtectedPermission } from './permission-catalogue';
 import type { CloneRoleBody, CreateRoleBody, ListRolesQuery, PermissionGrantDto, PermissionResponse, RoleResponse, UpdateRoleBody } from './rbac.dto';
 
 const ROLE_INCLUDE = {
@@ -85,7 +78,11 @@ export class RolesService {
       db.role.count({ where }),
       db.role.findMany({ where, include: ROLE_INCLUDE, orderBy: [{ isSystem: 'desc' }, { code: 'asc' }], skip: paging.skip, take: paging.take }),
     ]);
-    return toPage(rows.map((r) => this.view(r)), total, paging);
+    return toPage(
+      rows.map((r) => this.view(r)),
+      total,
+      paging,
+    );
   }
 
   async get(id: string): Promise<RoleResponse> {
@@ -124,9 +121,7 @@ export class RolesService {
     if (!source) throw ApiError.notFound('Role');
     const code = dto.code ?? deriveRoleCode(dto.name);
     // BR-176: the protected codes belong to SUPER_ADMIN alone and are never copied.
-    const copied: PermissionGrantDto[] = source.rolePermissionsByRole
-      .filter((rp) => !isProtectedPermission(rp.permission.code))
-      .map((rp) => ({ code: rp.permission.code, scope: rp.scope }));
+    const copied: PermissionGrantDto[] = source.rolePermissionsByRole.filter((rp) => !isProtectedPermission(rp.permission.code)).map((rp) => ({ code: rp.permission.code, scope: rp.scope }));
     const dropped = source.rolePermissionsByRole.filter((rp) => isProtectedPermission(rp.permission.code)).map((rp) => rp.permission.code);
     const grants = await this.checkGrants(code, null, copied);
     const row = await this.prisma.runInTx(async () => {
@@ -372,9 +367,7 @@ export class RolesService {
   }
 
   private permissionsOf(r: RoleRow): PermissionGrantDto[] {
-    return r.rolePermissionsByRole
-      .map((rp) => ({ code: rp.permission.code, scope: rp.scope }))
-      .sort((a, b) => a.code.localeCompare(b.code) || SCOPE_RANK[a.scope] - SCOPE_RANK[b.scope]);
+    return r.rolePermissionsByRole.map((rp) => ({ code: rp.permission.code, scope: rp.scope })).sort((a, b) => a.code.localeCompare(b.code) || SCOPE_RANK[a.scope] - SCOPE_RANK[b.scope]);
   }
 
   private snapshot(r: RoleRow): Record<string, unknown> {

@@ -30,17 +30,33 @@ describe('audit hash', () => {
 
   it('covers exactly the listed fields and leaves actorName out', () => {
     const parsed = JSON.parse(canonicalAuditContent({ ...fields, actorName: 'Someone' } as HashedAuditFields));
-    expect(Object.keys(parsed)).toEqual(
-      [
-        'action', 'actorId', 'actorType', 'after', 'before', 'correlationId', 'createdAt', 'entityId', 'entityType',
-        'ip', 'jobName', 'onBehalfOfId', 'outcome', 'reason', 'requestId', 'sequence', 'sessionId', 'userAgent',
-      ],
-    );
+    expect(Object.keys(parsed)).toEqual([
+      'action',
+      'actorId',
+      'actorType',
+      'after',
+      'before',
+      'correlationId',
+      'createdAt',
+      'entityId',
+      'entityType',
+      'ip',
+      'jobName',
+      'onBehalfOfId',
+      'outcome',
+      'reason',
+      'requestId',
+      'sequence',
+      'sessionId',
+      'userAgent',
+    ]);
     expect(parsed.sequence).toBe('7');
   });
 
   it('is HMAC-SHA-256 over prevHash followed by the canonical content', () => {
-    const expected = createHmac('sha256', 'k').update(ZERO_HASH + canonicalAuditContent(fields)).digest('hex');
+    const expected = createHmac('sha256', 'k')
+      .update(ZERO_HASH + canonicalAuditContent(fields))
+      .digest('hex');
     expect(computeRowHash('k', ZERO_HASH, fields)).toBe(expected);
     expect(expected).toMatch(/^[0-9a-f]{64}$/);
   });

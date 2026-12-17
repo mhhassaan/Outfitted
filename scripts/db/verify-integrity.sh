@@ -10,7 +10,8 @@
 # Needs a superuser connection to create the database (default postgresql://postgres@localhost:5432/postgres,
 # override with VERIFY_ADMIN_URL). Uses throwaway passwords and the database name ims_verify (VERIFY_DB).
 # Reuses the real role names (ims_owner, ims_app, ims_retention), so it re-syncs their passwords on the
-# server it runs against: run it on a development server, not on production.
+# server it runs against: run it on a development or CI server, not on production, and run
+# `npm run db:bootstrap` afterwards to put the passwords of your .env back.
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 need_cmd psql; need_cmd node
@@ -21,6 +22,8 @@ HOSTPORT="$(url_part "$ADMIN_URL" host):$(url_part "$ADMIN_URL" port)"
 PW_OWNER=verify_owner_pw; PW_APP=verify_app_pw; PW_RET=verify_retention_pw
 
 # --- fresh database, roles, migrations (the same scripts a deployment uses) ---------------------------
+# The script brings its own throwaway passwords: ignore any IMS_*_PASSWORD of the caller's environment.
+unset IMS_OWNER_PASSWORD IMS_APP_PASSWORD IMS_RETENTION_PASSWORD
 export DATABASE_ADMIN_URL="$ADMIN_URL"
 export DATABASE_OWNER_URL="postgresql://ims_owner:$PW_OWNER@$HOSTPORT/$DB?schema=public"
 export DATABASE_URL="postgresql://ims_app:$PW_APP@$HOSTPORT/$DB?schema=public"

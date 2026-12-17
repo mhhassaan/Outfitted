@@ -5,7 +5,8 @@
 # ENABLE_DB_RESET=true. reset.sql repeats the environment check inside the transaction.
 #
 #   scripts/db/reset.sh            migrate deploy, then reset
-#   RESET_SKIP_MIGRATE=1 scripts/db/reset.sh   reset only
+#   scripts/db/reset.sh --seed     migrate deploy, reset, then `npm run db:seed` (what `npm run db:reset` does)
+#   RESET_SKIP_MIGRATE=1 scripts/db/reset.sh   reset only (used by the test suites)
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 load_env
@@ -24,4 +25,8 @@ echo "db reset: emptying $(url_part "$DATABASE_OWNER_URL" database) on $(url_par
 psql_as "$DATABASE_OWNER_URL" \
   -c "SET ims.environment = '${NODE_ENV}'" \
   -f "$REPO_ROOT/apps/api/db/reset.sql"
-echo "db reset: done (seed it with the seed command when it exists)"
+if [ "${1:-}" = "--seed" ]; then
+  echo "db reset: seeding (SEED_MODE=${SEED_MODE:-default for NODE_ENV=$NODE_ENV})"
+  (cd "$REPO_ROOT" && npm run db:seed)
+fi
+echo "db reset: done"

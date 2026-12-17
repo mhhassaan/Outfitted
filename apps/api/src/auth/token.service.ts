@@ -125,9 +125,7 @@ export class TokenService {
     const idleMs = (await this.settings.get<number>('session.idleMinutes')) * 60_000;
     const hash = sha256(rawToken);
 
-    type Outcome =
-      | { kind: 'ok'; pair: Omit<TokenPair, 'accessToken'>; tokenVersion: number }
-      | { kind: 'fail'; reason: string; revokedFamily?: string };
+    type Outcome = { kind: 'ok'; pair: Omit<TokenPair, 'accessToken'>; tokenVersion: number } | { kind: 'fail'; reason: string; revokedFamily?: string };
 
     const out = await this.prisma.runInTx<Outcome>(async () => {
       const db = this.prisma.client;

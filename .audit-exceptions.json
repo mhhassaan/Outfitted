@@ -1,0 +1,29 @@
+{
+  "_comment": "Documented exceptions to `npm audit --audit-level=high` (NFR-SEC-24). Each needs an advisory id, a reason and an expiry date; scripts/ci/audit-check.mjs fails the build after the date. Review them when Prisma 7 and Next 16 are adopted.",
+  "exceptions": [
+    {
+      "id": "GHSA-ggr8-5vv4-36mx",
+      "package": "deepmerge-ts (via @prisma/config, prisma CLI)",
+      "reason": "Development-time Prisma CLI only (devDependency `prisma`); never loaded by the API at run time and never fed untrusted input. Fix needs a Prisma major upgrade.",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "GHSA-7589-6fvf-x4pw",
+      "package": "effect (via @prisma/config, prisma CLI)",
+      "reason": "Development-time Prisma CLI only (devDependency `prisma`); the vulnerable Schema.TemplateLiteral regex is not used on untrusted input. Fix needs a Prisma major upgrade.",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "GHSA-6g55-p6wh-862q",
+      "package": "postcss 8.4.31 (bundled by next 15)",
+      "reason": "Build-time only; our CSS has no attacker-controlled sourceMappingURL comments. Fix needs Next 16 (breaking).",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "GHSA-r28c-9q8g-f849",
+      "package": "postcss 8.4.31 (bundled by next 15)",
+      "reason": "Build-time only; no attacker-controlled CSS or source maps are processed. Fix needs Next 16 (breaking).",
+      "expires": "2027-03-31"
+    }
+  ]
+}

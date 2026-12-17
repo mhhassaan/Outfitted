@@ -60,8 +60,7 @@ function setupDocs(app: INestApplication, config: AppConfig): void {
   const doc = new DocumentBuilder()
     .setTitle('Outfitted IMS API')
     .setDescription(
-      'Office inventory management system. Sign in with POST /auth/login first; the access_token cookie is then ' +
-        'sent by "Try it out". State-changing requests need an allowed Origin header.',
+      'Office inventory management system. Sign in with POST /auth/login first; the access_token cookie is then ' + 'sent by "Try it out". State-changing requests need an allowed Origin header.',
     )
     .setVersion('0.1.0')
     .addCookieAuth('access_token')

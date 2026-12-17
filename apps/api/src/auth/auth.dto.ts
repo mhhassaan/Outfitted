@@ -3,30 +3,54 @@ import { IsEmail, IsOptional, IsString, Length, MaxLength, MinLength } from 'cla
 
 export class LoginBody {
   @ApiProperty({ example: 'amina.khan@example.com', maxLength: 254 })
-  @IsEmail() @MaxLength(254) email!: string;
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
   @ApiProperty({ format: 'password', maxLength: 128 })
-  @IsString() @MinLength(1) @MaxLength(128) password!: string;
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  password!: string;
   @ApiPropertyOptional({ description: 'Local path to return to after sign-in (must start with a single slash).' })
-  @IsOptional() @IsString() @MaxLength(500) returnTo?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  returnTo?: string;
 }
 
 export class ChangePasswordBody {
   @ApiProperty({ format: 'password' })
-  @IsString() @MinLength(1) @MaxLength(128) currentPassword!: string;
-  @ApiProperty({ format: 'password', minLength: 10, maxLength: 128, description: 'At least 10 characters, not on the common-password list, not your email or name, different from the current password.' })
-  @IsString() @MaxLength(256) newPassword!: string;
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  currentPassword!: string;
+  @ApiProperty({
+    format: 'password',
+    minLength: 10,
+    maxLength: 128,
+    description: 'At least 10 characters, not on the common-password list, not your email or name, different from the current password.',
+  })
+  @IsString()
+  @MaxLength(256)
+  newPassword!: string;
 }
 
 export class ForgotPasswordBody {
   @ApiProperty({ maxLength: 254 })
-  @IsEmail() @MaxLength(254) email!: string;
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
 }
 
 export class ResetPasswordBody {
   @ApiProperty({ description: 'Token from the emailed link.' })
-  @IsString() @Length(20, 200) token!: string;
+  @IsString()
+  @Length(20, 200)
+  token!: string;
   @ApiProperty({ format: 'password', minLength: 10, maxLength: 128 })
-  @IsString() @MaxLength(256) newPassword!: string;
+  @IsString()
+  @MaxLength(256)
+  newPassword!: string;
 }
 
 export class PermissionDto {

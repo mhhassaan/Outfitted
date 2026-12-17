@@ -30,10 +30,20 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
     await app.close();
   });
 
-  const row = async (id: string) => (await owner.$queryRaw<any[]>`SELECT status::text AS status, decided_by_id::text AS decided_by_id, requested_by_id::text AS requested_by_id, payload, change_type::text AS change_type, expires_at, created_at FROM pending_admin_changes WHERE id = ${id}::uuid`)[0];
-  const rolesOf = async (userId: string) => (await owner.$queryRaw<{ code: string }[]>`SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ${userId}::uuid ORDER BY r.code`).map((r) => r.code);
+  const row = async (id: string) =>
+    (
+      await owner.$queryRaw<
+        any[]
+      >`SELECT status::text AS status, decided_by_id::text AS decided_by_id, requested_by_id::text AS requested_by_id, payload, change_type::text AS change_type, expires_at, created_at FROM pending_admin_changes WHERE id = ${id}::uuid`
+    )[0];
+  const rolesOf = async (userId: string) =>
+    (await owner.$queryRaw<{ code: string }[]>`SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ${userId}::uuid ORDER BY r.code`).map((r) => r.code);
   const lastAudit = async (action: string) =>
-    (await owner.$queryRaw<any[]>`SELECT reason, "before", "after", entity_id::text AS entity_id, actor_id::text AS actor_id, actor_type::text AS actor_type, job_name, outcome::text AS outcome FROM audit_logs WHERE action = ${action} ORDER BY sequence DESC LIMIT 1`)[0];
+    (
+      await owner.$queryRaw<
+        any[]
+      >`SELECT reason, "before", "after", entity_id::text AS entity_id, actor_id::text AS actor_id, actor_type::text AS actor_type, job_name, outcome::text AS outcome FROM audit_logs WHERE action = ${action} ORDER BY sequence DESC LIMIT 1`
+    )[0];
   const verifyChain = async () => {
     await app.get(AuditService).flushDenied();
     expect(await app.get(AuditVerifier).verifyChain()).toMatchObject({ ok: true, breaks: [] });
@@ -65,7 +75,15 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
       const t = await person(app, owner, roles, ['EMPLOYEE'], 'Tara Target');
       const p = await grant(su1, t, 'SYSTEM_ADMIN');
       expect(p.status).toBe(201);
-      expect(p.body).toMatchObject({ status: 'PENDING', changeType: 'ROLE', roleCode: 'SYSTEM_ADMIN', change: 'GRANT', targetUserId: t.user.id, requestedById: su1.user.id, twoPerson: { skipped: false } });
+      expect(p.body).toMatchObject({
+        status: 'PENDING',
+        changeType: 'ROLE',
+        roleCode: 'SYSTEM_ADMIN',
+        change: 'GRANT',
+        targetUserId: t.user.id,
+        requestedById: su1.user.id,
+        twoPerson: { skipped: false },
+      });
       const hours = (new Date(p.body.expiresAt).getTime() - new Date(p.body.createdAt).getTime()) / 3_600_000;
       expect(hours).toBeCloseTo(48, 1);
       const id = p.body.id as string;
@@ -307,7 +325,9 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
         const login = await client(app, '10.202.0.1').post('/auth/login', { email: target.user.email, password });
         expect(login.status).toBe(200);
         expect(login.body.mustChangePassword).toBe(true);
-        expect((await owner.$queryRaw<{ type: string }[]>`SELECT type::text AS type FROM notifications WHERE user_id = ${target.user.id}::uuid`).map((n) => n.type)).toContain('PASSWORD_RESET_BY_ADMIN');
+        expect((await owner.$queryRaw<{ type: string }[]>`SELECT type::text AS type FROM notifications WHERE user_id = ${target.user.id}::uuid`).map((n) => n.type)).toContain(
+          'PASSWORD_RESET_BY_ADMIN',
+        );
         const a = await lastAudit('auth.password.reset.admin');
         expect(a).toMatchObject({ entity_id: target.user.id, reason: 'admin lost the device', actor_id: sa1.user.id });
         expect(a.after).toMatchObject({ deliveredBy: 'EMAIL', proposerId: su1.user.id, confirmerId: sa1.user.id });
@@ -354,7 +374,7 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
       const ceo = await sa1.c.put('/settings/approver.ceo', { value: su1.user.id, reason: 'the CEO is the Super Admin' });
       expect(ceo.status).toBe(202);
       expect((await sa2.c.post(`/admin-changes/${ceo.body.pendingChangeId}/confirm`)).status).toBe(200);
-      const ceoChange = await grant(su1, (await person(app, owner, roles, ['EMPLOYEE'], 'Ceo Subject')), 'SYSTEM_ADMIN');
+      const ceoChange = await grant(su1, await person(app, owner, roles, ['EMPLOYEE'], 'Ceo Subject'), 'SYSTEM_ADMIN');
       expect(ceoChange.status).toBe(201);
       const both = await su1.c.post(`/admin-changes/${ceoChange.body.id}/confirm`);
       expect(both.status).toBe(403);
@@ -368,7 +388,15 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
     it('APPROVAL_RULE changes confirm through the applier hook; without a module they cannot be applied', async () => {
       const pending = app.get(PendingAdminChangeService);
       const prisma = app.get(PrismaService);
-      const p = await prisma.runInTx(() => pending.propose({ type: 'APPROVAL_RULE', targetUserId: sa1.user.id, payload: { operation: 'create', rule: { name: 'Laptops over limit' } }, reason: 'rule for expensive laptops', requestedById: sa1.user.id }));
+      const p = await prisma.runInTx(() =>
+        pending.propose({
+          type: 'APPROVAL_RULE',
+          targetUserId: sa1.user.id,
+          payload: { operation: 'create', rule: { name: 'Laptops over limit' } },
+          reason: 'rule for expensive laptops',
+          requestedById: sa1.user.id,
+        }),
+      );
       expect(p).toMatchObject({ status: 'PENDING', type: 'APPROVAL_RULE', twoPersonSkipped: false });
       const none = await su1.c.post(`/admin-changes/${p.id}/confirm`);
       expect(none.status).toBe(422);

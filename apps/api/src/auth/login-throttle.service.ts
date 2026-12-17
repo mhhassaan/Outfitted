@@ -102,10 +102,7 @@ export class LoginThrottleService implements OnModuleDestroy {
     if (!pairLimited && !ipLimited) return { limited: false, retryAfterSeconds: 0 };
     return {
       limited: true,
-      retryAfterSeconds: Math.max(
-        pairLimited ? this.pairFails.retryAfterSeconds(pairKey, w, now, maxPerPair) : 0,
-        ipLimited ? this.ipFails.retryAfterSeconds(ip, w, now, maxPerIp) : 0,
-      ),
+      retryAfterSeconds: Math.max(pairLimited ? this.pairFails.retryAfterSeconds(pairKey, w, now, maxPerPair) : 0, ipLimited ? this.ipFails.retryAfterSeconds(ip, w, now, maxPerIp) : 0),
     };
   }
 
@@ -156,10 +153,7 @@ export class LoginThrottleService implements OnModuleDestroy {
     if (e >= maxPerEmail || i >= maxPerIp) {
       return {
         limited: true,
-        retryAfterSeconds: Math.max(
-          e >= maxPerEmail ? this.resetByEmail.retryAfterSeconds(email, w, now, maxPerEmail) : 0,
-          i >= maxPerIp ? this.resetByIp.retryAfterSeconds(ip, w, now, maxPerIp) : 0,
-        ),
+        retryAfterSeconds: Math.max(e >= maxPerEmail ? this.resetByEmail.retryAfterSeconds(email, w, now, maxPerEmail) : 0, i >= maxPerIp ? this.resetByIp.retryAfterSeconds(ip, w, now, maxPerIp) : 0),
       };
     }
     this.resetByEmail.add(email, now);

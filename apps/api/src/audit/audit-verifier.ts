@@ -189,11 +189,7 @@ export class AuditVerifier {
         addBreak(head.last_sequence, 'HEAD', `the chain head says sequence ${head.last_sequence} but audit_logs has no rows`);
       }
     } else if (head.last_sequence !== last) {
-      addBreak(
-        last > head.last_sequence ? last : head.last_sequence,
-        'HEAD',
-        `the chain head is at sequence ${head.last_sequence} but the last row is ${last}`,
-      );
+      addBreak(last > head.last_sequence ? last : head.last_sequence, 'HEAD', `the chain head is at sequence ${head.last_sequence} but the last row is ${last}`);
     } else if (head.last_hash !== lastHash) {
       addBreak(last, 'HEAD', `the chain head hash differs from row_hash of the last row (${last})`);
     }

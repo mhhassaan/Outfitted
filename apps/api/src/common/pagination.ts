@@ -48,7 +48,10 @@ export interface SortSpec {
 /** `?sort=field:asc,other:desc`, whitelisted fields only (400 INVALID_FILTER otherwise). */
 export function parseSort(raw: unknown, allowed: readonly string[], fallback: SortSpec[]): SortSpec[] {
   if (raw === undefined || raw === null || raw === '') return fallback;
-  const parts = String(raw).split(',').map((s) => s.trim()).filter(Boolean);
+  const parts = String(raw)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   return parts.map((p) => {
     const [field, dir = 'asc'] = p.split(':');
     if (!allowed.includes(field)) {
@@ -67,7 +70,10 @@ export function parseFilters(query: Record<string, unknown>, allowed: readonly s
   const out: Record<string, string[]> = {};
   const add = (key: string, value: unknown) => {
     if (!allowed.includes(key)) throw new ApiError('INVALID_FILTER', `Unknown filter ${key}`, { field: `filter[${key}]`, allowed: [...allowed] });
-    const vals = (Array.isArray(value) ? value : [value]).flatMap((v) => String(v).split(',')).map((s) => s.trim()).filter(Boolean);
+    const vals = (Array.isArray(value) ? value : [value])
+      .flatMap((v) => String(v).split(','))
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (vals.length) out[key] = vals;
   };
   const f = query.filter;

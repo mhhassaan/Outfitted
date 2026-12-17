@@ -83,10 +83,13 @@ const HOLDER_ROLE: Record<Holder, DefaultRoleCode> = {
 
 /** `'E:OWN M:TEAM H IT'`: a bare holder gets ALL. Mirrors the "Default roles holding it" column of 5.5. */
 function parseHolders(spec: string): [DefaultRoleCode, PermScope][] {
-  return spec.split(/\s+/).filter(Boolean).map((t) => {
-    const [h, s] = t.split(':');
-    return [HOLDER_ROLE[h as Holder], (s as PermScope | undefined) ?? 'ALL'];
-  });
+  return spec
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((t) => {
+      const [h, s] = t.split(':');
+      return [HOLDER_ROLE[h as Holder], (s as PermScope | undefined) ?? 'ALL'];
+    });
 }
 
 interface Row {
@@ -198,7 +201,11 @@ export const DEFAULT_ROLE_CODES = Object.keys(ROLE_META) as DefaultRoleCode[];
 export const DEFAULT_ROLES: readonly DefaultRoleDef[] = DEFAULT_ROLE_CODES.map((code) => ({
   code,
   ...ROLE_META[code],
-  permissions: ROWS.flatMap((r) => parseHolders(r.holders).filter(([role]) => role === code).map(([, scope]) => ({ code: r.code, scope }))),
+  permissions: ROWS.flatMap((r) =>
+    parseHolders(r.holders)
+      .filter(([role]) => role === code)
+      .map(([, scope]) => ({ code: r.code, scope })),
+  ),
 }));
 
 export function defaultRole(code: DefaultRoleCode): DefaultRoleDef {

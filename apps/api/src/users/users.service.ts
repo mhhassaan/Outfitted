@@ -88,7 +88,11 @@ export class UsersService {
       db.user.count({ where }),
       db.user.findMany({ where, include: USER_INCLUDE, orderBy: sort.map((s) => ({ [s.field]: s.direction })) as Prisma.UserOrderByWithRelationInput[], skip: paging.skip, take: paging.take }),
     ]);
-    return toPage(rows.map((r) => this.view(r)), total, paging);
+    return toPage(
+      rows.map((r) => this.view(r)),
+      total,
+      paging,
+    );
   }
 
   /** One user inside the caller's scope; outside it the answer is 404, never 403 (NFR-SEC-11). */
@@ -118,8 +122,7 @@ export class UsersService {
 
   async create(dto: CreateUserBody, principal: Principal): Promise<{ user: UserResponse; temporaryPassword?: string }> {
     const input = { email: dto.email, employeeCode: dto.employeeCode, roleIds: dto.roleIds ?? [] };
-    const denied = (message: string, extra: Record<string, unknown> = {}) =>
-      ApiError.businessRule('BR-188', message, extra).withDenied({ action: 'user.create', entityType: 'user', input });
+    const denied = (message: string, extra: Record<string, unknown> = {}) => ApiError.businessRule('BR-188', message, extra).withDenied({ action: 'user.create', entityType: 'user', input });
 
     const roleIds = [...new Set(dto.roleIds ?? [])];
     let roleRows: { id: string; code: string }[];
@@ -200,8 +203,7 @@ export class UsersService {
     // Role set (FR-AUTH-026): same rules as create, plus a reason.
     let roleChange: { add: { id: string; code: string }[]; remove: { id: string; code: string }[] } | null = null;
     if (dto.roleIds !== undefined) {
-      const deniedChange = (message: string) =>
-        ApiError.businessRule('BR-188', message).withDenied({ action: 'user.role.change', entityType: 'user', entityId: id, input: { roleIds: dto.roleIds } });
+      const deniedChange = (message: string) => ApiError.businessRule('BR-188', message).withDenied({ action: 'user.role.change', entityType: 'user', entityId: id, input: { roleIds: dto.roleIds } });
       if (!principal.permissions.has(Perm.USERS_MANAGE)) throw deniedChange('Only a holder of users.manage can change roles');
       const wanted = [...new Set(dto.roleIds)];
       const rows = await this.prisma.client.role.findMany({ where: { id: { in: wanted } }, select: { id: true, code: true, archivedAt: true } });
@@ -382,7 +384,13 @@ export class UsersService {
         },
       });
       const sessions = await this.tokens.revokeUserSessionsInTx(id, 'ADMIN_SIGNOUT', { byUserId: principal.userId });
-      await this.notifier.notify(id, 'PASSWORD_RESET_BY_ADMIN', 'Your password was reset', 'An administrator reset your password. Sign in with the temporary password you were given and choose a new one.', now.toISOString());
+      await this.notifier.notify(
+        id,
+        'PASSWORD_RESET_BY_ADMIN',
+        'Your password was reset',
+        'An administrator reset your password. Sign in with the temporary password you were given and choose a new one.',
+        now.toISOString(),
+      );
       // The audit row carries the reason and who acted, never the password.
       await this.audit.record({
         action: AuditAction.AUTH_PASSWORD_RESET_ADMIN,

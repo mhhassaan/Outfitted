@@ -52,15 +52,7 @@ function collectRoutes(app: INestApplication): RouteInfo[] {
   return routes;
 }
 
-const PUBLIC_ROUTES = [
-  'POST /auth/login',
-  'POST /auth/refresh',
-  'POST /auth/forgot-password',
-  'POST /auth/reset-password',
-  'GET /settings/public',
-  'GET /health',
-  'GET /health/ready',
-];
+const PUBLIC_ROUTES = ['POST /auth/login', 'POST /auth/refresh', 'POST /auth/forgot-password', 'POST /auth/reset-password', 'GET /settings/public', 'GET /health', 'GET /health/ready'];
 
 describe('route inventory and permission matrix (T-07, NFR-SEC-10, FR-AUTH-011)', () => {
   let app: INestApplication;
@@ -94,7 +86,21 @@ describe('route inventory and permission matrix (T-07, NFR-SEC-10, FR-AUTH-011)'
   it('finds the routes of every module, the new rbac ones included', () => {
     const keys = routes().map(key);
     expect(keys.length).toBeGreaterThan(40);
-    for (const k of ['GET /roles', 'POST /roles', 'PUT /roles/:id', 'POST /roles/:id/clone', 'POST /roles/:id/deactivate', 'DELETE /roles/:id', 'GET /permissions', 'PUT /users/:id/roles', 'GET /admin-changes', 'POST /admin-changes', 'POST /admin-changes/:id/confirm', 'POST /admin-changes/:id/reject', 'POST /admin-changes/:id/cancel']) {
+    for (const k of [
+      'GET /roles',
+      'POST /roles',
+      'PUT /roles/:id',
+      'POST /roles/:id/clone',
+      'POST /roles/:id/deactivate',
+      'DELETE /roles/:id',
+      'GET /permissions',
+      'PUT /users/:id/roles',
+      'GET /admin-changes',
+      'POST /admin-changes',
+      'POST /admin-changes/:id/confirm',
+      'POST /admin-changes/:id/reject',
+      'POST /admin-changes/:id/cancel',
+    ]) {
       expect(keys).toContain(k);
     }
   });
@@ -105,7 +111,10 @@ describe('route inventory and permission matrix (T-07, NFR-SEC-10, FR-AUTH-011)'
   });
 
   it('only the documented routes are public', () => {
-    const pub = routes().filter((r) => r.isPublic).map(key).sort();
+    const pub = routes()
+      .filter((r) => r.isPublic)
+      .map(key)
+      .sort();
     expect(pub).toEqual([...PUBLIC_ROUTES].sort());
   });
 
@@ -114,7 +123,9 @@ describe('route inventory and permission matrix (T-07, NFR-SEC-10, FR-AUTH-011)'
   });
 
   it('every mutating route names a catalogue audit action (FR-AUD-028)', () => {
-    const missing = routes().filter((r) => r.method !== 'GET' && !r.audited).map(key);
+    const missing = routes()
+      .filter((r) => r.method !== 'GET' && !r.audited)
+      .map(key);
     // Reading-style POSTs that write no business row are listed here on purpose.
     expect(missing).toEqual([]);
   });
@@ -151,7 +162,11 @@ describe('route inventory and permission matrix (T-07, NFR-SEC-10, FR-AUTH-011)'
   const matrix: { route: string; call: (c: Person['c']) => ReturnType<Person['c']['get']>; expect: Record<string, number> }[] = [
     { route: 'GET /roles', call: (c) => c.get('/roles'), expect: { SYSTEM_ADMIN: 200, SUPER_ADMIN: 200, EMPLOYEE: 403, MANAGER: 403, HR: 403, IT_ASSET_MANAGER: 403, ADMIN_STORE: 403, FINANCE: 403 } },
     { route: 'GET /permissions', call: (c) => c.get('/permissions'), expect: { SYSTEM_ADMIN: 200, SUPER_ADMIN: 200, EMPLOYEE: 403, HR: 403, FINANCE: 403 } },
-    { route: 'GET /admin-changes', call: (c) => c.get('/admin-changes'), expect: { SYSTEM_ADMIN: 200, SUPER_ADMIN: 200, EMPLOYEE: 403, MANAGER: 403, HR: 403, IT_ASSET_MANAGER: 403, ADMIN_STORE: 403, FINANCE: 403 } },
+    {
+      route: 'GET /admin-changes',
+      call: (c) => c.get('/admin-changes'),
+      expect: { SYSTEM_ADMIN: 200, SUPER_ADMIN: 200, EMPLOYEE: 403, MANAGER: 403, HR: 403, IT_ASSET_MANAGER: 403, ADMIN_STORE: 403, FINANCE: 403 },
+    },
     { route: 'POST /roles', call: (c) => c.post('/roles', {}), expect: { SYSTEM_ADMIN: 400, SUPER_ADMIN: 403, HR: 403, FINANCE: 403 } },
     { route: 'PUT /roles/:id', call: (c) => c.put('/roles/3f2b8f0e-0000-4000-8000-000000000000', {}), expect: { SYSTEM_ADMIN: 400, SUPER_ADMIN: 403, MANAGER: 403 } },
     { route: 'PUT /users/:id/roles', call: (c) => c.put('/users/3f2b8f0e-0000-4000-8000-000000000000/roles', {}), expect: { SYSTEM_ADMIN: 400, SUPER_ADMIN: 400, HR: 403, EMPLOYEE: 403 } },
@@ -160,7 +175,11 @@ describe('route inventory and permission matrix (T-07, NFR-SEC-10, FR-AUTH-011)'
     { route: 'PUT /settings/:key', call: (c) => c.put('/settings/asset.threshold', { value: 20000, reason: 'a long enough reason' }), expect: { SUPER_ADMIN: 403, HR: 403, FINANCE: 403 } },
     { route: 'GET /audit/logs', call: (c) => c.get('/audit/logs'), expect: { SYSTEM_ADMIN: 200, SUPER_ADMIN: 200, FINANCE: 200, EMPLOYEE: 403, HR: 403, MANAGER: 403 } },
     { route: 'GET /users', call: (c) => c.get('/users'), expect: { SYSTEM_ADMIN: 200, SUPER_ADMIN: 200, HR: 200, EMPLOYEE: 200, FINANCE: 200 } },
-    { route: 'POST /users/:id/reset-password', call: (c) => c.post('/users/3f2b8f0e-0000-4000-8000-000000000000/reset-password', { reason: 'long enough reason' }), expect: { HR: 403, FINANCE: 403, EMPLOYEE: 403, MANAGER: 403 } },
+    {
+      route: 'POST /users/:id/reset-password',
+      call: (c) => c.post('/users/3f2b8f0e-0000-4000-8000-000000000000/reset-password', { reason: 'long enough reason' }),
+      expect: { HR: 403, FINANCE: 403, EMPLOYEE: 403, MANAGER: 403 },
+    },
   ];
 
   it.each(matrix.map((m) => [m.route, m] as const))('permission matrix: %s', async (_name, m) => {

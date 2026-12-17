@@ -2,7 +2,7 @@
 # One command to get a working database: `npm run db:setup`.
 #   1. bootstrap roles and database, only if the owner cannot connect yet (or FORCE_BOOTSTRAP=1)
 #   2. prisma migrate deploy as the owner
-#   3. seed hook: runs `npm run db:seed` when DB_SEED=true and the script exists (the seed is added later)
+#   3. seed: runs `npm run db:seed` (as ims_app, SEED_MODE decides what) when DB_SEED=true
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 load_env
@@ -21,10 +21,7 @@ fi
 "$DB_SCRIPTS_DIR/migrate.sh" deploy
 
 if [ "${DB_SEED:-false}" = true ]; then
-  if (cd "$REPO_ROOT" && node -e 'process.exit(require("./package.json").scripts?.["db:seed"] ? 0 : 1)'); then
-    (cd "$REPO_ROOT" && npm run db:seed)
-  else
-    echo "db:setup: DB_SEED=true but no db:seed script exists yet, skipping"
-  fi
+  echo "db:setup: seeding (SEED_MODE=${SEED_MODE:-default for NODE_ENV=${NODE_ENV:-development}})"
+  (cd "$REPO_ROOT" && npm run db:seed)
 fi
 echo "db:setup: done"

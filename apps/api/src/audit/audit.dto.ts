@@ -9,17 +9,27 @@ export class ListAuditLogsQuery {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) entityType?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() entityId?: string;
   @ApiPropertyOptional({ description: 'Exact action name, or a prefix ending in "." (for example "stock.")' })
-  @IsOptional() @IsString() @MaxLength(60) action?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  action?: string;
   @ApiPropertyOptional({ enum: ['SUCCESS', 'DENIED'] }) @IsOptional() @IsIn(['SUCCESS', 'DENIED']) outcome?: 'SUCCESS' | 'DENIED';
   @ApiPropertyOptional() @IsOptional() @IsUUID() correlationId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sessionId?: string;
   @ApiPropertyOptional({ description: 'ISO 8601, inclusive' }) @IsOptional() @IsISO8601() from?: string;
   @ApiPropertyOptional({ description: 'ISO 8601, exclusive' }) @IsOptional() @IsISO8601() to?: string;
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc', description: 'Order by sequence' })
-  @IsOptional() @IsIn(['asc', 'desc']) order?: 'asc' | 'desc';
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  order?: 'asc' | 'desc';
 }
 
 export class VerifyChainBody {
   @ApiPropertyOptional({ description: 'Rows per batch (default 10000)' })
-  @IsOptional() @Type(() => Number) @IsInt() @Min(100) @Max(100000) batchSize?: number;
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(100)
+  @Max(100000)
+  batchSize?: number;
 }

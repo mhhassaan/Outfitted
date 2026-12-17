@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { AuditVerifier } from '../src/audit/audit-verifier';
+import { AuditService } from '../src/audit/audit.service';
 import { ClockService } from '../src/common/clock.service';
 import { LoginThrottleService } from '../src/auth/login-throttle.service';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -34,8 +35,7 @@ describe('auth: login, cookies, rate limit, lockout (integration)', () => {
     clock.unfreeze();
   });
 
-  const auditCount = async (action: string) =>
-    Number((await owner.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*)::bigint AS n FROM audit_logs WHERE action = ${action}`)[0].n);
+  const auditCount = async (action: string) => Number((await owner.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*)::bigint AS n FROM audit_logs WHERE action = ${action}`)[0].n);
 
   describe('success', () => {
     it('signs in, sets both cookies with the required flags and audits it', async () => {
@@ -246,7 +246,7 @@ describe('auth: login, cookies, rate limit, lockout (integration)', () => {
   });
 
   it('every audit row written above chains and verifies', async () => {
-    await app.get(require('../src/audit/audit.service').AuditService).flushDenied();
+    await app.get(AuditService).flushDenied();
     const v = await app.get(AuditVerifier).verifyChain();
     expect(v.ok).toBe(true);
     expect(v.checked).toBeGreaterThan(5);

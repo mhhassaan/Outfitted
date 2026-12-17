@@ -13,5 +13,4 @@ const TEXT: Record<number, [string, string]> = {
 };
 
 /** Documents the standard error shape `{ statusCode, code, message, details }` for the given statuses. */
-export const ApiErrorResponses = (...statuses: number[]) =>
-  applyDecorators(...statuses.map((s) => ApiResponse({ status: s, description: `${TEXT[s]?.[0] ?? 'ERROR'}: ${TEXT[s]?.[1] ?? ''}` })));
+export const ApiErrorResponses = (...statuses: number[]) => applyDecorators(...statuses.map((s) => ApiResponse({ status: s, description: `${TEXT[s]?.[0] ?? 'ERROR'}: ${TEXT[s]?.[1] ?? ''}` })));

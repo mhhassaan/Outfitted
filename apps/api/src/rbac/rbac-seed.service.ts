@@ -145,7 +145,13 @@ export class RbacSeedService {
         after: { roles: [...before, ...add.map((r) => r.code)].sort() },
       });
       for (const r of add.filter((a) => a.code === 'SUPER_ADMIN')) {
-        await this.audit.record({ action: AuditAction.SUPERADMIN_ROLE_GRANT, entityType: 'user', entityId: userId, reason: 'Seed: initial Super Admin (bootstrap, no second person yet)', after: { roleCode: r.code, bootstrap: true } });
+        await this.audit.record({
+          action: AuditAction.SUPERADMIN_ROLE_GRANT,
+          entityType: 'user',
+          entityId: userId,
+          reason: 'Seed: initial Super Admin (bootstrap, no second person yet)',
+          after: { roleCode: r.code, bootstrap: true },
+        });
       }
     });
     this.cache.invalidate(userId);

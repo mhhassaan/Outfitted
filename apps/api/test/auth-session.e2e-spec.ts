@@ -8,7 +8,7 @@ import { PermissionCacheService } from '../src/auth/permission-cache.service';
 import { ClockService } from '../src/common/clock.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ORIGIN, ownerClient, resetDatabase } from './helpers';
-import { Client, FixtureUser, client, cookieValue, createAuthApp, loginAs, makeUser, resetFixtureCache, seedRbac, setCookies } from './auth-helpers';
+import { FixtureUser, client, cookieValue, createAuthApp, loginAs, makeUser, resetFixtureCache, seedRbac, setCookies } from './auth-helpers';
 
 describe('auth: refresh, logout, first login, change password, sessions, cache, reset (integration)', () => {
   let app: INestApplication;
@@ -49,8 +49,7 @@ describe('auth: refresh, logout, first login, change password, sessions, cache, 
     expect(res.status).toBe(200);
     return { access: cookieValue(res, 'access_token')!, refresh: cookieValue(res, 'refresh_token')! };
   }
-  const refreshWith = (token: string) =>
-    request(app.getHttpServer()).post('/api/v1/auth/refresh').set('Origin', ORIGIN).set('Cookie', `refresh_token=${token}`).send({});
+  const refreshWith = (token: string) => request(app.getHttpServer()).post('/api/v1/auth/refresh').set('Origin', ORIGIN).set('Cookie', `refresh_token=${token}`).send({});
   const meWith = (access: string) => request(app.getHttpServer()).get('/api/v1/auth/me').set('Cookie', `access_token=${access}`);
 
   describe('GET /auth/me', () => {
@@ -62,7 +61,12 @@ describe('auth: refresh, logout, first login, change password, sessions, cache, 
       expect(me.body.user).toMatchObject({ id: u.id, email: u.email });
       expect(me.body.roles.map((r: { code: string }) => r.code)).toEqual(['EMPLOYEE', 'MANAGER']);
       // union of roles, widest scope: employees.read OWN + TEAM -> TEAM
-      expect(me.body.permissions).toEqual(expect.arrayContaining([{ code: 'employees.read', scope: 'TEAM' }, { code: 'requests.approve', scope: 'ALL' }]));
+      expect(me.body.permissions).toEqual(
+        expect.arrayContaining([
+          { code: 'employees.read', scope: 'TEAM' },
+          { code: 'requests.approve', scope: 'ALL' },
+        ]),
+      );
       const keys = me.body.menu.map((m: { key: string }) => m.key);
       expect(keys).toEqual(expect.arrayContaining(['dashboard', 'employees', 'assets', 'approvals']));
       expect(keys).not.toContain('settings');
@@ -212,7 +216,9 @@ describe('auth: refresh, logout, first login, change password, sessions, cache, 
       expect(ok.status).toBe(204);
       expect((await c.get('/users')).status).toBe(200);
       expect(await auditCount('auth.password.first_change')).toBe(1);
-      const row = await owner.$queryRaw<{ must: boolean; at: Date | null; temp: Date | null }[]>`SELECT must_change_password AS must, password_changed_at AS at, temp_password_expires_at AS temp FROM users WHERE id = ${u.id}::uuid`;
+      const row = await owner.$queryRaw<
+        { must: boolean; at: Date | null; temp: Date | null }[]
+      >`SELECT must_change_password AS must, password_changed_at AS at, temp_password_expires_at AS temp FROM users WHERE id = ${u.id}::uuid`;
       expect(row[0]).toMatchObject({ must: false, temp: null });
       expect(row[0].at).not.toBeNull();
     });
@@ -379,7 +385,9 @@ describe('auth: refresh, logout, first login, change password, sessions, cache, 
       expect(known.body).toEqual(unknown.body);
       const token = linkToken()!;
       expect(token).toBeTruthy();
-      const rows = await owner.$queryRaw<{ token_hash: string; expires_at: Date; created_at: Date; purpose: string }[]>`SELECT token_hash, expires_at, created_at, purpose::text AS purpose FROM password_reset_tokens WHERE user_id = ${u.id}::uuid`;
+      const rows = await owner.$queryRaw<
+        { token_hash: string; expires_at: Date; created_at: Date; purpose: string }[]
+      >`SELECT token_hash, expires_at, created_at, purpose::text AS purpose FROM password_reset_tokens WHERE user_id = ${u.id}::uuid`;
       expect(rows).toHaveLength(1);
       expect(rows[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
       expect(rows[0].token_hash).not.toContain(token);

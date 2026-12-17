@@ -44,7 +44,11 @@ describe('PermissionGuard', () => {
   const reflect = (meta: Record<string, unknown>) => ({ getAllAndOverride: (k: string) => meta[k] }) as unknown as Reflector;
 
   it('passes public routes without authenticating', async () => {
-    const failing: PermissionChecker = { authenticate: async () => { throw ApiError.unauthenticated(); } };
+    const failing: PermissionChecker = {
+      authenticate: async () => {
+        throw ApiError.unauthenticated();
+      },
+    };
     expect(await new PermissionGuard(reflect({ [PUBLIC_KEY]: true }), failing, ctxService).canActivate(http('GET'))).toBe(true);
   });
   it('fails closed on a route with no declaration', async () => {
@@ -52,7 +56,11 @@ describe('PermissionGuard', () => {
   });
   it('lets any authenticated user through a route marked @Authenticated, but still fails closed without one', async () => {
     await expect(new PermissionGuard(reflect({ [AUTHENTICATED_KEY]: true }), checker, ctxService).canActivate(http('GET'))).resolves.toBe(true);
-    const none: PermissionChecker = { authenticate: async () => { throw ApiError.unauthenticated(); } };
+    const none: PermissionChecker = {
+      authenticate: async () => {
+        throw ApiError.unauthenticated();
+      },
+    };
     await expect(new PermissionGuard(reflect({ [AUTHENTICATED_KEY]: true }), none, ctxService).canActivate(http('GET'))).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
   });
   it('requires one of the listed codes', async () => {
@@ -60,7 +68,11 @@ describe('PermissionGuard', () => {
     await expect(new PermissionGuard(reflect({ [PERMISSIONS_KEY]: ['settings.manage'] }), checker, ctxService).canActivate(http('GET'))).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
   it('401 when the checker cannot authenticate', async () => {
-    const none: PermissionChecker = { authenticate: async () => { throw ApiError.unauthenticated(); } };
+    const none: PermissionChecker = {
+      authenticate: async () => {
+        throw ApiError.unauthenticated();
+      },
+    };
     await expect(new PermissionGuard(reflect({ [PERMISSIONS_KEY]: ['x'] }), none, ctxService).canActivate(http('GET'))).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
   });
 });

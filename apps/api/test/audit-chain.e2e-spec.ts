@@ -40,13 +40,9 @@ describe('audit hash chain (integration)', () => {
   });
   beforeEach(() => resetDatabase());
 
-  const write = (i: number, extra: Record<string, unknown> = {}) =>
-    prisma.runInTx(() =>
-      audit.record({ action: AuditAction.ASSET_UPDATE, entityType: 'asset', after: { i, ...extra } }),
-    );
+  const write = (i: number, extra: Record<string, unknown> = {}) => prisma.runInTx(() => audit.record({ action: AuditAction.ASSET_UPDATE, entityType: 'asset', after: { i, ...extra } }));
 
-  const rows = () =>
-    owner.$queryRaw<{ sequence: bigint; row_hash: string; prev_hash: string }[]>`SELECT sequence, row_hash, prev_hash FROM audit_logs ORDER BY sequence`;
+  const rows = () => owner.$queryRaw<{ sequence: bigint; row_hash: string; prev_hash: string }[]>`SELECT sequence, row_hash, prev_hash FROM audit_logs ORDER BY sequence`;
 
   /** Runs `fn` as the owner with the immutability and chain triggers disabled, like an attacker with DB rights. */
   async function tamper(fn: (tx: Omit<PrismaClient, '$transaction' | '$connect' | '$disconnect' | '$on' | '$use' | '$extends'>) => Promise<void>) {
@@ -85,21 +81,21 @@ describe('audit hash chain (integration)', () => {
     it('recomputing the hash from the stored values matches to the last digit', async () => {
       const userId = await insertUser(owner, 1);
       await app.get(ClsService).run(async () => {
-      ctx.setActor({ type: 'USER', id: userId, name: 'Test User 1', sessionId: 'fam-1' });
-      await clock.runAt(new Date('2026-12-17T09:30:15.123Z'), () =>
-        prisma.runInTx(() =>
-          audit.record({
-            action: AuditAction.ASSET_UPDATE,
-            entityType: 'asset',
-            entityId: 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA',
-            reason: 'because of a reason',
-            before: { n: 1.5, big: 12345678901n, nested: { z: [1, 'é', null], a: true } },
-            after: { when: new Date('2026-01-01T00:00:00Z') },
-            ip: '2001:0db8:0000:0000:0000:0000:0000:0001',
-            userAgent: 'jest/1',
-          }),
-        ),
-      );
+        ctx.setActor({ type: 'USER', id: userId, name: 'Test User 1', sessionId: 'fam-1' });
+        await clock.runAt(new Date('2026-12-17T09:30:15.123Z'), () =>
+          prisma.runInTx(() =>
+            audit.record({
+              action: AuditAction.ASSET_UPDATE,
+              entityType: 'asset',
+              entityId: 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA',
+              reason: 'because of a reason',
+              before: { n: 1.5, big: 12345678901n, nested: { z: [1, 'é', null], a: true } },
+              after: { when: new Date('2026-01-01T00:00:00Z') },
+              ip: '2001:0db8:0000:0000:0000:0000:0000:0001',
+              userAgent: 'jest/1',
+            }),
+          ),
+        );
       });
       const stored = await owner.$queryRaw<Record<string, any>[]>`
         SELECT sequence::text AS sequence,
@@ -117,10 +113,24 @@ describe('audit hash chain (integration)', () => {
       expect(s.actor_name).toBe('Test User 1');
       expect(s.before).toEqual({ n: 1.5, big: '12345678901', nested: { z: [1, 'é', null], a: true } });
       const f: HashedAuditFields = {
-        sequence: s.sequence, createdAt: s.created_at, actorType: s.actor_type, actorId: s.actor_id, jobName: s.job_name,
-        onBehalfOfId: s.on_behalf_of_id, sessionId: s.session_id, correlationId: s.correlation_id, action: s.action,
-        outcome: s.outcome, entityType: s.entity_type, entityId: s.entity_id, reason: s.reason, before: s.before,
-        after: s.after, ip: s.ip, userAgent: s.user_agent, requestId: s.request_id,
+        sequence: s.sequence,
+        createdAt: s.created_at,
+        actorType: s.actor_type,
+        actorId: s.actor_id,
+        jobName: s.job_name,
+        onBehalfOfId: s.on_behalf_of_id,
+        sessionId: s.session_id,
+        correlationId: s.correlation_id,
+        action: s.action,
+        outcome: s.outcome,
+        entityType: s.entity_type,
+        entityId: s.entity_id,
+        reason: s.reason,
+        before: s.before,
+        after: s.after,
+        ip: s.ip,
+        userAgent: s.user_agent,
+        requestId: s.request_id,
       };
       expect(computeRowHash(key, s.prev_hash, f)).toBe(s.row_hash);
       expect(s.prev_hash).toBe(ZERO_HASH);
@@ -159,20 +169,17 @@ describe('audit hash chain (integration)', () => {
 
     it('works with an explicit clock and the SYSTEM_JOB and IMPORT actors', async () => {
       await clock.runAt(new Date('2026-01-05T09:00:00.000Z'), async () => {
-        await prisma.runInTx(() =>
-          audit.record({ action: AuditAction.JOB_RUN, entityType: 'job', actor: { type: 'SYSTEM_JOB', id: null, name: 'system', jobName: 'low-stock' } }),
-        );
-        await prisma.runInTx(() =>
-          audit.record({ action: AuditAction.ASSET_CREATE, entityType: 'asset', actor: { type: 'IMPORT', id: null, name: 'seed', jobName: 'seed' } }),
-        );
+        await prisma.runInTx(() => audit.record({ action: AuditAction.JOB_RUN, entityType: 'job', actor: { type: 'SYSTEM_JOB', id: null, name: 'system', jobName: 'low-stock' } }));
+        await prisma.runInTx(() => audit.record({ action: AuditAction.ASSET_CREATE, entityType: 'asset', actor: { type: 'IMPORT', id: null, name: 'seed', jobName: 'seed' } }));
       });
       const r = await owner.$queryRaw<{ actor_type: string; job_name: string; actor_id: string | null; created_at: Date }[]>`
         SELECT actor_type::text AS actor_type, job_name, actor_id, created_at FROM audit_logs ORDER BY sequence`;
-      expect(r.map((x) => [x.actor_type, x.job_name, x.actor_id])).toEqual([['SYSTEM_JOB', 'low-stock', null], ['IMPORT', 'seed', null]]);
+      expect(r.map((x) => [x.actor_type, x.job_name, x.actor_id])).toEqual([
+        ['SYSTEM_JOB', 'low-stock', null],
+        ['IMPORT', 'seed', null],
+      ]);
       expect(r[0].created_at.toISOString()).toBe('2026-01-05T09:00:00.000Z');
-      await expect(
-        audit.record({ action: AuditAction.JOB_RUN, entityType: 'job', actor: { type: 'SYSTEM_JOB', id: null, name: 'system' } }),
-      ).rejects.toThrow(/jobName/);
+      await expect(audit.record({ action: AuditAction.JOB_RUN, entityType: 'job', actor: { type: 'SYSTEM_JOB', id: null, name: 'system' } })).rejects.toThrow(/jobName/);
       expect((await verifier.verifyChain()).ok).toBe(true);
     });
 
@@ -264,7 +271,11 @@ describe('audit hash chain (integration)', () => {
         await tx.$executeRawUnsafe(`UPDATE audit_logs SET reason = 'edited later' WHERE sequence = 7`);
       });
       const v = await verifier.verifyChain();
-      expect(v.breaks.map((b) => [b.sequence, b.kind])).toEqual([['2', 'ROW_HASH'], ['6', 'ROW_HASH'], ['7', 'ROW_HASH']]);
+      expect(v.breaks.map((b) => [b.sequence, b.kind])).toEqual([
+        ['2', 'ROW_HASH'],
+        ['6', 'ROW_HASH'],
+        ['7', 'ROW_HASH'],
+      ]);
     });
 
     it('does not flag the actor name, which is excluded from the hash (anonymisation)', async () => {
@@ -303,7 +314,12 @@ describe('audit hash chain (integration)', () => {
       });
       const v = await verifier.verifyChain();
       expect(v.ok).toBe(false);
-      expect(v.breaks.map((b) => [b.sequence, b.kind])).toEqual(expect.arrayContaining([['9', 'ROW_HASH'], ['9', 'HEAD']]));
+      expect(v.breaks.map((b) => [b.sequence, b.kind])).toEqual(
+        expect.arrayContaining([
+          ['9', 'ROW_HASH'],
+          ['9', 'HEAD'],
+        ]),
+      );
       expect(v.firstBreakSequence).toBe('9');
     });
 
@@ -311,9 +327,24 @@ describe('audit hash chain (integration)', () => {
       await tamper(async (tx) => {
         const last = await tx.$queryRaw<{ row_hash: string }[]>`SELECT row_hash FROM audit_logs WHERE sequence = 8`;
         const f: HashedAuditFields = {
-          sequence: '9', createdAt: '2026-01-01T00:00:00.000Z', actorType: 'USER', actorId: null, jobName: null, onBehalfOfId: null,
-          sessionId: null, correlationId: '33333333-3333-4333-8333-333333333333', action: 'asset.create', outcome: 'SUCCESS',
-          entityType: 'asset', entityId: null, reason: null, before: null, after: null, ip: null, userAgent: null, requestId: null,
+          sequence: '9',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          actorType: 'USER',
+          actorId: null,
+          jobName: null,
+          onBehalfOfId: null,
+          sessionId: null,
+          correlationId: '33333333-3333-4333-8333-333333333333',
+          action: 'asset.create',
+          outcome: 'SUCCESS',
+          entityType: 'asset',
+          entityId: null,
+          reason: null,
+          before: null,
+          after: null,
+          ip: null,
+          userAgent: null,
+          requestId: null,
         };
         const forged = computeRowHash('not-the-key', last[0].row_hash, f);
         await tx.$executeRawUnsafe(

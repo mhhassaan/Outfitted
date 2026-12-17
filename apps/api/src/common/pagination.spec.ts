@@ -14,7 +14,10 @@ describe('pagination helpers', () => {
     expect(toPage(['a'], 31, { page: 2, pageSize: 25 })).toEqual({ items: ['a'], total: 31, page: 2, pageSize: 25 });
   });
   it('sort: whitelist, direction, fallback', () => {
-    expect(parseSort('name:desc,id', ['name', 'id'], [])).toEqual([{ field: 'name', direction: 'desc' }, { field: 'id', direction: 'asc' }]);
+    expect(parseSort('name:desc,id', ['name', 'id'], [])).toEqual([
+      { field: 'name', direction: 'desc' },
+      { field: 'id', direction: 'asc' },
+    ]);
     expect(parseSort(undefined, ['name'], [{ field: 'name', direction: 'asc' }])).toHaveLength(1);
     expect(() => parseSort('secret:asc', ['name'], [])).toThrow(expect.objectContaining({ code: 'INVALID_FILTER' }));
     expect(() => parseSort('name:up', ['name'], [])).toThrow(expect.objectContaining({ code: 'INVALID_FILTER' }));

@@ -25,10 +25,7 @@ export class PasswordService {
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     // OWASP minimum argon2id profile in production; a light profile in tests so the suites stay fast.
-    this.options =
-      config.nodeEnv === 'test'
-        ? { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 }
-        : { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
+    this.options = config.nodeEnv === 'test' ? { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 } : { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
   }
 
   hash(password: string): Promise<string> {

@@ -66,5 +66,7 @@ export function canonicalAuditContent(f: HashedAuditFields): string {
 
 /** rowHash = hex(HMAC-SHA-256(AUDIT_HMAC_KEY, prevHash || canonical)). */
 export function computeRowHash(key: string, prevHash: string, fields: HashedAuditFields): string {
-  return createHmac('sha256', key).update(prevHash + canonicalAuditContent(fields)).digest('hex');
+  return createHmac('sha256', key)
+    .update(prevHash + canonicalAuditContent(fields))
+    .digest('hex');
 }

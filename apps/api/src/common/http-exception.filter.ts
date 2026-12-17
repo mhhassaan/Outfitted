@@ -76,9 +76,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof ApiError) return { error: exception };
 
     if (isDbError(exception)) {
-      const mapped = mapDbError(exception, (name) =>
-        this.logger.error(`unmapped database constraint: ${name ?? '(none)'}: ${(exception as Error).message}`),
-      );
+      const mapped = mapDbError(exception, (name) => this.logger.error(`unmapped database constraint: ${name ?? '(none)'}: ${(exception as Error).message}`));
       return { error: mapped.error, alert: mapped.alert };
     }
 
@@ -132,11 +130,7 @@ function pick(o: Record<string, unknown>, keys: string[]): Record<string, unknow
 }
 
 function isDbError(e: unknown): boolean {
-  if (
-    e instanceof Prisma.PrismaClientKnownRequestError ||
-    e instanceof Prisma.PrismaClientUnknownRequestError ||
-    e instanceof Prisma.PrismaClientInitializationError
-  ) {
+  if (e instanceof Prisma.PrismaClientKnownRequestError || e instanceof Prisma.PrismaClientUnknownRequestError || e instanceof Prisma.PrismaClientInitializationError) {
     return true;
   }
   const err = e as { message?: string; code?: string };

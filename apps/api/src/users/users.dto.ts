@@ -21,7 +21,11 @@ export class CreateUserBody {
   @ApiPropertyOptional({ enum: EMPLOYMENT_TYPES, default: 'EMPLOYEE' }) @IsOptional() @IsIn(EMPLOYMENT_TYPES) employmentType?: (typeof EMPLOYMENT_TYPES)[number];
   @ApiPropertyOptional({ description: 'Required on or after joinedAt for INTERN, CONTRACTOR and CONSULTANT.' }) @IsOptional() @IsString() @Matches(DATE) contractEndsAt?: string;
   @ApiPropertyOptional({ type: [String], description: 'Only from a holder of users.manage and only roles that caller may grant; never SYSTEM_ADMIN or SUPER_ADMIN.' })
-  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsUUID('all', { each: true }) roleIds?: string[];
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  roleIds?: string[];
   /** Accepted and ignored: the server always generates the temporary password (FR-AUTH-027). */
   @ApiHideProperty() @IsOptional() password?: unknown;
 }
@@ -38,11 +42,18 @@ export class UpdateUserBody {
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @Matches(PHONE) phone?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() @Matches(DATE) joinedAt?: string;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @Matches(DATE) leftAt?: string | null;
-  @ApiPropertyOptional({ enum: ['ACTIVE', 'NOTICE'], description: 'INACTIVE is set through POST /users/{id}/deactivate.' }) @IsOptional() @IsIn(['ACTIVE', 'NOTICE', 'INACTIVE']) status?: (typeof USER_STATUSES)[number];
+  @ApiPropertyOptional({ enum: ['ACTIVE', 'NOTICE'], description: 'INACTIVE is set through POST /users/{id}/deactivate.' })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'NOTICE', 'INACTIVE'])
+  status?: (typeof USER_STATUSES)[number];
   @ApiPropertyOptional({ enum: EMPLOYMENT_TYPES }) @IsOptional() @IsIn(EMPLOYMENT_TYPES) employmentType?: (typeof EMPLOYMENT_TYPES)[number];
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @Matches(DATE) contractEndsAt?: string | null;
   @ApiPropertyOptional({ type: [String], description: 'Replaces the role set. Same rules as on create; needs users.manage and a reason.' })
-  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsUUID('all', { each: true }) roleIds?: string[];
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  roleIds?: string[];
   @ApiPropertyOptional({ description: 'Required (10 to 1,000 characters) when roleIds, employmentType or contractEndsAt change.' }) @IsOptional() @IsString() @Length(10, 1000) reason?: string;
 }
 
@@ -120,4 +131,3 @@ export class UnlockBody {
 export class DeactivateBody extends ReasonBody {}
 export class RevokeSessionsBody extends ReasonBody {}
 export class AdminResetBody extends ReasonBody {}
-

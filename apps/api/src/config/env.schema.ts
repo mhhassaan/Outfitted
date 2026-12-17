@@ -4,9 +4,7 @@ import { z } from 'zod';
  * Environment validation (SRS NFR-SEC-19, 9.2 "config/ zod env validation").
  * Secrets come from the environment or a secret store, never from the repository.
  */
-const bool = z
-  .union([z.boolean(), z.string()])
-  .transform((v) => (typeof v === 'boolean' ? v : ['1', 'true', 'yes', 'on'].includes(v.trim().toLowerCase())));
+const bool = z.union([z.boolean(), z.string()]).transform((v) => (typeof v === 'boolean' ? v : ['1', 'true', 'yes', 'on'].includes(v.trim().toLowerCase())));
 
 const optionalString = z
   .string()
@@ -46,7 +44,11 @@ export const envSchema = z
 
     // Tokens and cookies (NFR-SEC-03, NFR-SEC-04).
     JWT_SECRET: z.string().min(8, 'JWT_SECRET must be at least 8 characters'),
-    JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(15 * 60),
+    JWT_ACCESS_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(15 * 60),
     JWT_REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(7),
     COOKIE_SECRET: optionalString,
     COOKIE_DOMAIN: optionalString,
@@ -142,10 +144,7 @@ export function buildConfig(env: Env): AppConfig {
     },
     allowedOrigins: origins.length ? origins : ['http://localhost:3000'],
     docs: {
-      basicAuth:
-        env.DOCS_BASIC_AUTH_USER && env.DOCS_BASIC_AUTH_PASSWORD
-          ? { user: env.DOCS_BASIC_AUTH_USER, password: env.DOCS_BASIC_AUTH_PASSWORD }
-          : undefined,
+      basicAuth: env.DOCS_BASIC_AUTH_USER && env.DOCS_BASIC_AUTH_PASSWORD ? { user: env.DOCS_BASIC_AUTH_USER, password: env.DOCS_BASIC_AUTH_PASSWORD } : undefined,
     },
     mail: {
       driver: env.MAIL_DRIVER,

@@ -38,9 +38,7 @@ export class HealthService {
       try {
         const h = await this.prisma.$queryRaw<{ last_sequence: bigint; last_hash: string }[]>`
           SELECT last_sequence, last_hash FROM audit_chain_head WHERE id`;
-        checks.auditChain = h[0]
-          ? { ok: true, headSequence: h[0].last_sequence.toString(), headHash: h[0].last_hash }
-          : { ok: false, error: 'chain head row missing' };
+        checks.auditChain = h[0] ? { ok: true, headSequence: h[0].last_sequence.toString(), headHash: h[0].last_hash } : { ok: false, error: 'chain head row missing' };
       } catch (e) {
         checks.auditChain = { ok: false, error: 'chain head not readable' };
         this.logger.error(`readiness: ${(e as Error).message}`);
@@ -82,7 +80,10 @@ export class HealthService {
     const candidates = [join(__dirname, '../../prisma/migrations'), join(process.cwd(), 'prisma/migrations'), join(process.cwd(), 'apps/api/prisma/migrations')];
     for (const dir of candidates) {
       if (existsSync(dir)) {
-        return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+        return readdirSync(dir, { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .map((d) => d.name)
+          .sort();
       }
     }
     return undefined;

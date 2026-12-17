@@ -83,10 +83,21 @@ describe('role editor (FR-CFG-012, 029 to 031, FR-AUTH-012, NFR-SEC-31)', () => 
 
   describe('create, edit, clone, deactivate, delete', () => {
     it('creates a custom role, audited with before null and after, and refuses a duplicate code', async () => {
-      const r = await sa.c.post('/roles', { name: 'Stock Auditor', description: 'counts stock', permissions: [{ code: 'stock.read', scope: 'ALL' }, { code: 'assets.read', scope: 'TEAM' }], reason: REASON });
+      const r = await sa.c.post('/roles', {
+        name: 'Stock Auditor',
+        description: 'counts stock',
+        permissions: [
+          { code: 'stock.read', scope: 'ALL' },
+          { code: 'assets.read', scope: 'TEAM' },
+        ],
+        reason: REASON,
+      });
       expect(r.status).toBe(201);
       expect(r.body).toMatchObject({ code: 'STOCK_AUDITOR', name: 'Stock Auditor', isSystem: false, archived: false, userCount: 0 });
-      expect(r.body.permissions).toEqual([{ code: 'assets.read', scope: 'TEAM' }, { code: 'stock.read', scope: 'ALL' }]);
+      expect(r.body.permissions).toEqual([
+        { code: 'assets.read', scope: 'TEAM' },
+        { code: 'stock.read', scope: 'ALL' },
+      ]);
       const a = await lastAudit('role.permission.change');
       expect(a.reason).toBe(REASON);
       expect(a.before).toBeNull();
@@ -113,17 +124,36 @@ describe('role editor (FR-CFG-012, 029 to 031, FR-AUTH-012, NFR-SEC-31)', () => 
 
     it('edits permissions and scopes with before/after, a reason, and a cache refreshed after commit', async () => {
       const role = await createRole('Edit Me', grants('assets.read', 'stock.read'));
-      const r = await sa.c.put(`/roles/${role.id}`, { description: 'now with tickets', permissions: [{ code: 'assets.read', scope: 'OWN' }, { code: 'tickets.read', scope: 'ALL' }], reason: REASON });
+      const r = await sa.c.put(`/roles/${role.id}`, {
+        description: 'now with tickets',
+        permissions: [
+          { code: 'assets.read', scope: 'OWN' },
+          { code: 'tickets.read', scope: 'ALL' },
+        ],
+        reason: REASON,
+      });
       expect(r.status).toBe(200);
       expect(await rolePerms(role.id)).toEqual({ 'assets.read': 'OWN', 'tickets.read': 'ALL' });
       const a = await lastAudit('role.permission.change');
       expect(a.entity_id).toBe(role.id);
       expect(a.reason).toBe(REASON);
-      expect(a.before.permissions).toEqual([{ code: 'assets.read', scope: 'ALL' }, { code: 'stock.read', scope: 'ALL' }]);
-      expect(a.after.permissions).toEqual([{ code: 'assets.read', scope: 'OWN' }, { code: 'tickets.read', scope: 'ALL' }]);
+      expect(a.before.permissions).toEqual([
+        { code: 'assets.read', scope: 'ALL' },
+        { code: 'stock.read', scope: 'ALL' },
+      ]);
+      expect(a.after.permissions).toEqual([
+        { code: 'assets.read', scope: 'OWN' },
+        { code: 'tickets.read', scope: 'ALL' },
+      ]);
       // no change, no audit row
       const n = await countAudit(owner, 'role.permission.change');
-      const same = await sa.c.put(`/roles/${role.id}`, { permissions: [{ code: 'assets.read', scope: 'OWN' }, { code: 'tickets.read', scope: 'ALL' }], reason: REASON });
+      const same = await sa.c.put(`/roles/${role.id}`, {
+        permissions: [
+          { code: 'assets.read', scope: 'OWN' },
+          { code: 'tickets.read', scope: 'ALL' },
+        ],
+        reason: REASON,
+      });
       expect(same.status).toBe(200);
       expect(await countAudit(owner, 'role.permission.change')).toBe(n);
       expect((await sa.c.put(`/roles/${role.id}`, { permissions: grants('assets.read') })).status).toBe(400);
@@ -335,7 +365,9 @@ describe('role editor (FR-CFG-012, 029 to 031, FR-AUTH-012, NFR-SEC-31)', () => 
       const fresh = await createRbacApp();
       try {
         await freshRbacWorld(fresh.app); // empties the database again, then seeds
-        const rows = await owner.$queryRaw<{ action: string; actor_type: string; job_name: string | null }[]>`SELECT action, actor_type::text AS actor_type, job_name FROM audit_logs ORDER BY sequence`;
+        const rows = await owner.$queryRaw<
+          { action: string; actor_type: string; job_name: string | null }[]
+        >`SELECT action, actor_type::text AS actor_type, job_name FROM audit_logs ORDER BY sequence`;
         expect(rows.map((r) => r.action)).toEqual(['master.create', ...Array(8).fill('role.permission.change')]);
         expect(rows.every((r) => r.actor_type === 'IMPORT' && r.job_name === 'seed')).toBe(true);
         expect(await fresh.app.get(AuditVerifier).verifyChain()).toMatchObject({ ok: true });

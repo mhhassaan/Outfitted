@@ -37,8 +37,14 @@ describe('users (integration)', () => {
     await makeUser(owner, roles, { roles: ['SUPER_ADMIN'], password: ADMIN_PASSWORD, name: 'Super One' });
     hr = await makeUser(owner, roles, { roles: ['HR'], name: 'Hina HR' });
     // Capture everything written to stdout or stderr (the Nest logger) for the "never logged" checks.
-    process.stdout.write = ((s: string | Uint8Array) => { out += String(s); return true; }) as typeof process.stdout.write;
-    process.stderr.write = ((s: string | Uint8Array) => { out += String(s); return true; }) as typeof process.stderr.write;
+    process.stdout.write = ((s: string | Uint8Array) => {
+      out += String(s);
+      return true;
+    }) as typeof process.stdout.write;
+    process.stderr.write = ((s: string | Uint8Array) => {
+      out += String(s);
+      return true;
+    }) as typeof process.stderr.write;
     writes.push(() => undefined);
     sa = await loginAs(app, admin, '10.40.0.1');
     hrc = await loginAs(app, hr, '10.40.0.2');
@@ -105,7 +111,9 @@ describe('users (integration)', () => {
       expect(same.status).toBe(400);
       expect((await c.post('/auth/change-password', { currentPassword: tmp, newPassword: 'my own long passphrase' })).status).toBe(204);
 
-      const a = await owner.$queryRaw<{ action: string; actor_id: string; after: Record<string, unknown> }[]>`SELECT action, actor_id::text, "after" FROM audit_logs WHERE action = 'user.create' ORDER BY sequence DESC LIMIT 1`;
+      const a = await owner.$queryRaw<
+        { action: string; actor_id: string; after: Record<string, unknown> }[]
+      >`SELECT action, actor_id::text, "after" FROM audit_logs WHERE action = 'user.create' ORDER BY sequence DESC LIMIT 1`;
       expect(a[0].actor_id).toBe(hr.id);
       expect(a[0].after.initialAccess).toBe('GENERATED_ONE_TIME');
       expect(JSON.stringify(a[0].after)).not.toMatch(/password_?hash|\$argon2/i);
@@ -192,7 +200,9 @@ describe('users (integration)', () => {
       const r = await hrc.patch(`/users/${t.id}`, { jobTitle: 'Buyer', name: 'Patch Renamed' });
       expect(r.status).toBe(200);
       expect(r.body).toMatchObject({ jobTitle: 'Buyer', name: 'Patch Renamed' });
-      const a = await owner.$queryRaw<{ before: Record<string, unknown>; after: Record<string, unknown> }[]>`SELECT "before", "after" FROM audit_logs WHERE action = 'user.update' AND entity_id = ${t.id}::uuid`;
+      const a = await owner.$queryRaw<
+        { before: Record<string, unknown>; after: Record<string, unknown> }[]
+      >`SELECT "before", "after" FROM audit_logs WHERE action = 'user.update' AND entity_id = ${t.id}::uuid`;
       expect(a).toHaveLength(1);
       expect(a[0].after).toMatchObject({ jobTitle: 'Buyer' });
       expect(a[0].before).toMatchObject({ name: 'Patch Target' });
@@ -314,7 +324,9 @@ describe('users (integration)', () => {
       const res = await sa.post(`/users/${t.id}/unlock`, { reason: 'verified by phone call' });
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ locked: false, lockedUntil: null });
-      const row = await owner.$queryRaw<{ failed_login_count: number; unlocked_by_id: string; locked_until: Date | null }[]>`SELECT failed_login_count, unlocked_by_id::text, locked_until FROM users WHERE id = ${t.id}::uuid`;
+      const row = await owner.$queryRaw<
+        { failed_login_count: number; unlocked_by_id: string; locked_until: Date | null }[]
+      >`SELECT failed_login_count, unlocked_by_id::text, locked_until FROM users WHERE id = ${t.id}::uuid`;
       expect(row[0]).toMatchObject({ failed_login_count: 0, unlocked_by_id: admin.id, locked_until: null });
       expect((await client(app).post('/auth/login', { email: t.email, password: t.password }, '10.46.9.9')).status).toBe(200);
       const n = await owner.$queryRaw<{ type: string }[]>`SELECT type::text AS type FROM notifications WHERE user_id = ${t.id}::uuid ORDER BY created_at`;

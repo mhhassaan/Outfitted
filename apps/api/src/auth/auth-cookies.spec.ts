@@ -2,8 +2,7 @@ import type { Response } from 'express';
 import type { AppConfig } from '../config';
 import { clearAuthCookies, setAuthCookies } from './auth-cookies';
 
-const cfg = (secure: boolean): AppConfig =>
-  ({ cookie: { secure, sameSite: 'lax', domain: undefined, secret: undefined }, jwt: { accessTtlSeconds: 900, refreshTtlDays: 7 } }) as unknown as AppConfig;
+const cfg = (secure: boolean): AppConfig => ({ cookie: { secure, sameSite: 'lax', domain: undefined, secret: undefined }, jwt: { accessTtlSeconds: 900, refreshTtlDays: 7 } }) as unknown as AppConfig;
 
 function fakeRes() {
   const calls: { name: string; value?: string; opts: Record<string, unknown>; kind: 'set' | 'clear' }[] = [];

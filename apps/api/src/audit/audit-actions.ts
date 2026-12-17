@@ -199,9 +199,7 @@ export type AuditActionName = (typeof CATALOGUE)[number][0];
 type KeyOf<S extends string> = S extends `${infer A}.${infer B}` ? `${Uppercase<A>}_${KeyOf<B>}` : Uppercase<S>;
 
 /** `AuditAction.STOCK_ISSUE === 'stock.issue'`, `AuditAction.AUTH_LOGIN_SUCCESS === 'auth.login.success'`. */
-export const AuditAction = Object.fromEntries(
-  CATALOGUE.map(([name]) => [name.toUpperCase().replace(/\./g, '_'), name]),
-) as { readonly [K in AuditActionName as KeyOf<K>]: K };
+export const AuditAction = Object.fromEntries(CATALOGUE.map(([name]) => [name.toUpperCase().replace(/\./g, '_'), name])) as { readonly [K in AuditActionName as KeyOf<K>]: K };
 
 export const AUDIT_ACTIONS: ReadonlySet<string> = new Set(CATALOGUE.map(([n]) => n));
 const REASON: ReadonlyMap<string, Reason> = new Map(CATALOGUE.map(([n, r]) => [n, r]));

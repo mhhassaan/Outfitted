@@ -127,7 +127,14 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
 
       if (!twoPerson.skipped) {
         for (const id of eligible.filter((e) => e !== input.requestedById)) {
-          await this.notifier.notify(id, 'ADMIN_CHANGE_PENDING', 'Admin change waiting for confirmation', 'An admin change needs a second person to confirm it within 48 hours.', row.id, '/admin/changes');
+          await this.notifier.notify(
+            id,
+            'ADMIN_CHANGE_PENDING',
+            'Admin change waiting for confirmation',
+            'An admin change needs a second person to confirm it within 48 hours.',
+            row.id,
+            '/admin/changes',
+          );
         }
         return this.proposed(row, 'PENDING', false);
       }
@@ -139,7 +146,15 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
         action: AuditAction.ADMIN_CHANGE_CONFIRM,
         entityType: 'pending_admin_change',
         entityId: row.id,
-        after: { status: 'CONFIRMED', type: input.type, targetUserId: input.targetUserId, proposerId: input.requestedById, confirmerId: null, twoPersonSkipped: true, skipReason: twoPerson.skipReason },
+        after: {
+          status: 'CONFIRMED',
+          type: input.type,
+          targetUserId: input.targetUserId,
+          proposerId: input.requestedById,
+          confirmerId: null,
+          twoPersonSkipped: true,
+          skipReason: twoPerson.skipReason,
+        },
       });
       return this.proposed(row, 'CONFIRMED', true);
     });
@@ -177,7 +192,9 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
         throw ApiError.businessRule('BR-188', 'Nobody can confirm a grant of an admin role to themselves').withDenied(denied({ attempt: 'confirm-own-grant' }));
       }
       if (row.changeType === 'PASSWORD_RESET' && !this.mailer.delivers) {
-        throw ApiError.businessRule('BR-199', 'The reset of an admin account is delivered by email only and mail is not configured; the temporary password is never shown on screen', { changeType: 'PASSWORD_RESET' });
+        throw ApiError.businessRule('BR-199', 'The reset of an admin account is delivered by email only and mail is not configured; the temporary password is never shown on screen', {
+          changeType: 'PASSWORD_RESET',
+        });
       }
 
       const now = this.clock.now();
@@ -187,7 +204,16 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
         action: AuditAction.ADMIN_CHANGE_CONFIRM,
         entityType: 'pending_admin_change',
         entityId: id,
-        after: { status: 'CONFIRMED', type: row.changeType, targetUserId: row.targetUserId, roleCode: row.roleCode, change: row.change, proposerId: row.requestedById, confirmerId, twoPersonSkipped: false },
+        after: {
+          status: 'CONFIRMED',
+          type: row.changeType,
+          targetUserId: row.targetUserId,
+          roleCode: row.roleCode,
+          change: row.change,
+          proposerId: row.requestedById,
+          confirmerId,
+          twoPersonSkipped: false,
+        },
       });
       return this.load(id);
     });
@@ -300,7 +326,11 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
         take: paging.take,
       }),
     ]);
-    return toPage(rows.map((r) => this.view(r)), total, paging);
+    return toPage(
+      rows.map((r) => this.view(r)),
+      total,
+      paging,
+    );
   }
 
   async get(id: string): Promise<AdminChangeResponse> {
@@ -321,7 +351,14 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
       case 'APPROVAL_RULE': {
         const applier = this.appliers.get('APPROVAL_RULE');
         if (!applier) throw ApiError.businessRule('NO_APPLIER', 'Approval rule changes cannot be applied yet: the approval rules module is not installed');
-        await applier.apply({ id: row.id, type: 'APPROVAL_RULE', requestedById: row.requestedById, confirmedById: confirmerId, reason: row.reason, payload: (row.payload ?? {}) as Record<string, unknown> });
+        await applier.apply({
+          id: row.id,
+          type: 'APPROVAL_RULE',
+          requestedById: row.requestedById,
+          confirmedById: confirmerId,
+          reason: row.reason,
+          payload: (row.payload ?? {}) as Record<string, unknown>,
+        });
         return NOTHING;
       }
     }
@@ -374,7 +411,9 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
     const db = this.prisma.client;
     // The password is delivered by email only, never on screen (FR-AUTH-029, BR-199). Refuse before touching anything.
     if (!this.mailer.delivers) {
-      throw ApiError.businessRule('BR-199', 'The reset of an admin account is delivered by email only and mail is not configured; the temporary password is never shown on screen', { changeType: 'PASSWORD_RESET' });
+      throw ApiError.businessRule('BR-199', 'The reset of an admin account is delivered by email only and mail is not configured; the temporary password is never shown on screen', {
+        changeType: 'PASSWORD_RESET',
+      });
     }
     const target = await db.user.findUnique({ where: { id: row.targetUserId }, select: { id: true, status: true, email: true, name: true } });
     if (!target) throw ApiError.notFound('User');
@@ -396,7 +435,13 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
       },
     });
     const sessions = await this.tokens.revokeUserSessionsInTx(target.id, 'ADMIN_SIGNOUT', { byUserId: confirmerId ?? row.requestedById });
-    await this.notifier.notify(target.id, 'PASSWORD_RESET_BY_ADMIN', 'Your password was reset', 'An administrator reset your password. A temporary password was emailed to you; sign in with it and choose a new one.', row.id);
+    await this.notifier.notify(
+      target.id,
+      'PASSWORD_RESET_BY_ADMIN',
+      'Your password was reset',
+      'An administrator reset your password. A temporary password was emailed to you; sign in with it and choose a new one.',
+      row.id,
+    );
     // Delivered before the audit row so a mail failure rolls the whole change back and it stays PENDING.
     await this.mailer.sendTemporaryPassword({ email: target.email, name: target.name }, temporary);
     await this.audit.record({

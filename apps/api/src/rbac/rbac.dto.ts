@@ -63,7 +63,11 @@ export class UpdateRoleBody {
   @ApiPropertyOptional({ description: 'Not allowed on system roles.' }) @IsOptional() @IsString() @Length(2, 80) name?: string;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(1000) description?: string;
   @ApiProperty({ type: [PermissionGrantDto], description: 'The complete permission set of the role (replaces the current one).' })
-  @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => PermissionGrantDto) permissions!: PermissionGrantDto[];
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => PermissionGrantDto)
+  permissions!: PermissionGrantDto[];
   @ApiProperty({ minLength: 10, maxLength: 1000 }) @IsString() @Length(10, 1000) reason!: string;
 }
 
@@ -84,7 +88,11 @@ export class DeleteRoleQuery {
 
 export class SetUserRolesBody {
   @ApiProperty({ type: [String], description: 'The complete role set of the user. SYSTEM_ADMIN and SUPER_ADMIN additions or removals become pending two-person changes (202).' })
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) @IsUUID('all', { each: true }) roleIds!: string[];
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  roleIds!: string[];
   @ApiProperty({ minLength: 10, maxLength: 1000 }) @IsString() @Length(10, 1000) reason!: string;
 }
 

@@ -1,13 +1,5 @@
 import { Perm } from '../common/permissions';
-import {
-  DEFAULT_ROLES,
-  LAST_HOLDER_PERMISSIONS,
-  PERMISSION_CATALOGUE,
-  PROTECTED_PERMISSIONS,
-  defaultRole,
-  findPermission,
-  isProtectedPermission,
-} from './permission-catalogue';
+import { DEFAULT_ROLES, LAST_HOLDER_PERMISSIONS, PERMISSION_CATALOGUE, PROTECTED_PERMISSIONS, defaultRole, findPermission, isProtectedPermission } from './permission-catalogue';
 import { deriveRoleCode } from './roles.service';
 
 const codesOf = (role: Parameters<typeof defaultRole>[0]) => defaultRole(role).permissions.map((p) => p.code);
@@ -16,7 +8,11 @@ describe('permission catalogue (SRS 5.5)', () => {
   it('has 53 unique codes, 3 protected, and valid shapes', () => {
     expect(PERMISSION_CATALOGUE).toHaveLength(53);
     expect(new Set(PERMISSION_CATALOGUE.map((p) => p.code)).size).toBe(53);
-    expect(PERMISSION_CATALOGUE.filter((p) => p.protected).map((p) => p.code).sort()).toEqual([...PROTECTED_PERMISSIONS].sort());
+    expect(
+      PERMISSION_CATALOGUE.filter((p) => p.protected)
+        .map((p) => p.code)
+        .sort(),
+    ).toEqual([...PROTECTED_PERMISSIONS].sort());
     for (const p of PERMISSION_CATALOGUE) {
       expect(p.code).toMatch(/^[a-z]+(\.[a-z]+)+$/);
       expect(p.code.length).toBeLessThanOrEqual(60);
@@ -70,10 +66,30 @@ describe('permission catalogue (SRS 5.5)', () => {
     const su = codesOf('SUPER_ADMIN').sort();
     expect(su).toEqual(
       [
-        'assets.read', 'assets.cost.read', 'licenses.read', 'requests.read', 'requests.approve', 'stock.read', 'stock.approve', 'tickets.read',
-        'purchases.read', 'purchases.approve', 'disposals.read', 'disposals.approve', 'employees.read', 'employees.manage', 'reports.view',
-        'reports.finance', 'users.manage', 'settings.read', 'audit.read', 'audit.read.financial', 'audit.export', 'approvals.decide.any',
-        'approvals.override', 'superadmin.manage',
+        'assets.read',
+        'assets.cost.read',
+        'licenses.read',
+        'requests.read',
+        'requests.approve',
+        'stock.read',
+        'stock.approve',
+        'tickets.read',
+        'purchases.read',
+        'purchases.approve',
+        'disposals.read',
+        'disposals.approve',
+        'employees.read',
+        'employees.manage',
+        'reports.view',
+        'reports.finance',
+        'users.manage',
+        'settings.read',
+        'audit.read',
+        'audit.read.financial',
+        'audit.export',
+        'approvals.decide.any',
+        'approvals.override',
+        'superadmin.manage',
       ].sort(),
     );
     for (const c of ['settings.manage', 'roles.manage', 'jobs.run']) expect(su).not.toContain(c);
@@ -87,9 +103,17 @@ describe('permission catalogue (SRS 5.5)', () => {
   });
 
   it('role specific samples', () => {
-    expect(defaultRole('MANAGER').permissions).toEqual(expect.arrayContaining([{ code: 'assets.read', scope: 'TEAM' }, { code: 'purchases.read', scope: 'OWN' }, { code: 'requests.approve', scope: 'ALL' }]));
+    expect(defaultRole('MANAGER').permissions).toEqual(
+      expect.arrayContaining([
+        { code: 'assets.read', scope: 'TEAM' },
+        { code: 'purchases.read', scope: 'OWN' },
+        { code: 'requests.approve', scope: 'ALL' },
+      ]),
+    );
     expect(codesOf('HR')).toEqual(expect.arrayContaining(['employees.manage', 'requests.create.onbehalf']));
-    expect(codesOf('IT_ASSET_MANAGER')).toEqual(expect.arrayContaining(['assets.read', 'assets.create', 'assets.update', 'assets.assign', 'loans.manage', 'tickets.manage', 'licenses.manage', 'licenses.assign', 'requests.fulfil']));
+    expect(codesOf('IT_ASSET_MANAGER')).toEqual(
+      expect.arrayContaining(['assets.read', 'assets.create', 'assets.update', 'assets.assign', 'loans.manage', 'tickets.manage', 'licenses.manage', 'licenses.assign', 'requests.fulfil']),
+    );
     expect(codesOf('FINANCE')).toEqual(expect.arrayContaining(['reports.finance', 'audit.read.financial', 'disposals.approve']));
     expect(codesOf('ADMIN_STORE')).toEqual(expect.arrayContaining(['stock.issue', 'stock.adjust', 'stock.count', 'purchases.receive']));
     expect(codesOf('FINANCE')).not.toContain('audit.read');

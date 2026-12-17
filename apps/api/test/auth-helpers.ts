@@ -39,11 +39,32 @@ const PERMISSIONS: [code: string, supportsScope: boolean][] = [
 
 /** code -> [permission code, scope][] : the minimal role set the auth tests need (the real seed comes later). */
 export const ROLE_GRANTS: Record<string, [string, 'OWN' | 'TEAM' | 'ALL'][]> = {
-  EMPLOYEE: [['employees.read', 'OWN'], ['assets.read', 'OWN']],
-  MANAGER: [['employees.read', 'TEAM'], ['assets.read', 'TEAM'], ['requests.approve', 'ALL']],
-  HR: [['employees.read', 'ALL'], ['employees.manage', 'ALL']],
-  SYSTEM_ADMIN: [['users.manage', 'ALL'], ['employees.manage', 'ALL'], ['employees.read', 'ALL'], ['audit.read', 'ALL'], ['settings.read', 'ALL'], ['settings.manage', 'ALL']],
-  SUPER_ADMIN: [['employees.read', 'ALL'], ['audit.read', 'ALL'], ['superadmin.manage', 'ALL']],
+  EMPLOYEE: [
+    ['employees.read', 'OWN'],
+    ['assets.read', 'OWN'],
+  ],
+  MANAGER: [
+    ['employees.read', 'TEAM'],
+    ['assets.read', 'TEAM'],
+    ['requests.approve', 'ALL'],
+  ],
+  HR: [
+    ['employees.read', 'ALL'],
+    ['employees.manage', 'ALL'],
+  ],
+  SYSTEM_ADMIN: [
+    ['users.manage', 'ALL'],
+    ['employees.manage', 'ALL'],
+    ['employees.read', 'ALL'],
+    ['audit.read', 'ALL'],
+    ['settings.read', 'ALL'],
+    ['settings.manage', 'ALL'],
+  ],
+  SUPER_ADMIN: [
+    ['employees.read', 'ALL'],
+    ['audit.read', 'ALL'],
+    ['superadmin.manage', 'ALL'],
+  ],
 };
 
 export async function seedRbac(owner: Db): Promise<Record<string, string>> {
@@ -131,11 +152,30 @@ export function client(app: INestApplication, defaultIp = '10.0.0.1'): Client {
   const base = '/api/v1';
   return {
     agent,
-    post: (p, b, ip) => agent.post(base + p).set('Origin', ORIGIN).set('X-Forwarded-For', ip ?? defaultIp).send(b ?? {}),
+    post: (p, b, ip) =>
+      agent
+        .post(base + p)
+        .set('Origin', ORIGIN)
+        .set('X-Forwarded-For', ip ?? defaultIp)
+        .send(b ?? {}),
     get: (p, ip) => agent.get(base + p).set('X-Forwarded-For', ip ?? defaultIp),
-    put: (p, b) => agent.put(base + p).set('Origin', ORIGIN).set('X-Forwarded-For', defaultIp).send(b ?? {}),
-    patch: (p, b) => agent.patch(base + p).set('Origin', ORIGIN).set('X-Forwarded-For', defaultIp).send(b ?? {}),
-    del: (p) => agent.delete(base + p).set('Origin', ORIGIN).set('X-Forwarded-For', defaultIp),
+    put: (p, b) =>
+      agent
+        .put(base + p)
+        .set('Origin', ORIGIN)
+        .set('X-Forwarded-For', defaultIp)
+        .send(b ?? {}),
+    patch: (p, b) =>
+      agent
+        .patch(base + p)
+        .set('Origin', ORIGIN)
+        .set('X-Forwarded-For', defaultIp)
+        .send(b ?? {}),
+    del: (p) =>
+      agent
+        .delete(base + p)
+        .set('Origin', ORIGIN)
+        .set('X-Forwarded-For', defaultIp),
   };
 }
 

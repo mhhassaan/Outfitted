@@ -30,9 +30,7 @@ export interface SetSettingInput {
   actorId?: string | null;
 }
 
-export type SetOrProposeResult =
-  | { status: 'APPLIED'; setting: ResolvedSetting; pendingChangeId?: string }
-  | { status: 'PENDING_CONFIRMATION'; pendingChangeId: string; expiresAt: string };
+export type SetOrProposeResult = { status: 'APPLIED'; setting: ResolvedSetting; pendingChangeId?: string } | { status: 'PENDING_CONFIRMATION'; pendingChangeId: string; expiresAt: string };
 
 interface Row {
   id: string;
@@ -142,7 +140,7 @@ export class SettingsService {
         if (c.length === 0) throw ApiError.validation([{ field: 'categoryId', message: 'category does not exist' }]);
       }
       const valueJson = JSON.stringify(checked.value);
-      const updatedBy = input.actorId !== undefined ? input.actorId : (this.ctx.actor?.type === 'USER' ? this.ctx.actor.id : null);
+      const updatedBy = input.actorId !== undefined ? input.actorId : this.ctx.actor?.type === 'USER' ? this.ctx.actor.id : null;
       // The writes target partial unique indexes, so the conflict target repeats the index predicate.
       // `old` is read in the same statement; xmax = 0 tells an insert from an update.
       const rows = categoryId

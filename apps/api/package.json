@@ -15,7 +15,11 @@
     "pretest": "npm run build:shared",
     "pretest:e2e": "npm run build:shared",
     "test:unit": "jest",
-    "audit-verify": "nest build && node dist/audit/audit-verify.cli.js"
+    "audit-verify": "nest build && node dist/audit/audit-verify.cli.js",
+    "db:seed": "ts-node --transpile-only prisma/seed.ts",
+    "admin:create": "ts-node --transpile-only src/cli/create-admin.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
@@ -48,6 +52,7 @@
     "prisma": "^6.0.0",
     "supertest": "^7.0.0",
     "ts-jest": "^29.2.0",
+    "ts-node": "^10.9.2",
     "typescript": "^5.6.0"
   },
   "jest": {

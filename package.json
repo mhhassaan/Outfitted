@@ -2,22 +2,43 @@
   "name": "outfitted",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["apps/*", "packages/*"],
-  "engines": { "node": ">=20" },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "npm run build -w @outfitted/shared && npm run build -w @outfitted/api && npm run build -w @outfitted/web",
     "dev:api": "npm run start:dev -w @outfitted/api",
     "dev:web": "npm run dev -w @outfitted/web",
     "test": "npm run test -w @outfitted/api",
     "test:e2e": "npm run test:e2e -w @outfitted/api",
-    "lint": "npm run lint -w @outfitted/web",
+    "lint": "eslint . && npm run lint -w @outfitted/web",
     "db:generate": "npm run prisma:generate -w @outfitted/api",
     "db:setup": "bash scripts/db/setup.sh",
     "db:bootstrap": "bash scripts/db/bootstrap-roles.sh",
     "db:migrate": "bash scripts/db/migrate.sh deploy",
     "db:migrate:dev": "bash scripts/db/migrate.sh dev",
     "db:migrate:status": "bash scripts/db/migrate.sh status",
-    "db:reset": "bash scripts/db/reset.sh",
-    "db:verify": "bash scripts/db/verify-integrity.sh"
+    "db:reset": "bash scripts/db/reset.sh --seed",
+    "db:verify": "bash scripts/db/verify-integrity.sh",
+    "db:seed": "npm run db:seed -w @outfitted/api",
+    "admin:create": "npm run admin:create -w @outfitted/api --",
+    "typecheck": "npm run typecheck -w @outfitted/api && npm run lint -w @outfitted/web",
+    "lint:eslint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:scripts": "bash scripts/db/verify-integrity.sh",
+    "ci:migrations": "bash scripts/ci/check-migrations.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.76.0"
   }
 }

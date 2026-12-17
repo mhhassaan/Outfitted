@@ -35,9 +35,11 @@ describe('setting registry (SRS 4.3 Setting keys)', () => {
   });
 
   it('marks the public keys', () => {
-    expect(SETTING_DEFINITIONS.filter((d) => d.public).map((d) => d.key).sort()).toEqual(
-      ['asset.threshold', 'calendar.holidays', 'calendar.weekend', 'company.currency', 'company.timeZone', 'loan.periodWorkingDays'],
-    );
+    expect(
+      SETTING_DEFINITIONS.filter((d) => d.public)
+        .map((d) => d.key)
+        .sort(),
+    ).toEqual(['asset.threshold', 'calendar.holidays', 'calendar.weekend', 'company.currency', 'company.timeZone', 'loan.periodWorkingDays']);
   });
 
   it('rejects the wrong type (FR-MDS-012)', () => {
