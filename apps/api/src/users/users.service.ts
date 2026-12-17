@@ -102,6 +102,13 @@ export class UsersService {
     return this.view(row);
   }
 
+  /** One user without a scope check, for admin flows that already hold users.manage (role assignment). */
+  async getForAdmin(id: string): Promise<UserResponse> {
+    const row = await this.prisma.client.user.findUnique({ where: { id }, include: USER_INCLUDE });
+    if (!row) throw ApiError.notFound('User');
+    return this.view(row);
+  }
+
   async listSessions(id: string): Promise<SessionView[]> {
     await this.mustExist(id);
     return this.tokens.listSessions(id);
@@ -352,6 +359,8 @@ export class UsersService {
     // SYSTEM_ADMIN and SUPER_ADMIN: never a direct reset, never shown on screen (FR-AUTH-029).
     if (await this.rails.holdsAdminRole(id)) {
       const change = await this.pending.propose({ type: 'PASSWORD_RESET', targetUserId: id, reason, requestedById: principal.userId });
+      // Rule skipped (fewer than two eligible people): applied at once, delivered by email only, never on screen.
+      if (change.status === 'CONFIRMED') return { status: 'DONE', pendingChangeId: change.id };
       return { status: 'PENDING_CONFIRMATION', pendingChangeId: change.id, expiresAt: change.expiresAt };
     }
 

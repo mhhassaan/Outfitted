@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
-export type AuthNotificationType = 'ACCOUNT_LOCKED' | 'ACCOUNT_UNLOCKED' | 'ACCOUNT_SECURITY' | 'PASSWORD_RESET_BY_ADMIN';
+export type AuthNotificationType = 'ACCOUNT_LOCKED' | 'ACCOUNT_UNLOCKED' | 'ACCOUNT_SECURITY' | 'PASSWORD_RESET_BY_ADMIN' | 'ADMIN_CHANGE_PENDING';
 
 /**
  * Minimal in-app notification writer for the security events of 3.1. The notification module (later phase)

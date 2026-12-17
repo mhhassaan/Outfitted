@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Put, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsDefined, IsOptional, IsString, IsUUID, Length } from 'class-validator';
 import { AuditAction } from '../audit/audit-actions';
@@ -45,9 +46,16 @@ export class SettingsController {
   @Put(':key')
   @RequirePermission(Perm.SETTINGS_MANAGE)
   @Audited(AuditAction.SETTING_UPDATE)
-  @ApiOperation({ summary: 'Set a company default or a category override (reason required)' })
-  set(@Param('key') key: string, @Body() body: SetSettingBody) {
-    return this.settings.set({ key, value: body.value, categoryId: body.categoryId, reason: body.reason });
+  @ApiOperation({
+    summary: 'Set a company default or a category override (reason required). A change to approver.* answers 202 with a pending two-person change (FR-CFG-032).',
+  })
+  async set(@Param('key') key: string, @Body() body: SetSettingBody, @Res({ passthrough: true }) res: Response) {
+    const r = await this.settings.setOrPropose({ key, value: body.value, categoryId: body.categoryId, reason: body.reason });
+    if (r.status === 'PENDING_CONFIRMATION') {
+      res.status(202);
+      return r;
+    }
+    return r.setting;
   }
 
   @Delete(':key')

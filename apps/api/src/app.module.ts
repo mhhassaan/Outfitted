@@ -7,6 +7,7 @@ import { requestMetaFromHttp } from './common/request-context.service';
 import { ConfigModule } from './config/config.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { RbacModule } from './rbac/rbac.module';
 import { SettingsModule } from './settings/settings.module';
 import { UsersModule } from './users/users.module';
 
@@ -32,6 +33,7 @@ import { UsersModule } from './users/users.module';
     SettingsModule,
     AuthModule,
     UsersModule,
+    RbacModule,
     HealthModule,
   ],
 })

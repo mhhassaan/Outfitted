@@ -15,6 +15,7 @@ export const Perm = {
   EMPLOYEES_MANAGE: 'employees.manage',
   EMPLOYEES_READ: 'employees.read',
   SUPERADMIN_MANAGE: 'superadmin.manage',
+  ROLES_MANAGE: 'roles.manage',
 } as const;
 
 export const AUTHENTICATED_KEY = 'auth.authenticated';

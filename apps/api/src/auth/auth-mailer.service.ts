@@ -18,6 +18,15 @@ export class AuthMailer {
   }
 
   /**
+   * Emails a generated temporary password (admin account reset, FR-AUTH-029). Callers check `delivers`
+   * first and refuse the action when it is false: the password is never shown on screen and never logged.
+   * The mail module replaces this body; until then `delivers` is false and nothing here is reachable.
+   */
+  async sendTemporaryPassword(_to: { email: string; name?: string }, _temporary: string): Promise<void> {
+    if (!this.delivers) throw new Error('mail is not delivering; check AuthMailer.delivers before sending a temporary password');
+  }
+
+  /**
    * Sends a password reset link. With MAIL_DRIVER=log the link is written to the server log ONLY when
    * NODE_ENV is development or test, never in production (FR-AUTH-008).
    */

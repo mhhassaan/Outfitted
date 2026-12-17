@@ -121,6 +121,7 @@ export interface Client {
   post(path: string, body?: object, ip?: string): request.Test;
   get(path: string, ip?: string): request.Test;
   patch(path: string, body?: object): request.Test;
+  put(path: string, body?: object): request.Test;
   del(path: string): request.Test;
 }
 
@@ -132,6 +133,7 @@ export function client(app: INestApplication, defaultIp = '10.0.0.1'): Client {
     agent,
     post: (p, b, ip) => agent.post(base + p).set('Origin', ORIGIN).set('X-Forwarded-For', ip ?? defaultIp).send(b ?? {}),
     get: (p, ip) => agent.get(base + p).set('X-Forwarded-For', ip ?? defaultIp),
+    put: (p, b) => agent.put(base + p).set('Origin', ORIGIN).set('X-Forwarded-For', defaultIp).send(b ?? {}),
     patch: (p, b) => agent.patch(base + p).set('Origin', ORIGIN).set('X-Forwarded-For', defaultIp).send(b ?? {}),
     del: (p) => agent.delete(base + p).set('Origin', ORIGIN).set('X-Forwarded-For', defaultIp),
   };

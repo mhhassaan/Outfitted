@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
 import { AuditAction } from '../audit/audit-actions';
 import { AuditService } from '../audit/audit.service';
 import { ApiError } from '../common/api-error';
 import { RequestContext } from '../common/request-context.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { PendingAdminChangeService } from '../users/pending-admin-change.service';
 import { SETTING_DEFINITIONS, SettingDefinition, findDefinition, validateSettingValue } from './setting-definitions';
 
 export interface ResolvedSetting {
@@ -28,6 +30,10 @@ export interface SetSettingInput {
   actorId?: string | null;
 }
 
+export type SetOrProposeResult =
+  | { status: 'APPLIED'; setting: ResolvedSetting; pendingChangeId?: string }
+  | { status: 'PENDING_CONFIRMATION'; pendingChangeId: string; expiresAt: string };
+
 interface Row {
   id: string;
   key: string;
@@ -50,6 +56,7 @@ export class SettingsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly ctx: RequestContext,
+    private readonly moduleRef: ModuleRef,
   ) {}
 
   /** Registry of keys and defaults (for the seed and the settings screen). */
@@ -163,6 +170,39 @@ export class SettingsService {
         after: { key: def.key, categoryId, value: checked.value },
       });
       return { key: def.key, value: checked.value, valueType: def.valueType, group: def.group, description: def.description, source: categoryId ? 'CATEGORY' : 'COMPANY', categoryId };
+    });
+  }
+
+  /**
+   * The write path of PUT /settings/{key} (FR-CFG-032, BR-197, NFR-SEC-40). A change to an `approver.*` key is
+   * not applied at once: it is validated here, stored as a SETTING `PendingAdminChange` and applied by
+   * `set()` when a different SYSTEM_ADMIN or SUPER_ADMIN confirms. Every other key, and calls without a user
+   * actor (seed, jobs), apply directly. When the two-person rule is skipped (fewer than two eligible people,
+   * or Setting security.twoPersonAdminChange off) the pending service applies it in this same transaction.
+   * `set()` itself always writes directly: the seed and the confirm step use it.
+   */
+  async setOrPropose(input: SetSettingInput): Promise<SetOrProposeResult> {
+    const def = this.definition(input.key);
+    const actor = this.ctx.actor;
+    if (!def.key.startsWith('approver.') || actor?.type !== 'USER' || !actor.id) {
+      return { status: 'APPLIED', setting: await this.set(input) };
+    }
+    const categoryId = input.categoryId ?? null;
+    if (categoryId) throw ApiError.validation([{ field: 'categoryId', message: `${def.key} cannot be overridden per category` }]);
+    const checked = validateSettingValue(def, input.value);
+    if (!checked.ok) throw ApiError.validation([{ field: 'value', message: checked.message }]);
+    const pending = this.moduleRef.get(PendingAdminChangeService, { strict: false });
+    return this.prisma.runInTx(async () => {
+      if (def.valueType === 'userId') await this.assertActiveUser(checked.value as string, def.key);
+      const change = await pending.propose({
+        type: 'SETTING',
+        targetUserId: checked.value as string,
+        payload: { key: def.key, value: checked.value, categoryId: null },
+        reason: input.reason,
+        requestedById: actor.id as string,
+      });
+      if (change.status === 'CONFIRMED') return { status: 'APPLIED' as const, setting: await this.resolve(def.key), pendingChangeId: change.id };
+      return { status: 'PENDING_CONFIRMATION' as const, pendingChangeId: change.id, expiresAt: change.expiresAt };
     });
   }
 
