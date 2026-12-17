@@ -2,7 +2,7 @@
 
 Office Inventory Management System: IT equipment, assets, stationery and pantry stock, purchases, employee assignments, returns, maintenance, software licenses, and a full audit trail.
 
-The requirements live in [`docs/Outfitted-IMS-SRS-v1.3.md`](docs/Outfitted-IMS-SRS-v1.0.md) (also as `.docx`), with the gap audit alongside.
+The requirements live in [`docs/Outfitted-IMS-SRS-v1.3.md`](docs/Outfitted-IMS-SRS-v1.3.md) (also as `.docx`), with the gap audit alongside.
 
 ## Structure
 
