@@ -86,10 +86,26 @@ describe('seed (small mode, NODE_ENV=test)', () => {
     expect(await n('SELECT count(*) AS n FROM approval_rule_steps')).toBe(15);
     expect(await n('SELECT count(*) AS n FROM stock_locations')).toBe(4);
     // The assets phase seeds about 60 assets with their assignments and history; the other phases create nothing yet.
-    expect(await n('SELECT count(*) AS n FROM assets')).toBe(60);
+    expect(await n("SELECT count(*) AS n FROM assets WHERE tag NOT IN ('OFT-LAP-98001', 'OFT-MON-98002', 'OFT-LAP-98003')")).toBe(60);
     expect(await n('SELECT count(*) AS n FROM assignments WHERE returned_at IS NULL')).toBeGreaterThan(25);
     expect(await n('SELECT count(*) AS n FROM asset_history')).toBeGreaterThan(120);
-    expect(await n('SELECT count(*) AS n FROM requests')).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM requests WHERE employee_event_id IS NULL')).toBe(0);
+  });
+
+  it('creates a joiner, a leaver in notice with clearance lines and a mover through the people services', async () => {
+    const events = await owner.$queryRawUnsafe<{ type: string; status: string; email: string; user_status: string }[]>(
+      `SELECT e.type::text, e.status::text, u.email, u.status::text AS user_status FROM employee_events e JOIN users u ON u.id = e.user_id ORDER BY e.type`,
+    );
+    expect(events.map((e) => [e.type, e.status])).toEqual([
+      ['JOINER', 'PLANNED'],
+      ['LEAVER', 'PLANNED'],
+      ['MOVER', 'PLANNED'],
+    ]);
+    expect(events.find((e) => e.type === 'LEAVER')).toMatchObject({ email: 'leaver@outfitted.demo', user_status: 'NOTICE' });
+    expect(await n("SELECT count(*) AS n FROM clearance_lines cl JOIN employee_events e ON e.id = cl.employee_event_id WHERE e.type = 'LEAVER' AND cl.status = 'OPEN'")).toBe(3);
+    expect(await n("SELECT count(*) AS n FROM requests WHERE kind = 'RETURN' AND status = 'IN_FULFILMENT'")).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM requests r JOIN approvals a ON a.subject_id = r.id WHERE r.kind = 'NEW_ITEM' AND a.status = 'APPROVED'")).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action IN ('employee.joiner', 'employee.leaver', 'employee.mover')")).toBe(3);
   });
 
   it('creates the people of 4.9.11 with positions, managers and contract users', async () => {
