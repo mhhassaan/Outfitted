@@ -62,7 +62,6 @@ export function useListParams(defaults: { pageSize?: number; sort?: SortState | 
       if (m && v) filters[m[1]] = v.split(',').filter(Boolean);
     }
     return { page, pageSize, sort: parseSort(sp.get('sort')) ?? defaults.sort ?? null, q: sp.get('q') ?? '', filters };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qs, defaults.pageSize, defaults.sort?.field, defaults.sort?.direction]);
 
   const setPage = useCallback((page: number) => set({ page: page <= 1 ? null : page }), [set]);

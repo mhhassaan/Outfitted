@@ -1,0 +1,73 @@
+'use client';
+
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import { NAV_ICONS, FALLBACK_ICON } from '@/components/shell/nav-icons';
+import { Badge, Card, CardBody, CardHeader, CardTitle, PageHeader, Skeleton } from '@/components/ui';
+import { useSession } from '@/lib/session';
+import { plural } from '@/lib/utils';
+
+/** Honest and simple: who you are, what you can open. Figures and charts arrive with the screens that own the data. */
+export default function DashboardPage() {
+  const { me } = useSession();
+  const first = me?.user.name.split(' ')[0];
+  return (
+    <div className="max-w-5xl">
+      <PageHeader
+        title={first ? `Welcome, ${first}` : 'Dashboard'}
+        description={me ? `You can open ${plural(me.menu.length, 'screen')} with your ${me.roles.length === 1 ? 'role' : 'roles'}.` : undefined}
+      />
+      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Go to</CardTitle>
+          </CardHeader>
+          <CardBody>
+            {!me ? (
+              <Skeleton className="h-24 w-full" />
+            ) : (
+              <ul className="grid gap-1 sm:grid-cols-2">
+                {me.menu
+                  .filter((m) => m.key !== 'dashboard')
+                  .map((m) => {
+                    const Icon = NAV_ICONS[m.key] ?? FALLBACK_ICON;
+                    return (
+                      <li key={m.key}>
+                        <Link href={m.path} className="group flex h-9 items-center gap-2.5 rounded-control px-2 text-[13px] hover:bg-surface-2">
+                          <Icon className="size-4 text-fg-subtle" aria-hidden />
+                          {m.label}
+                          <ArrowRight className="ml-auto size-3.5 text-fg-subtle opacity-0 group-hover:opacity-100" aria-hidden />
+                        </Link>
+                      </li>
+                    );
+                  })}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Your access</CardTitle>
+          </CardHeader>
+          <CardBody className="flex flex-col gap-3 text-[13px]">
+            {me ? (
+              <>
+                <div className="flex flex-wrap gap-1">
+                  {me.roles.map((r) => (
+                    <Badge key={r.id}>{r.name}</Badge>
+                  ))}
+                </div>
+                <p className="text-fg-muted">
+                  {plural(me.permissions.length, 'permission')}. Press <kbd className="rounded border border-border px-1 text-[11px]">Ctrl K</kbd> to jump to a screen.
+                </p>
+              </>
+            ) : (
+              <Skeleton className="h-12 w-full" />
+            )}
+          </CardBody>
+        </Card>
+      </div>
+      <p className="mt-4 text-[13px] text-fg-muted">Counts, charts and work queues appear here as the asset, request and approval screens are built.</p>
+    </div>
+  );
+}
