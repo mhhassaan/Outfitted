@@ -7,24 +7,43 @@
     "start": "node dist/main",
     "start:dev": "nest start --watch",
     "test": "jest",
-    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:e2e": "jest --config ./test/jest-e2e.json --runInBand",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "bash ../../scripts/db/migrate.sh deploy",
+    "prisma:migrate:dev": "bash ../../scripts/db/migrate.sh dev",
+    "build:shared": "tsc -p ../../packages/shared/tsconfig.json",
+    "pretest": "npm run build:shared",
+    "pretest:e2e": "npm run build:shared",
+    "test:unit": "jest",
+    "audit-verify": "nest build && node dist/audit/audit-verify.cli.js",
+    "db:seed": "ts-node --transpile-only prisma/seed.ts",
+    "admin:create": "ts-node --transpile-only src/cli/create-admin.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.0",
+    "@nestjs/jwt": "^11.0.2",
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/swagger": "^11.0.0",
     "@outfitted/shared": "*",
     "@prisma/client": "^6.0.0",
+    "argon2": "^0.45.3",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "cookie-parser": "^1.4.7",
+    "helmet": "^9.0.0",
+    "nestjs-cls": "^7.1.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
     "@nestjs/testing": "^11.0.0",
+    "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
     "@types/jest": "^29.5.0",
     "@types/node": "^22.0.0",
@@ -33,13 +52,23 @@
     "prisma": "^6.0.0",
     "supertest": "^7.0.0",
     "ts-jest": "^29.2.0",
+    "ts-node": "^10.9.2",
     "typescript": "^5.6.0"
   },
   "jest": {
-    "moduleFileExtensions": ["js", "json", "ts"],
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
-    "transform": { "^.+\\.ts$": "ts-jest" },
-    "testEnvironment": "node"
+    "transform": {
+      "^.+\\.ts$": "ts-jest"
+    },
+    "testEnvironment": "node",
+    "setupFiles": [
+      "<rootDir>/../test/setup-env.ts"
+    ]
   }
 }

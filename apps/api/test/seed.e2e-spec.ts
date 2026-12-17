@@ -1,0 +1,314 @@
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { PrismaClient } from '@prisma/client';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { ClsService } from 'nestjs-cls';
+import request from 'supertest';
+import { RequestContext } from '../src/common/request-context.service';
+import { AuditVerifier } from '../src/audit/audit-verifier';
+import { APP_CONFIG } from '../src/config';
+import { PERMISSION_CATALOGUE } from '../src/rbac/permission-catalogue';
+import { SETTING_DEFINITIONS } from '../src/settings/setting-definitions';
+import { SeedConfigError, SeedModule, SeedRunner, SeedUsersService, assertNoDemoPasswords, resolveSeedOptions } from '../src/seed';
+import { DEMO_PASSWORD } from '../src/seed/seed.data';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { PasswordService } from '../src/auth/password.service';
+import { createAuthApp } from './auth-helpers';
+import { ORIGIN, REPO_ROOT, ownerClient, resetDatabase, testConfig } from './helpers';
+
+const quiet = () => undefined;
+
+async function seedContext(overrides?: Record<string, string | undefined>): Promise<TestingModule> {
+  const builder = Test.createTestingModule({ imports: [SeedModule] });
+  if (overrides) builder.overrideProvider(APP_CONFIG).useValue(testConfig(overrides));
+  const mod = await builder.compile();
+  await mod.init();
+  return mod;
+}
+
+/** T-62 (seed part): the seed runs through the services, is idempotent, chains and verifies. SRS 4.9. */
+describe('seed (small mode, NODE_ENV=test)', () => {
+  let mod: TestingModule;
+  let owner: PrismaClient;
+  const n = async (sql: string): Promise<number> => Number((await owner.$queryRawUnsafe<{ n: bigint }[]>(sql))[0].n);
+
+  beforeAll(async () => {
+    resetDatabase();
+    owner = ownerClient();
+    mod = await seedContext();
+  });
+
+  afterAll(async () => {
+    await mod?.close();
+    await owner?.$disconnect();
+  });
+
+  it('defaults SEED_MODE by NODE_ENV and refuses production demo seeds', () => {
+    expect(resolveSeedOptions({ NODE_ENV: 'test' })).toMatchObject({ mode: 'small', demoPasswords: true });
+    expect(resolveSeedOptions({ NODE_ENV: 'development' })).toMatchObject({ mode: 'full', demoPasswords: true });
+    expect(resolveSeedOptions({ NODE_ENV: 'demo' })).toMatchObject({ mode: 'full', demoPasswords: true });
+    expect(resolveSeedOptions({ NODE_ENV: 'production', SEED_MODE: 'none' })).toMatchObject({ mode: 'none', demoPasswords: false });
+    expect(() => resolveSeedOptions({ NODE_ENV: 'production' })).toThrow(SeedConfigError);
+    expect(() => resolveSeedOptions({ NODE_ENV: 'production', SEED_MODE: 'small' })).toThrow(/production/);
+    expect(() => resolveSeedOptions({ NODE_ENV: 'production', SEED_MODE: 'full' })).toThrow(SeedConfigError);
+    expect(() => resolveSeedOptions({ NODE_ENV: 'test', SEED_MODE: 'huge' })).toThrow(SeedConfigError);
+  });
+
+  let first: Awaited<ReturnType<SeedRunner['run']>>;
+  let auditAfterFirst = 0;
+
+  it('loads the Phase 1 data set with the small counts', async () => {
+    first = await mod.get(SeedRunner).run(resolveSeedOptions({ NODE_ENV: 'test' }), quiet);
+    expect(first.ok).toBe(true);
+    expect(first.mode).toBe('small');
+    expect(await n('SELECT count(*) AS n FROM permissions')).toBe(PERMISSION_CATALOGUE.length);
+    expect(await n('SELECT count(*) AS n FROM roles WHERE is_system')).toBe(8);
+    expect(await n('SELECT count(*) AS n FROM settings')).toBe(SETTING_DEFINITIONS.length);
+    expect(await n('SELECT count(*) AS n FROM users')).toBe(30);
+    expect(await n('SELECT count(*) AS n FROM departments')).toBe(10);
+    expect(await n('SELECT count(*) AS n FROM departments WHERE is_product_team')).toBe(4);
+    expect(await n('SELECT count(*) AS n FROM departments WHERE head_id IS NULL')).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM departments WHERE default_kit_id IS NULL')).toBe(0);
+    expect(await n("SELECT count(*) AS n FROM locations WHERE type = 'FLOOR'")).toBe(3);
+    expect(await n("SELECT count(*) AS n FROM locations WHERE type = 'ROOM'")).toBe(9);
+    expect(await n("SELECT count(*) AS n FROM locations WHERE type = 'DESK'")).toBe(36);
+    expect(await n("SELECT count(*) AS n FROM categories WHERE kind = 'ASSET' AND id NOT IN (SELECT parent_id FROM categories WHERE parent_id IS NOT NULL)")).toBe(14);
+    expect(await n('SELECT count(*) AS n FROM tag_sequences')).toBe(21);
+    expect(await n("SELECT count(*) AS n FROM item_models WHERE category_id IN (SELECT id FROM categories WHERE kind = 'ASSET')")).toBe(20);
+    expect(await n("SELECT count(*) AS n FROM item_models WHERE category_id IN (SELECT id FROM categories WHERE kind = 'CONSUMABLE')")).toBe(30);
+    expect(await n('SELECT count(*) AS n FROM vendors')).toBe(8);
+    expect(await n('SELECT count(*) AS n FROM vendors WHERE is_repair_shop')).toBe(2);
+    expect(await n('SELECT count(*) AS n FROM kits')).toBe(3);
+    expect(await n('SELECT count(*) AS n FROM kit_items')).toBe(9);
+    expect(await n('SELECT count(*) AS n FROM request_types')).toBe(10);
+    expect(await n('SELECT count(*) AS n FROM approval_rules')).toBe(11);
+    expect(await n('SELECT count(*) AS n FROM approval_rule_steps')).toBe(15);
+    expect(await n('SELECT count(*) AS n FROM stock_locations')).toBe(4);
+    // Deferred to later phases: nothing from them is created.
+    expect(await n('SELECT count(*) AS n FROM assets')).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM requests')).toBe(0);
+  });
+
+  it('creates the people of 4.9.11 with positions, managers and contract users', async () => {
+    const email = (e: string) => `${e}@outfitted.demo`;
+    const roles = async (e: string) =>
+      (
+        await owner.$queryRawUnsafe<{ code: string }[]>(`SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN users u ON u.id = ur.user_id WHERE u.email = '${email(e)}' ORDER BY 1`)
+      ).map((r) => r.code);
+    expect(await roles('ceo')).toEqual(['MANAGER', 'SUPER_ADMIN']);
+    expect(await roles('finance.head')).toEqual(['FINANCE', 'MANAGER']);
+    expect(await roles('admin.head')).toEqual(['ADMIN_STORE', 'MANAGER']);
+    expect(await roles('sysadmin')).toEqual(['SYSTEM_ADMIN']);
+    expect(await roles('employee')).toEqual(['EMPLOYEE']);
+    expect(await n("SELECT count(*) AS n FROM users WHERE email LIKE '%@outfitted.demo'")).toBe(30);
+    expect(await n('SELECT count(*) AS n FROM users WHERE must_change_password')).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM users WHERE manager_id IS NULL')).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM users WHERE employment_type = 'INTERN' AND contract_ends_at IS NOT NULL")).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM users WHERE employment_type = 'CONTRACTOR' AND contract_ends_at IS NOT NULL")).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM users u JOIN users m ON m.id = u.manager_id WHERE u.email = 'employee@outfitted.demo' AND m.email = 'lead@outfitted.demo'")).toBe(1);
+    const approvers = await owner.$queryRawUnsafe<{ key: string; email: string }[]>(
+      `SELECT s.key, u.email FROM settings s JOIN users u ON u.id = (s.value #>> '{}')::uuid WHERE s.key LIKE 'approver.%' ORDER BY 1`,
+    );
+    expect(approvers).toEqual([
+      { key: 'approver.ceo', email: 'ceo@outfitted.demo' },
+      { key: 'approver.cto', email: 'cto@outfitted.demo' },
+      { key: 'approver.fallback', email: 'finance.head@outfitted.demo' },
+      { key: 'approver.financeHead', email: 'finance.head@outfitted.demo' },
+    ]);
+  });
+
+  it('wrote an audit row for every business row, as actor IMPORT seed with request id seed-<runid>', async () => {
+    const perEntity: [string, string][] = [
+      ['departments', 'department'],
+      ['locations', 'location'],
+      ['categories', 'category'],
+      ['tag_sequences', 'tag_sequence'],
+      ['custom_field_definitions', 'custom_field_definition'],
+      ['request_types', 'request_type'],
+      ['approval_rules', 'approval_rule'],
+      ['vendors', 'vendor'],
+      ['item_models', 'item_model'],
+      ['software_licenses', 'software_license'],
+      ['kits', 'kit'],
+      ['stock_locations', 'stock_location'],
+      ['users', 'user'],
+    ];
+    for (const [table, entity] of perEntity) {
+      const created = await n(
+        `SELECT count(*) AS n FROM audit_logs WHERE entity_type = '${entity}' AND action IN ('master.create','kit.create','license.create','approvalrule.create','customfield.create','user.create')`,
+      );
+      expect([table, created]).toEqual([table, await n(`SELECT count(*) AS n FROM ${table}`)]);
+    }
+    expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'setting.update'")).toBeGreaterThanOrEqual(SETTING_DEFINITIONS.length);
+    expect(await n("SELECT count(*) AS n FROM audit_logs WHERE actor_type <> 'IMPORT' OR job_name <> 'seed'")).toBe(0);
+    expect(await n(`SELECT count(*) AS n FROM audit_logs WHERE request_id <> '${first.requestId}'`)).toBe(0);
+    expect(first.requestId).toMatch(/^seed-[0-9a-f]{12}$/);
+    expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'user.role.change'")).toBeGreaterThanOrEqual(30);
+    expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'superadmin.role.grant'")).toBe(1);
+    expect(JSON.stringify(await owner.$queryRawUnsafe('SELECT "after" FROM audit_logs WHERE action = \'user.create\''))).not.toContain(DEMO_PASSWORD);
+  });
+
+  it('keeps the audit chain intact', async () => {
+    const v = await mod.get(AuditVerifier).verifyChain();
+    expect(v.ok).toBe(true);
+    expect(v.checked).toBe(Number(v.headSequence));
+    auditAfterFirst = v.checked;
+    expect(first.verification.ok).toBe(true);
+  });
+
+  it('is idempotent: a second run creates nothing and writes no audit row', async () => {
+    const counts = () =>
+      n(
+        'SELECT (SELECT count(*) FROM users) + (SELECT count(*) FROM locations) + (SELECT count(*) FROM categories) + (SELECT count(*) FROM item_models) + (SELECT count(*) FROM settings) + (SELECT count(*) FROM approval_rules) + (SELECT count(*) FROM kit_items) AS n',
+      );
+    const before = await counts();
+    const second = await mod.get(SeedRunner).run(resolveSeedOptions({ NODE_ENV: 'test' }), quiet);
+    expect(second.ok).toBe(true);
+    expect(second.users.created).toBe(0);
+    expect(Object.values(second.counts).reduce((a, c) => a + c.created, 0)).toBe(0);
+    expect(await counts()).toBe(before);
+    expect(await n('SELECT count(*) AS n FROM audit_logs')).toBe(auditAfterFirst);
+    expect((await mod.get(AuditVerifier).verifyChain()).ok).toBe(true);
+  });
+
+  describe('demo login through the running API', () => {
+    let app: INestApplication;
+    beforeAll(async () => {
+      app = await createAuthApp();
+    });
+    afterAll(async () => {
+      await app?.close();
+    });
+
+    it('signs in as ceo@outfitted.demo with the shared demo password, /auth/me and /health/ready work', async () => {
+      const agent = request.agent(app.getHttpServer());
+      const login = await agent.post('/api/v1/auth/login').set('Origin', ORIGIN).send({ email: 'ceo@outfitted.demo', password: DEMO_PASSWORD });
+      expect(login.status).toBe(200);
+      const me = await agent.get('/api/v1/auth/me');
+      expect(me.status).toBe(200);
+      expect(me.body.user.email).toBe('ceo@outfitted.demo');
+      expect(me.body.roles.map((r: { code: string }) => r.code).sort()).toEqual(['MANAGER', 'SUPER_ADMIN']);
+      const ready = await request(app.getHttpServer()).get('/api/v1/health/ready');
+      expect(ready.status).toBe(200);
+      expect(ready.body.checks.auditChain.ok).toBe(true);
+    });
+
+    it('lets sysadmin verify the audit chain and rejects a wrong password', async () => {
+      const agent = request.agent(app.getHttpServer());
+      expect((await agent.post('/api/v1/auth/login').set('Origin', ORIGIN).send({ email: 'sysadmin@outfitted.demo', password: DEMO_PASSWORD })).status).toBe(200);
+      const verify = await agent.post('/api/v1/audit/verify').set('Origin', ORIGIN).send({});
+      expect(verify.status).toBe(200);
+      expect(verify.body.ok).toBe(true);
+      const bad = await request(app.getHttpServer()).post('/api/v1/auth/login').set('Origin', ORIGIN).send({ email: 'ceo@outfitted.demo', password: 'not-the-password' });
+      expect(bad.status).toBe(401);
+    });
+  });
+});
+
+describe('seed in production (SEED_MODE=none)', () => {
+  const prod = {
+    NODE_ENV: 'production',
+    JWT_SECRET: 'p'.repeat(40),
+    AUDIT_HMAC_KEY: 'k'.repeat(40),
+    CORS_ORIGIN: 'https://ims.example.test',
+  };
+  let mod: TestingModule;
+  let owner: PrismaClient;
+  const n = async (sql: string): Promise<number> => Number((await owner.$queryRawUnsafe<{ n: bigint }[]>(sql))[0].n);
+
+  beforeAll(async () => {
+    resetDatabase();
+    owner = ownerClient();
+    mod = await seedContext(prod);
+  });
+
+  afterAll(async () => {
+    await mod?.close();
+    await owner?.$disconnect();
+  });
+
+  it('loads reference data only: no demo users, no demo password, chain verifies', async () => {
+    const report = await mod.get(SeedRunner).run(resolveSeedOptions({ NODE_ENV: 'production', SEED_MODE: 'none' }), quiet);
+    expect(report.ok).toBe(true);
+    expect(report.mode).toBe('none');
+    expect(await n('SELECT count(*) AS n FROM users')).toBe(0);
+    expect(await n("SELECT count(*) AS n FROM users WHERE email LIKE '%@outfitted.demo'")).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM roles WHERE is_system')).toBe(8);
+    expect(await n('SELECT count(*) AS n FROM kits')).toBe(3);
+    expect(await n("SELECT count(*) AS n FROM item_models WHERE category_id IN (SELECT id FROM categories WHERE kind = 'CONSUMABLE')")).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM vendors')).toBe(0);
+    expect(await n("SELECT count(*) AS n FROM locations WHERE type IN ('ROOM','DESK')")).toBe(0);
+    expect(await n("SELECT count(*) AS n FROM settings WHERE key LIKE 'approver.%'")).toBe(0);
+    expect((await mod.get(AuditVerifier).verifyChain()).ok).toBe(true);
+  });
+
+  it('refuses the shared demo password and demo modes in production', async () => {
+    const users = mod.get(SeedUsersService);
+    const floor = (await owner.$queryRawUnsafe<{ id: string }[]>("SELECT id::text AS id FROM locations WHERE type = 'FLOOR' LIMIT 1"))[0].id;
+    await expect(
+      users.create({
+        employeeCode: 'E9999',
+        name: 'Demo Person',
+        email: 'demo.person@outfitted.demo',
+        departmentId: null,
+        managerId: null,
+        floorLocationId: floor,
+        joinedAt: '2026-01-01',
+        roles: ['EMPLOYEE'],
+        access: 'demo',
+      }),
+    ).rejects.toThrow(/demo password/i);
+    expect(await n('SELECT count(*) AS n FROM users')).toBe(0);
+    expect(() => resolveSeedOptions({ NODE_ENV: 'production', SEED_MODE: 'full' })).toThrow(SeedConfigError);
+  });
+
+  it('creates an administrator with a one-time temporary password, never the demo password', async () => {
+    const floor = (await owner.$queryRawUnsafe<{ id: string }[]>("SELECT id::text AS id FROM locations WHERE type = 'FLOOR' LIMIT 1"))[0].id;
+    const r = await mod.get(ClsService).run(async () => {
+      mod.get(RequestContext).setActor({ type: 'IMPORT', id: null, name: 'test', jobName: 'test' });
+      return mod.get(SeedUsersService).create({
+        employeeCode: 'E0001',
+        name: 'Ada Admin',
+        email: 'ada@example.test',
+        departmentId: null,
+        managerId: null,
+        floorLocationId: floor,
+        joinedAt: '2026-01-01',
+        roles: ['SYSTEM_ADMIN', 'EMPLOYEE'],
+        access: 'temporary',
+      });
+    });
+    expect(r.created).toBe(true);
+    expect(r.temporaryPassword).toMatch(/^[A-Za-z0-9]{16}$/);
+    expect(r.temporaryPassword).not.toBe(DEMO_PASSWORD);
+    expect(await n("SELECT count(*) AS n FROM users WHERE email = 'ada@example.test' AND must_change_password AND temp_password_expires_at IS NOT NULL")).toBe(1);
+    const passwords = mod.get(PasswordService);
+    const hash = (await owner.$queryRawUnsafe<{ h: string }[]>("SELECT password_hash AS h FROM users WHERE email = 'ada@example.test'"))[0].h;
+    expect(await passwords.verify(hash, DEMO_PASSWORD)).toBe(false);
+    expect(await passwords.verify(hash, r.temporaryPassword as string)).toBe(true);
+    // The startup guard passes when no demo account accepts the shared password.
+    await expect(assertNoDemoPasswords(mod.get(PrismaService), passwords)).resolves.toBeUndefined();
+  });
+
+  it('the guard refuses to start when a demo account still has the shared password', async () => {
+    const passwords = mod.get(PasswordService);
+    const floor = (await owner.$queryRawUnsafe<{ id: string }[]>("SELECT id::text AS id FROM locations WHERE type = 'FLOOR' LIMIT 1"))[0].id;
+    const hash = await passwords.hash(DEMO_PASSWORD);
+    await owner.$executeRawUnsafe(
+      `INSERT INTO users (employee_code, name, email, password_hash, floor_location_id, joined_at) VALUES ('E0777', 'Leftover Demo', 'ceo@outfitted.demo', '${hash}', '${floor}'::uuid, now())`,
+    );
+    await expect(assertNoDemoPasswords(mod.get(PrismaService), passwords)).rejects.toThrow(/shared demo password/);
+  });
+
+  it('the database reset is refused with NODE_ENV=production', () => {
+    let failed = false;
+    try {
+      execFileSync('bash', [join(REPO_ROOT, 'scripts/db/reset.sh')], { env: { ...process.env, NODE_ENV: 'production', ENABLE_DB_RESET: 'true', RESET_SKIP_MIGRATE: '1' }, stdio: 'pipe' });
+    } catch (e) {
+      failed = true;
+      expect(String((e as { stderr?: Buffer }).stderr)).toMatch(/forbidden/);
+    }
+    expect(failed).toBe(true);
+  });
+});

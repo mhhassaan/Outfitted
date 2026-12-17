@@ -2,27 +2,43 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: outfitted
-      POSTGRES_PASSWORD: outfitted
-      POSTGRES_DB: outfitted
-    ports: ["5432:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+      # Superuser of the container. Only the first start (empty volume) uses the values below.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: postgres
+      # Read by docker/initdb/00-roles.sql, which creates ims_owner, ims_app, ims_retention and the
+      # `ims` database on first start (SRS 4.6.13). On an existing volume run `npm run db:bootstrap`.
+      IMS_DB_NAME: ims
+      IMS_OWNER_PASSWORD: ${IMS_OWNER_PASSWORD:-ims_owner_dev}
+      IMS_APP_PASSWORD: ${IMS_APP_PASSWORD:-ims_app_dev}
+      IMS_RETENTION_PASSWORD: ${IMS_RETENTION_PASSWORD:-ims_retention_dev}
+      IMS_DEV_CREATEDB: 'true'
+    ports: ['5432:5432']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U outfitted"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d ims']
       interval: 5s
       retries: 10
   api:
     build: { context: ., dockerfile: apps/api/Dockerfile }
-    env_file: .env.example
     environment:
-      DATABASE_URL: postgresql://outfitted:outfitted@db:5432/outfitted?schema=public
+      # The API only ever gets the low-privilege ims_app connection: no owner, retention or admin URL
+      # (the owner URL is never deployed to application servers). Run migrations from the host with
+      # `npm run db:setup`.
+      DATABASE_URL: postgresql://ims_app:${IMS_APP_PASSWORD:-ims_app_dev}@db:5432/ims?schema=public
+      API_PORT: ${API_PORT:-3001}
+      JWT_SECRET: ${JWT_SECRET:-change-me}
+      AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:-change-me}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
     depends_on: { db: { condition: service_healthy } }
-    ports: ["3001:3001"]
+    ports: ['3001:3001']
   web:
     build: { context: ., dockerfile: apps/web/Dockerfile }
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:3001
     depends_on: [api]
-    ports: ["3000:3000"]
+    ports: ['3000:3000']
 volumes:
   pgdata:

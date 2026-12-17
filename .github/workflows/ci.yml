@@ -1,0 +1,134 @@
+# CI gate (SRS 8.2.5), adapted to npm workspaces. A pull request cannot merge unless every step is green.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_ENV: test
+  # Three roles with separate duties (SRS 4.6.13); the role script creates them from these URLs.
+  DATABASE_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+  DATABASE_URL: postgresql://ims_app:ims_app_ci@localhost:5432/ims?schema=public
+  DATABASE_OWNER_URL: postgresql://ims_owner:ims_owner_ci@localhost:5432/ims?schema=public
+  DATABASE_RETENTION_URL: postgresql://ims_retention:ims_retention_ci@localhost:5432/ims?schema=public
+  ENABLE_DB_RESET: 'true'
+  JWT_SECRET: ci-jwt-secret-not-for-production
+  AUDIT_HMAC_KEY: ci-audit-hmac-key-not-for-production
+  WEB_ORIGIN: http://localhost:3000
+
+jobs:
+  check:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install (lockfile must be up to date)
+        run: npm ci
+
+      - name: Generate Prisma client and build shared types
+        run: |
+          npm run db:generate
+          npm run build -w @outfitted/shared
+
+      - name: Lint
+        run: npm run lint
+      - name: Format check
+        run: npm run format:check
+      - name: Type check (api and web)
+        run: npm run typecheck
+
+      - name: Wait for the database
+        run: for i in $(seq 1 12); do pg_isready -h localhost -U postgres && exit 0; sleep 5; done; exit 1
+
+      - name: Role script on a fresh database (ims_owner, ims_app, ims_retention)
+        run: bash scripts/db/bootstrap-roles.sh
+      - name: Migrate (prisma migrate deploy as ims_owner)
+        run: npm run db:migrate
+
+      - name: Role grants (ims_app has no UPDATE or DELETE on the audit tables)
+        run: |
+          check() { # check <expected t|f> <sql>
+            got="$(psql "${DATABASE_OWNER_URL%%\?*}" -X -qtA -c "$2")"
+            if [ "$got" != "$1" ]; then echo "FAIL: $2 -> $got (expected $1)"; exit 1; fi
+            echo "ok: $2 -> $got"
+          }
+          for t in audit_logs stock_movements asset_history comments; do
+            check f "SELECT has_table_privilege('ims_app', 'public.$t', 'UPDATE')"
+            check f "SELECT has_table_privilege('ims_app', 'public.$t', 'DELETE')"
+          done
+          check f "SELECT has_table_privilege('ims_app', 'public.audit_chain_head', 'UPDATE')"
+          check t "SELECT has_table_privilege('ims_app', 'public.audit_logs', 'INSERT')"
+          check f "SELECT has_database_privilege('ims_app', 'ims', 'CREATE')"
+
+      - name: Migration drift guard
+        run: bash scripts/ci/check-migrations.sh
+
+      - name: Unit tests
+        run: npm test
+      - name: Integration and API tests (resets the database through scripts/db/reset.sh)
+        run: npm run test:e2e
+      - name: Route inventory (every route has a permission or is public, every mutation is audited)
+        run: npx jest --config test/jest-e2e.json --runInBand rbac-routes
+        working-directory: apps/api
+
+      - name: Seed from a reset database (small), twice (idempotent)
+        run: |
+          npm run db:reset
+          npm run db:seed
+        env:
+          SEED_MODE: small
+
+      - name: Build
+        run: npm run build
+
+      - name: Dependency audit (high and critical, documented exceptions in .audit-exceptions.json)
+        run: node scripts/ci/audit-check.mjs
+
+      # OpenAPI types (SRS 8.2.5 "OpenAPI types"): added with the web client; there is no generated types file yet.
+
+  role-script:
+    name: Role script and integrity layer (T-62)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Fresh database, role script, migrations, then every grant, trigger and reset check
+        run: bash scripts/db/verify-integrity.sh
+        env:
+          VERIFY_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres

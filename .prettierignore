@@ -1,0 +1,10 @@
+node_modules
+dist
+.next
+coverage
+package-lock.json
+docs/
+apps/api/prisma/migrations/
+*.sql
+*.sh
+.env*

@@ -1,9 +1,40 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { HealthController } from './health/health.controller';
+import { ClsModule } from 'nestjs-cls';
+import { AuditModule } from './audit/audit.module';
+import { AuthModule } from './auth/auth.module';
+import { CommonModule } from './common/common.module';
+import { requestMetaFromHttp } from './common/request-context.service';
+import { ConfigModule } from './config/config.module';
+import { HealthModule } from './health/health.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { RbacModule } from './rbac/rbac.module';
+import { SettingsModule } from './settings/settings.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true })],
-  controllers: [HealthController],
+  imports: [
+    ConfigModule,
+    // Request-scoped storage: transaction, actor and request metadata (SRS FR-AUD-038). The middleware
+    // opens the context before guards run, so the guard can set the actor and the filter can read it.
+    ClsModule.forRoot({
+      global: true,
+      middleware: {
+        mount: true,
+        setup: (cls, req, res) => {
+          const meta = requestMetaFromHttp(req);
+          cls.set('ctx.meta', meta);
+          res.setHeader('x-request-id', meta.requestId ?? '');
+        },
+      },
+    }),
+    PrismaModule,
+    CommonModule,
+    AuditModule,
+    SettingsModule,
+    AuthModule,
+    UsersModule,
+    RbacModule,
+    HealthModule,
+  ],
 })
 export class AppModule {}
