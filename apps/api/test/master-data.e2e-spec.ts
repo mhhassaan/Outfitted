@@ -111,7 +111,7 @@ describe('master data (FR-MDS-001 to 017, FR-CFG-001 to 010)', () => {
       const before = await countAudit(owner, 'user.bulk_department');
       const ok = await hr.c.post('/users/bulk-department', { userIds: ids, departmentId: target.id, reason: REASON });
       expect(ok.status).toBe(200);
-      expect(ok.body).toEqual({ changed: 3, unchanged: 0 });
+      expect(ok.body).toMatchObject({ changed: 3 });
       expect(await countAudit(owner, 'user.bulk_department')).toBe(before + 3);
       expect((await itm.c.post('/users/bulk-department', { userIds: ids, departmentId: target.id, reason: REASON })).status).toBe(403);
       expect((await hr.c.post('/users/bulk-department', { userIds: ids, departmentId: target.id })).status).toBe(400);

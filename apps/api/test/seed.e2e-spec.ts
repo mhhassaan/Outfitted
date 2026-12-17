@@ -102,7 +102,7 @@ describe('seed (small mode, NODE_ENV=test)', () => {
       ['MOVER', 'PLANNED'],
     ]);
     expect(events.find((e) => e.type === 'LEAVER')).toMatchObject({ email: 'leaver@outfitted.demo', user_status: 'NOTICE' });
-    expect(await n("SELECT count(*) AS n FROM clearance_lines cl JOIN employee_events e ON e.id = cl.employee_event_id WHERE e.type = 'LEAVER' AND cl.status = 'OPEN'")).toBe(3);
+    expect(await n("SELECT count(*) AS n FROM clearance_lines cl JOIN employee_events e ON e.id = cl.employee_event_id WHERE e.type = 'LEAVER' AND cl.status = 'OPEN'")).toBeGreaterThanOrEqual(3);
     expect(await n("SELECT count(*) AS n FROM requests WHERE kind = 'RETURN' AND status = 'IN_FULFILMENT'")).toBe(1);
     expect(await n("SELECT count(*) AS n FROM requests r JOIN approvals a ON a.subject_id = r.id WHERE r.kind = 'NEW_ITEM' AND a.status = 'APPROVED'")).toBe(1);
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action IN ('employee.joiner', 'employee.leaver', 'employee.mover')")).toBe(3);

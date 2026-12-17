@@ -12,7 +12,7 @@ import { CsvExportService } from './csv/csv-export.service';
 import { CustomFieldValidatorService } from './custom-fields/custom-field-validator.service';
 import { CustomFieldsController } from './custom-fields/custom-fields.controller';
 import { CustomFieldsService } from './custom-fields/custom-fields.service';
-import { BulkDepartmentController, DepartmentsController } from './departments/departments.controller';
+import { DepartmentsController } from './departments/departments.controller';
 import { DepartmentsService } from './departments/departments.service';
 import { ImportRegistry } from './imports/import.types';
 import { ImportersBootstrap } from './imports/importers.bootstrap';
@@ -36,17 +36,7 @@ import { VendorsService } from './vendors/vendors.service';
  * (customFields JSON of assets, models, licenses), CategoryTreeService, CsvExportService (POST list exports).
  */
 @Module({
-  controllers: [
-    DepartmentsController,
-    BulkDepartmentController,
-    LocationsController,
-    CategoriesController,
-    CustomFieldsController,
-    ItemModelsController,
-    VendorsController,
-    AttachmentsController,
-    ImportsController,
-  ],
+  controllers: [DepartmentsController, LocationsController, CategoriesController, CustomFieldsController, ItemModelsController, VendorsController, AttachmentsController, ImportsController],
   providers: [
     CsvExportService,
     CategoryTreeService,
