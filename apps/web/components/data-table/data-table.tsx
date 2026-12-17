@@ -218,7 +218,7 @@ export function DataTable<T>({ columns, query, list, rowKey, rowActions, onRowCl
                         </td>
                       )}
                       {columns.map((c) => (
-                        <td key={c.key} className={cn('h-9 border-b border-border px-3 py-1', c.align === 'right' && 'text-right', c.className)}>
+                        <td key={c.key} className={cn('h-9 border-b border-border px-3 py-1 whitespace-nowrap', c.align === 'right' && 'text-right', c.className)}>
                           {c.cell(r)}
                         </td>
                       ))}

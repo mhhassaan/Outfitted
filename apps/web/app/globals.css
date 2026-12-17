@@ -3,7 +3,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Design tokens (docs/ui-direction.md). Light is the default; .dark is set by next-themes. */
-:root {
+:root,
+.light {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
@@ -145,9 +146,11 @@ table,
 ::selection {
   background: var(--accent-soft);
 }
-:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 /* Pressable elements: scale on press (160 ms, ease-out). Never transition: all. */

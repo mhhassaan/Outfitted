@@ -101,6 +101,10 @@ curl -s -c jar -H 'Origin: http://localhost:3000' -H 'content-type: application/
 curl -s -b jar http://localhost:3001/api/v1/auth/me
 ```
 
+## Web app
+
+`apps/web` is Next.js 15 (App Router), Tailwind 4, Base UI, TanStack Query. `npm run dev:web` serves http://localhost:3000 and talks to `NEXT_PUBLIC_API_URL` (default `http://localhost:3001/api/v1`, see `apps/web/.env.example`); the API's `CORS_ORIGIN`/`WEB_ORIGIN` must include `http://localhost:3000` (the default). Sign in with a demo account below. `/design` shows every component (development only). Conventions for new screens: `docs/web-conventions.md`; look and feel: `docs/ui-direction.md`.
+
 ## Demo accounts
 
 Created by the seed in development, test and demo (never in production). All use the shared password `Demo#2026!`, with `mustChangePassword` false, so you can sign in at once. The seed prints a notice. There is no impersonation: sign in as the person whose records you want to act on.

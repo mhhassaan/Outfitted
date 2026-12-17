@@ -36,7 +36,7 @@ export function Pagination({
             options={PAGE_SIZES.map((s) => ({ value: String(s), label: `${s} / page` }))}
           />
         )}
-        <span>
+        <span className="whitespace-nowrap">
           Page {page} of {pages}
         </span>
         <IconButton label="Previous page" size="sm" variant="secondary" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>

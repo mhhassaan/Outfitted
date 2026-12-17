@@ -15,7 +15,7 @@ export default function DesignPage() {
           Every shared component, in light and dark. Source: apps/web/components/ui. Rules: docs/ui-direction.md and docs/web-conventions.md.
         </p>
         <div className="grid gap-6 xl:grid-cols-2">
-          <div className="rounded-card border border-border bg-bg p-4">
+          <div className="light rounded-card border border-border bg-bg p-4 text-fg">
             <h2 className="mb-4 text-xs font-semibold tracking-wide text-fg-subtle uppercase">Light</h2>
             <Showcase interactive />
           </div>
