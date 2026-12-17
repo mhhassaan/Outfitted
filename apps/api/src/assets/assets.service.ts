@@ -92,6 +92,24 @@ export class AssetsService {
   // ---- read ------------------------------------------------------------------------------------------------------
 
   async list(q: FlatQuery, principal: Principal): Promise<Page<Record<string, unknown>>> {
+    const { where, orderBy, cost, now, paging } = await this.listQuery(q, principal);
+    const [total, rows] = await Promise.all([this.db.asset.count({ where }), this.db.asset.findMany({ where, include: ASSET_INCLUDE, orderBy, skip: paging.skip, take: paging.take })]);
+    return toPage(
+      rows.map((r) => toAssetView(r, { cost, now })),
+      total,
+      paging,
+    );
+  }
+
+  /** Every asset matching the list filters, inside scope, for the CSV export (at most `limit` + 1 rows so the caller can refuse a long one). */
+  async exportRows(q: FlatQuery, principal: Principal, limit: number): Promise<{ rows: Record<string, unknown>[]; cost: boolean }> {
+    const { where, orderBy, cost, now } = await this.listQuery(q, principal);
+    const rows = await this.db.asset.findMany({ where, include: ASSET_INCLUDE, orderBy, take: limit + 1 });
+    return { rows: rows.map((r) => toAssetView(r, { cost, now })), cost };
+  }
+
+  /** The where and order of the list query (search, filters, scope, sort), shared by the list and the export. */
+  private async listQuery(q: FlatQuery, principal: Principal) {
     const scope = requireScope(principal, AssetPerm.READ);
     const cost = canReadCost(principal.permissions);
     const paging = parsePagination(q);
@@ -192,12 +210,7 @@ export class AssetsService {
     }) as Prisma.AssetOrderByWithRelationInput[];
     orderBy.push({ id: 'asc' });
     const where: Prisma.AssetWhereInput = { AND: and };
-    const [total, rows] = await Promise.all([this.db.asset.count({ where }), this.db.asset.findMany({ where, include: ASSET_INCLUDE, orderBy, skip: paging.skip, take: paging.take })]);
-    return toPage(
-      rows.map((r) => toAssetView(r, { cost, now })),
-      total,
-      paging,
-    );
+    return { where, orderBy, cost, now, paging };
   }
 
   /** One asset inside the caller's scope; outside it the answer is 404 (NFR-SEC-11). */

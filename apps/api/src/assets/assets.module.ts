@@ -7,6 +7,7 @@ import { AssetsController, AssignmentsController } from './assets.controller';
 import { AssetsService } from './assets.service';
 import { AssignmentsService } from './assignments.service';
 import { PrismaCustomFieldsValidator, PrismaTagAllocator } from './default-ports';
+import { CsvExportService } from '../master/csv/csv-export.service';
 import { LabelsService } from './labels.service';
 import { CUSTOM_FIELDS_VALIDATOR, TAG_ALLOCATOR } from './ports';
 
@@ -22,6 +23,7 @@ import { CUSTOM_FIELDS_VALIDATOR, TAG_ALLOCATOR } from './ports';
     AssignmentsService,
     AssetAuditsService,
     LabelsService,
+    CsvExportService,
     AssetCsvImporter,
     { provide: TAG_ALLOCATOR, useClass: PrismaTagAllocator },
     { provide: CUSTOM_FIELDS_VALIDATOR, useClass: PrismaCustomFieldsValidator },
