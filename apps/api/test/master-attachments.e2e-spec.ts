@@ -203,10 +203,22 @@ describe('attachments (FR-MDS-018, FR-MDS-019)', () => {
     })();
     const header = JSON.stringify({ userId: sa.user.id, name: 'x', permissions: ['attachments.manage'] });
     const infected = Buffer.concat([PDF, Buffer.from('EICAR')]);
-    const bad = await request(scanApp.getHttpServer()).post('/api/v1/attachments').set('Origin', ORIGIN).set('x-test-principal', header).field('ownerType', 'VENDOR').field('ownerId', vendorId).attach('file', infected, { filename: 'v.pdf', contentType: 'application/pdf' });
+    const bad = await request(scanApp.getHttpServer())
+      .post('/api/v1/attachments')
+      .set('Origin', ORIGIN)
+      .set('x-test-principal', header)
+      .field('ownerType', 'VENDOR')
+      .field('ownerId', vendorId)
+      .attach('file', infected, { filename: 'v.pdf', contentType: 'application/pdf' });
     expect(bad.status).toBe(422);
     expect(bad.body.code).toBe('FILE_REJECTED');
-    const good = await request(scanApp.getHttpServer()).post('/api/v1/attachments').set('Origin', ORIGIN).set('x-test-principal', header).field('ownerType', 'VENDOR').field('ownerId', vendorId).attach('file', PDF, { filename: 'ok.pdf', contentType: 'application/pdf' });
+    const good = await request(scanApp.getHttpServer())
+      .post('/api/v1/attachments')
+      .set('Origin', ORIGIN)
+      .set('x-test-principal', header)
+      .field('ownerType', 'VENDOR')
+      .field('ownerId', vendorId)
+      .attach('file', PDF, { filename: 'ok.pdf', contentType: 'application/pdf' });
     expect(good.status).toBe(201);
     await scanApp.get(PrismaService).$disconnect();
     await scanApp.close();
