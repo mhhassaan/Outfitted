@@ -40,7 +40,9 @@ export class RequestsAdapter {
   }
 
   private async typeId(code: string, kind: RequestKind): Promise<string> {
-    const t = (await this.db.requestType.findFirst({ where: { code, archivedAt: null }, select: { id: true } })) ?? (await this.db.requestType.findFirst({ where: { kind, archivedAt: null }, select: { id: true } }));
+    const t =
+      (await this.db.requestType.findFirst({ where: { code, archivedAt: null }, select: { id: true } })) ??
+      (await this.db.requestType.findFirst({ where: { kind, archivedAt: null }, select: { id: true } }));
     if (!t) throw ApiError.internal(`No request type for ${code}; the reference data is not set up`);
     return t.id;
   }
@@ -128,7 +130,10 @@ export class RequestsAdapter {
   }
 
   async completeReturnRequests(eventId: string, now: Date): Promise<void> {
-    await this.db.request.updateMany({ where: { employeeEventId: eventId, kind: 'RETURN', status: { in: ['APPROVED', 'IN_FULFILMENT'] } }, data: { status: 'COMPLETED', completedAt: now, version: { increment: 1 } } });
+    await this.db.request.updateMany({
+      where: { employeeEventId: eventId, kind: 'RETURN', status: { in: ['APPROVED', 'IN_FULFILMENT'] } },
+      data: { status: 'COMPLETED', completedAt: now, version: { increment: 1 } },
+    });
   }
 
   async cancelRequest(id: string, reason: string, byUserId: string, now: Date): Promise<void> {
@@ -146,7 +151,15 @@ export class RequestsAdapter {
   spawnedRequests(eventId: string) {
     return this.db.request.findMany({
       where: { employeeEventId: eventId },
-      select: { id: true, number: true, kind: true, status: true, reason: true, estimatedValue: true, requestLinesByRequest: { select: { id: true, itemModelId: true, softwareLicenseId: true, assetId: true, quantity: true, returnStatus: true } } },
+      select: {
+        id: true,
+        number: true,
+        kind: true,
+        status: true,
+        reason: true,
+        estimatedValue: true,
+        requestLinesByRequest: { select: { id: true, itemModelId: true, softwareLicenseId: true, assetId: true, quantity: true, returnStatus: true } },
+      },
       orderBy: { number: 'asc' },
     });
   }

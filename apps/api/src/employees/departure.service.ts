@@ -60,7 +60,9 @@ export class DepartureService {
     const e = await this.leaverEvent(eventId);
     const live = await this.people.liveItems(e.userId);
     const rows = await this.db.leaverReassignment.findMany({ where: { employeeEventId: eventId } });
-    const names = new Map((await this.db.user.findMany({ where: { id: { in: rows.map((r) => r.toUserId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+    const names = new Map(
+      (await this.db.user.findMany({ where: { id: { in: rows.map((r) => r.toUserId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]),
+    );
     const rep = (kind: Kind, entityId: string) => {
       const r = rows.find((x) => x.kind === kind && x.entityId === entityId);
       return r?.toUserId ? { userId: r.toUserId, name: names.get(r.toUserId) ?? '' } : null;
@@ -145,7 +147,15 @@ export class DepartureService {
         await this.people.assertNoCycle(r.userId, r.newManagerId);
         await this.db.user.update({ where: { id: r.userId }, data: { managerId: r.newManagerId } });
         await markDone('DIRECT_REPORT_MANAGER', 'user', r.userId, r.newManagerId);
-        await this.audit.record({ action: AuditAction.EMPLOYEE_REASSIGN_REPORT, entityType: 'user', entityId: r.userId, correlationId, reason: `Leaver ${who}: report moves to a new manager`, before: { managerId: leaverId }, after: { managerId: r.newManagerId, eventId } });
+        await this.audit.record({
+          action: AuditAction.EMPLOYEE_REASSIGN_REPORT,
+          entityType: 'user',
+          entityId: r.userId,
+          correlationId,
+          reason: `Leaver ${who}: report moves to a new manager`,
+          before: { managerId: leaverId },
+          after: { managerId: r.newManagerId, eventId },
+        });
         notifyTo.add(r.newManagerId);
       }
       // 2. Departments headed.
@@ -170,10 +180,19 @@ export class DepartureService {
       for (const t of body.tickets ?? []) {
         owns(live.tickets, t.ticketId, 'tickets.ticketId');
         await newOwner(t.assigneeId, 'tickets.assigneeId');
-        if (!(await this.people.holdsPermission(t.assigneeId, PeoplePerm.TICKETS_MANAGE))) throw ApiError.conflict('The new assignee must be an IT user (tickets.manage)', { field: 'tickets.assigneeId', userId: t.assigneeId });
+        if (!(await this.people.holdsPermission(t.assigneeId, PeoplePerm.TICKETS_MANAGE)))
+          throw ApiError.conflict('The new assignee must be an IT user (tickets.manage)', { field: 'tickets.assigneeId', userId: t.assigneeId });
         await this.holdings.reassignTicket(t.ticketId, t.assigneeId);
         await markDone('TICKET_ASSIGNEE', 'maintenance_ticket', t.ticketId, t.assigneeId);
-        await this.audit.record({ action: AuditAction.EMPLOYEE_REASSIGN_TICKET, entityType: 'maintenance_ticket', entityId: t.ticketId, correlationId, reason: `Leaver ${who}: ticket reassigned`, before: { assigneeId: leaverId }, after: { assigneeId: t.assigneeId, eventId } });
+        await this.audit.record({
+          action: AuditAction.EMPLOYEE_REASSIGN_TICKET,
+          entityType: 'maintenance_ticket',
+          entityId: t.ticketId,
+          correlationId,
+          reason: `Leaver ${who}: ticket reassigned`,
+          before: { assigneeId: leaverId },
+          after: { assigneeId: t.assigneeId, eventId },
+        });
         notifyTo.add(t.assigneeId);
       }
       // 4. License owners and stock contacts (not in the catalogue by name: recorded as updates of those records).
@@ -182,7 +201,14 @@ export class DepartureService {
         await newOwner(l.newOwnerId, 'licenses.newOwnerId');
         await this.holdings.setLicenseOwner(l.licenseId, l.newOwnerId);
         await markDone('LICENSE_OWNER', 'software_license', l.licenseId, l.newOwnerId);
-        await this.audit.record({ action: AuditAction.LICENSE_UPDATE, entityType: 'software_license', entityId: l.licenseId, correlationId, before: { ownerId: leaverId }, after: { ownerId: l.newOwnerId, eventId, reason: 'leaver' } });
+        await this.audit.record({
+          action: AuditAction.LICENSE_UPDATE,
+          entityType: 'software_license',
+          entityId: l.licenseId,
+          correlationId,
+          before: { ownerId: leaverId },
+          after: { ownerId: l.newOwnerId, eventId, reason: 'leaver' },
+        });
         notifyTo.add(l.newOwnerId);
       }
       for (const s of body.stockContacts ?? []) {
@@ -190,17 +216,33 @@ export class DepartureService {
         await newOwner(s.newContactId, 'stockContacts.newContactId');
         await this.holdings.setStockContact(s.stockLocationId, s.newContactId);
         await markDone('STOCK_CONTACT', 'stock_location', s.stockLocationId, s.newContactId);
-        await this.audit.record({ action: AuditAction.MASTER_UPDATE, entityType: 'stock_location', entityId: s.stockLocationId, correlationId, before: { responsiblePersonId: leaverId }, after: { responsiblePersonId: s.newContactId, eventId, reason: 'leaver' } });
+        await this.audit.record({
+          action: AuditAction.MASTER_UPDATE,
+          entityType: 'stock_location',
+          entityId: s.stockLocationId,
+          correlationId,
+          before: { responsiblePersonId: leaverId },
+          after: { responsiblePersonId: s.newContactId, eventId, reason: 'leaver' },
+        });
         notifyTo.add(s.newContactId);
       }
       // 5. Pending and escalated approval steps (BR-014).
       if (body.approvalsTo) {
         await newOwner(body.approvalsTo, 'approvalsTo');
-        if (!(await this.people.holdsPermission(body.approvalsTo, PeoplePerm.REQUESTS_APPROVE))) throw ApiError.conflict('The new approver must be able to approve (requests.approve)', { field: 'approvalsTo', userId: body.approvalsTo });
+        if (!(await this.people.holdsPermission(body.approvalsTo, PeoplePerm.REQUESTS_APPROVE)))
+          throw ApiError.conflict('The new approver must be able to approve (requests.approve)', { field: 'approvalsTo', userId: body.approvalsTo });
         for (const a of live.approvals) {
           await this.requests.reassignApproval(a.id, body.approvalsTo);
           await markDone('APPROVAL_STEP', 'approval', a.id, body.approvalsTo);
-          await this.audit.record({ action: AuditAction.EMPLOYEE_REASSIGN_APPROVAL, entityType: 'approval', entityId: a.id, correlationId, reason: `Leaver ${who}: approval step moves to a new approver`, before: { approverId: leaverId }, after: { approverId: body.approvalsTo, eventId } });
+          await this.audit.record({
+            action: AuditAction.EMPLOYEE_REASSIGN_APPROVAL,
+            entityType: 'approval',
+            entityId: a.id,
+            correlationId,
+            reason: `Leaver ${who}: approval step moves to a new approver`,
+            before: { approverId: leaverId },
+            after: { approverId: body.approvalsTo, eventId },
+          });
         }
         if (live.approvals.length) notifyTo.add(body.approvalsTo);
       }
@@ -208,18 +250,50 @@ export class DepartureService {
       for (const r of live.requests) {
         await this.requests.cancelRequest(r.id, 'leaver', principal.userId, now);
         await markDone('OPEN_REQUEST', 'request', r.id, null, 'leaver');
-        await this.audit.record({ action: AuditAction.EMPLOYEE_REASSIGN_REQUEST, entityType: 'request', entityId: r.id, correlationId, reason: `Leaver ${who}: request #${r.number} cancelled`, before: { status: r.status }, after: { status: 'CANCELLED', cancelReason: 'leaver', eventId } });
+        await this.audit.record({
+          action: AuditAction.EMPLOYEE_REASSIGN_REQUEST,
+          entityType: 'request',
+          entityId: r.id,
+          correlationId,
+          reason: `Leaver ${who}: request #${r.number} cancelled`,
+          before: { status: r.status },
+          after: { status: 'CANCELLED', cancelReason: 'leaver', eventId },
+        });
       }
       for (const r of live.reservations) {
         await this.holdings.cancelReservation(r.id);
         await markDone('RESERVATION', 'loan_reservation', r.id, null, 'cancelled');
-        await this.audit.record({ action: AuditAction.EMPLOYEE_REASSIGN_RESERVATION, entityType: 'loan_reservation', entityId: r.id, correlationId, reason: `Leaver ${who}: reservation cancelled`, before: { status: r.status }, after: { status: 'CANCELLED', eventId } });
+        await this.audit.record({
+          action: AuditAction.EMPLOYEE_REASSIGN_RESERVATION,
+          entityType: 'loan_reservation',
+          entityId: r.id,
+          correlationId,
+          reason: `Leaver ${who}: reservation cancelled`,
+          before: { status: r.status },
+          after: { status: 'CANCELLED', eventId },
+        });
       }
       const ended = await this.requests.endDelegationsOf(leaverId, now);
       for (const d of ended) {
-        await this.audit.record({ action: AuditAction.DELEGATION_END, entityType: 'delegation', entityId: d.id, correlationId, reason: `Leaver ${who}: delegation ended at departure`, before: { revokedAt: null }, after: { revokedAt: now.toISOString(), eventId } });
+        await this.audit.record({
+          action: AuditAction.DELEGATION_END,
+          entityType: 'delegation',
+          entityId: d.id,
+          correlationId,
+          reason: `Leaver ${who}: delegation ended at departure`,
+          before: { revokedAt: null },
+          after: { revokedAt: now.toISOString(), eventId },
+        });
       }
-      await this.people.notify([...notifyTo], 'DEPARTURE_REASSIGNED', 'Responsibilities handed over to you', `${who} is leaving: items were reassigned to you`, `${eventId}:${principal.userId}:${now.getTime()}`, `/employees/${leaverId}`, { type: 'employee_event', id: eventId });
+      await this.people.notify(
+        [...notifyTo],
+        'DEPARTURE_REASSIGNED',
+        'Responsibilities handed over to you',
+        `${who} is leaving: items were reassigned to you`,
+        `${eventId}:${principal.userId}:${now.getTime()}`,
+        `/employees/${leaverId}`,
+        { type: 'employee_event', id: eventId },
+      );
     });
     const checklist = await this.checklist(eventId);
     return { resolved: checklist.resolved, remaining: checklist.open, checklist };

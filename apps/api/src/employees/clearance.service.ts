@@ -67,7 +67,13 @@ export class ClearanceService {
     const where = { AND: and };
     const [total, rows] = await Promise.all([
       this.db.employeeEvent.count({ where }),
-      this.db.employeeEvent.findMany({ where, include: { user: { select: { id: true, name: true, employeeCode: true, status: true } } }, orderBy: [{ effectiveDate: 'asc' }, { createdAt: 'asc' }], skip: paging.skip, take: paging.take }),
+      this.db.employeeEvent.findMany({
+        where,
+        include: { user: { select: { id: true, name: true, employeeCode: true, status: true } } },
+        orderBy: [{ effectiveDate: 'asc' }, { createdAt: 'asc' }],
+        skip: paging.skip,
+        take: paging.take,
+      }),
     ]);
     const today = await this.events.today();
     const items = await Promise.all(
@@ -100,7 +106,11 @@ export class ClearanceService {
     if (e.type !== 'LEAVER') throw ApiError.notFound('Leaver event');
     const lines = await this.db.clearanceLine.findMany({
       where: { employeeEventId: eventId },
-      include: { asset: { select: { tag: true, status: true, itemModel: { select: { name: true } } } }, licenseSeat: { select: { revokedAt: true, accessRemovedAt: true, license: { select: { name: true } } } }, loan: { select: { status: true, asset: { select: { tag: true } } } } },
+      include: {
+        asset: { select: { tag: true, status: true, itemModel: { select: { name: true } } } },
+        licenseSeat: { select: { revokedAt: true, accessRemovedAt: true, license: { select: { name: true } } } },
+        loan: { select: { status: true, asset: { select: { tag: true } } } },
+      },
       orderBy: { createdAt: 'asc' },
     });
     const [it, admin] = await Promise.all([
@@ -124,7 +134,8 @@ export class ClearanceService {
       })),
       signoffs: { it: it ? { userId: it.id, name: it.name, at: e.itSignedAt?.toISOString() } : null, admin: admin ? { userId: admin.id, name: admin.name, at: e.adminSignedAt?.toISOString() } : null },
       departureOpen,
-      canClear: blockers.openLines.length === 0 && blockers.unrevokedSeats.length === 0 && departureOpen === 0 && !!e.itSignedAt && !!e.adminSignedAt && OPEN_EVENT_STATUSES.includes(e.status as 'PLANNED'),
+      canClear:
+        blockers.openLines.length === 0 && blockers.unrevokedSeats.length === 0 && departureOpen === 0 && !!e.itSignedAt && !!e.adminSignedAt && OPEN_EVENT_STATUSES.includes(e.status as 'PLANNED'),
     };
   }
 
@@ -132,15 +143,20 @@ export class ClearanceService {
 
   async patchLine(lineId: string, body: PatchClearanceLineBody, principal: Principal): Promise<ClearanceLine> {
     return this.prisma.runInTx(async () => {
-      const line = await this.db.clearanceLine.findUnique({ where: { id: lineId }, include: { employeeEvent: { include: { user: { select: { id: true, name: true } } } }, licenseSeat: true, loan: true } });
+      const line = await this.db.clearanceLine.findUnique({
+        where: { id: lineId },
+        include: { employeeEvent: { include: { user: { select: { id: true, name: true } } } }, licenseSeat: true, loan: true },
+      });
       if (!line) throw ApiError.notFound('Clearance line');
       const ev = line.employeeEvent;
       const needed = line.kind === 'LICENSE_SEAT' ? PeoplePerm.LICENSES_ASSIGN : PeoplePerm.ASSETS_ASSIGN;
       const alt = line.kind === 'LOAN' ? PeoplePerm.LOANS_MANAGE : null;
       if (!principal.permissions.has(needed) && !(alt && principal.permissions.has(alt))) throw ApiError.forbidden('Missing permission', { required: [needed] });
-      if (!OPEN_EVENT_STATUSES.includes(ev.status as 'PLANNED')) throw new ApiError('INVALID_TRANSITION', `The event is ${ev.status}`, { from: ev.status, to: ev.status, allowed: [...OPEN_EVENT_STATUSES] });
+      if (!OPEN_EVENT_STATUSES.includes(ev.status as 'PLANNED'))
+        throw new ApiError('INVALID_TRANSITION', `The event is ${ev.status}`, { from: ev.status, to: ev.status, allowed: [...OPEN_EVENT_STATUSES] });
       const to = body.status;
-      if (!TRANSITIONS[line.status].includes(to)) throw new ApiError('INVALID_TRANSITION', `A line in status ${line.status} cannot become ${to}`, { from: line.status, to, allowed: TRANSITIONS[line.status] });
+      if (!TRANSITIONS[line.status].includes(to))
+        throw new ApiError('INVALID_TRANSITION', `A line in status ${line.status} cannot become ${to}`, { from: line.status, to, allowed: TRANSITIONS[line.status] });
       const note = body.note?.trim() ?? '';
       if (NOTE_REQUIRED.includes(to) && (note.length < 10 || note.length > 1000)) throw ApiError.validation([{ field: 'note', message: `a note (10 to 1,000 characters) is required for ${to}` }]);
       if (line.kind === 'LICENSE_SEAT' && to !== 'RETURNED') throw ApiError.businessRule('BR-056', 'A software seat line closes when the seat is revoked (status RETURNED)', { field: 'status' });
@@ -154,27 +170,65 @@ export class ClearanceService {
         if (to === 'RETURNED' || to === 'RETURNED_DAMAGED') {
           if (open) {
             const r = await this.holdings.returnAssignment(open.id, { damaged: to === 'RETURNED_DAMAGED', byUserId: principal.userId, now, reason });
-            await this.audit.record({ action: AuditAction.ASSIGNMENT_RETURN, entityType: 'asset', entityId: line.assetId, before: { holderId: userId, status: r.fromStatus }, after: { holderId: null, status: r.toStatus, condition: to === 'RETURNED_DAMAGED' ? 'DAMAGED' : undefined, source: 'clearance', eventId: ev.id } });
+            await this.audit.record({
+              action: AuditAction.ASSIGNMENT_RETURN,
+              entityType: 'asset',
+              entityId: line.assetId,
+              before: { holderId: userId, status: r.fromStatus },
+              after: { holderId: null, status: r.toStatus, condition: to === 'RETURNED_DAMAGED' ? 'DAMAGED' : undefined, source: 'clearance', eventId: ev.id },
+            });
           }
         } else if (to === 'MISSING') {
           await this.holdings.flagLossReview(line.assetId);
-          await this.audit.record({ action: AuditAction.ASSET_UPDATE, entityType: 'asset', entityId: line.assetId, before: { lossReviewPending: false }, after: { lossReviewPending: true, source: 'clearance', eventId: ev.id, note } });
+          await this.audit.record({
+            action: AuditAction.ASSET_UPDATE,
+            entityType: 'asset',
+            entityId: line.assetId,
+            before: { lossReviewPending: false },
+            after: { lossReviewPending: true, source: 'clearance', eventId: ev.id, note },
+          });
         } else {
           if (open) {
             await this.holdings.markAssignmentLost(open.id, { byUserId: principal.userId, now, reason });
-            await this.audit.record({ action: AuditAction.ASSET_STATUS_CHANGE, entityType: 'asset', entityId: line.assetId, reason, before: { status: 'ASSIGNED', holderId: userId }, after: { status: 'LOST', holderId: null, lossReviewPending: true, source: 'clearance', eventId: ev.id } });
+            await this.audit.record({
+              action: AuditAction.ASSET_STATUS_CHANGE,
+              entityType: 'asset',
+              entityId: line.assetId,
+              reason,
+              before: { status: 'ASSIGNED', holderId: userId },
+              after: { status: 'LOST', holderId: null, lossReviewPending: true, source: 'clearance', eventId: ev.id },
+            });
           }
         }
       } else if (line.kind === 'LOAN' && line.loanId) {
         if (to === 'RETURNED' || to === 'RETURNED_DAMAGED') {
           await this.holdings.returnLoan(line.loanId, { damaged: to === 'RETURNED_DAMAGED', byUserId: principal.userId, now, reason });
-          await this.audit.record({ action: AuditAction.LOAN_RETURN, entityType: 'loan', entityId: line.loanId, before: { status: line.loan?.status }, after: { status: 'RETURNED', source: 'clearance', eventId: ev.id } });
+          await this.audit.record({
+            action: AuditAction.LOAN_RETURN,
+            entityType: 'loan',
+            entityId: line.loanId,
+            before: { status: line.loan?.status },
+            after: { status: 'RETURNED', source: 'clearance', eventId: ev.id },
+          });
         } else if (to === 'MISSING' && line.assetId) {
           await this.holdings.flagLossReview(line.assetId);
-          await this.audit.record({ action: AuditAction.ASSET_UPDATE, entityType: 'asset', entityId: line.assetId, before: { lossReviewPending: false }, after: { lossReviewPending: true, source: 'clearance', eventId: ev.id, note } });
+          await this.audit.record({
+            action: AuditAction.ASSET_UPDATE,
+            entityType: 'asset',
+            entityId: line.assetId,
+            before: { lossReviewPending: false },
+            after: { lossReviewPending: true, source: 'clearance', eventId: ev.id, note },
+          });
         } else if (to !== 'MISSING') {
           await this.holdings.markLoanLost(line.loanId, { now });
-          await this.audit.record({ action: AuditAction.LOAN_MARK_LOST, entityType: 'loan', entityId: line.loanId, reason, before: { status: line.loan?.status }, after: { status: 'LOST', lossReviewPending: true, source: 'clearance', eventId: ev.id } });
+          await this.audit.record({
+            action: AuditAction.LOAN_MARK_LOST,
+            entityType: 'loan',
+            entityId: line.loanId,
+            reason,
+            before: { status: line.loan?.status },
+            after: { status: 'LOST', lossReviewPending: true, source: 'clearance', eventId: ev.id },
+          });
         }
       } else if (line.kind === 'LICENSE_SEAT' && line.licenseSeatId) {
         const r = await this.holdings.revokeSeat(line.licenseSeatId, { byUserId: principal.userId, now });
@@ -188,7 +242,10 @@ export class ClearanceService {
         });
       }
 
-      const row = await this.db.clearanceLine.update({ where: { id: lineId }, data: { status: to, note: note || line.note, closedById: closes ? principal.userId : null, closedAt: closes ? now : null } });
+      const row = await this.db.clearanceLine.update({
+        where: { id: lineId },
+        data: { status: to, note: note || line.note, closedById: closes ? principal.userId : null, closedAt: closes ? now : null },
+      });
       const ref = line.kind === 'LICENSE_SEAT' ? (line.licenseSeat ? { softwareLicenseId: line.licenseSeat.licenseId } : null) : line.assetId ? { assetId: line.assetId } : null;
       if (ref) await this.requests.setReturnLineStatus(ev.id, ref, to, note || undefined);
       if (ev.type !== 'LEAVER') await this.events.refreshCompletion(ev.id);
@@ -202,12 +259,18 @@ export class ClearanceService {
     return this.prisma.runInTx(async () => {
       const e = await this.db.employeeEvent.findUnique({ where: { id: eventId }, include: { user: { select: { id: true, name: true, employeeCode: true, status: true } } } });
       if (!e || e.type !== 'LEAVER') throw ApiError.notFound('Leaver event');
-      if (!OPEN_EVENT_STATUSES.includes(e.status as 'PLANNED')) throw new ApiError('INVALID_TRANSITION', `The event is ${e.status}`, { from: e.status, to: e.status, allowed: [...OPEN_EVENT_STATUSES] });
+      if (!OPEN_EVENT_STATUSES.includes(e.status as 'PLANNED'))
+        throw new ApiError('INVALID_TRANSITION', `The event is ${e.status}`, { from: e.status, to: e.status, allowed: [...OPEN_EVENT_STATUSES] });
       const roles = await this.settings.get<string[]>('clearance.signoffRoles');
       const required = body.side === 'IT' ? (roles[0] ?? ROLE_IT) : (roles[1] ?? ROLE_ADMIN);
       const held = principal.roleCodes ?? [];
       if (!held.includes(required) && !held.includes(ROLE_SYSTEM_ADMIN)) {
-        throw ApiError.forbidden(`The ${body.side} sign-off needs the ${required} role`, { required: [required] }).withDenied({ action: 'clearance.signoff', entityType: 'employee_event', entityId: eventId, input: { side: body.side } });
+        throw ApiError.forbidden(`The ${body.side} sign-off needs the ${required} role`, { required: [required] }).withDenied({
+          action: 'clearance.signoff',
+          entityType: 'employee_event',
+          entityId: eventId,
+          input: { side: body.side },
+        });
       }
       const otherSide = body.side === 'IT' ? e.adminSignedById : e.itSignedById;
       if (otherSide === principal.userId) throw ApiError.forbidden('IT and Admin sign-offs must come from two different people', { side: body.side });
@@ -216,14 +279,22 @@ export class ClearanceService {
       const now = this.clock.now();
       const data = body.side === 'IT' ? { itSignedById: principal.userId, itSignedAt: now } : { adminSignedById: principal.userId, adminSignedAt: now };
       const row = await this.db.employeeEvent.update({ where: { id: eventId }, data, include: { user: { select: { id: true, name: true, employeeCode: true, status: true } } } });
-      await this.audit.record({ action: AuditAction.CLEARANCE_SIGNOFF, entityType: 'employee_event', entityId: eventId, after: { side: body.side, signedById: principal.userId, signedAt: now.toISOString(), note: body.note ?? null } });
+      await this.audit.record({
+        action: AuditAction.CLEARANCE_SIGNOFF,
+        entityType: 'employee_event',
+        entityId: eventId,
+        after: { side: body.side, signedById: principal.userId, signedAt: now.toISOString(), note: body.note ?? null },
+      });
       return eventView(row);
     });
   }
 
   /** What stops clearance: lines that are OPEN or MISSING, seats not revoked, items held that no line covers. */
   async blockers(eventId: string, userId: string) {
-    const lines = await this.db.clearanceLine.findMany({ where: { employeeEventId: eventId, status: { in: BLOCKING_LINE_STATUSES } }, select: { id: true, kind: true, status: true, assetId: true, licenseSeatId: true, loanId: true } });
+    const lines = await this.db.clearanceLine.findMany({
+      where: { employeeEventId: eventId, status: { in: BLOCKING_LINE_STATUSES } },
+      select: { id: true, kind: true, status: true, assetId: true, licenseSeatId: true, loanId: true },
+    });
     const h = await this.holdings.openHoldings(userId);
     const allLines = await this.db.clearanceLine.findMany({ where: { employeeEventId: eventId }, select: { assetId: true, licenseSeatId: true, loanId: true } });
     const known = new Set(allLines.flatMap((l) => [l.assetId, l.licenseSeatId, l.loanId]).filter(Boolean));
@@ -239,7 +310,8 @@ export class ClearanceService {
     const done = await this.prisma.runInTx(async () => {
       const e = await this.db.employeeEvent.findUnique({ where: { id: eventId }, include: { user: { select: { id: true, name: true, employeeCode: true, status: true } } } });
       if (!e || e.type !== 'LEAVER') throw ApiError.notFound('Leaver event');
-      if (!OPEN_EVENT_STATUSES.includes(e.status as 'PLANNED')) throw new ApiError('INVALID_TRANSITION', `The event is ${e.status}`, { from: e.status, to: 'COMPLETED', allowed: [...OPEN_EVENT_STATUSES] });
+      if (!OPEN_EVENT_STATUSES.includes(e.status as 'PLANNED'))
+        throw new ApiError('INVALID_TRANSITION', `The event is ${e.status}`, { from: e.status, to: 'COMPLETED', allowed: [...OPEN_EVENT_STATUSES] });
       const b = await this.blockers(eventId, e.userId);
       const blocked = (extra: Record<string, unknown> = {}) =>
         new ApiError('CLEARANCE_BLOCKED', 'Clearance is blocked', { openLines: b.openLines, unrevokedSeats: b.unrevokedSeats, ...extra }).withDenied({
@@ -256,7 +328,11 @@ export class ClearanceService {
       const now = this.clock.now();
       await this.requests.endDelegationsOf(e.userId, now);
       await this.requests.completeReturnRequests(eventId, now);
-      const row = await this.db.employeeEvent.update({ where: { id: eventId }, data: { status: 'COMPLETED', completedAt: now }, include: { user: { select: { id: true, name: true, employeeCode: true, status: true } } } });
+      const row = await this.db.employeeEvent.update({
+        where: { id: eventId },
+        data: { status: 'COMPLETED', completedAt: now },
+        include: { user: { select: { id: true, name: true, employeeCode: true, status: true } } },
+      });
       await this.audit.record({
         action: AuditAction.EMPLOYEE_LEAVER,
         entityType: 'employee_event',
@@ -265,7 +341,15 @@ export class ClearanceService {
         after: { status: 'COMPLETED', lastWorkingDay: dateOnly(e.effectiveDate), clearedById: principal.userId, itSignedById: e.itSignedById, adminSignedById: e.adminSignedById },
       });
       const hr = await this.people.userIdsWithRoles([ROLE_HR]);
-      await this.people.notify(hr, 'CLEARANCE_PENDING', 'Clearance complete', `${e.user.name} is cleared; the account closes the day after ${dateOnly(e.effectiveDate)}`, `done:${eventId}`, `/clearances/${eventId}`, { type: 'employee_event', id: eventId });
+      await this.people.notify(
+        hr,
+        'CLEARANCE_PENDING',
+        'Clearance complete',
+        `${e.user.name} is cleared; the account closes the day after ${dateOnly(e.effectiveDate)}`,
+        `done:${eventId}`,
+        `/clearances/${eventId}`,
+        { type: 'employee_event', id: eventId },
+      );
       return row;
     });
     // If the last working day is already behind us, close the account now rather than waiting for the job.

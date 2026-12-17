@@ -45,7 +45,7 @@ export class KitResolver {
     if (!kit.employmentTypes.includes(o.employmentType)) return { kitId: kit.id, kitName: kit.name, preApproved: kit.preApproved, lines: [] };
 
     const chain: string[] = [];
-    for (let id: string | null = kit.id; id && !chain.includes(id) && chain.length < 5; ) {
+    for (let id: string | null = kit.id; id && !chain.includes(id) && chain.length < 5;) {
       chain.unshift(id);
       const k: { baseKitId: string | null } | null = await db.kit.findUnique({ where: { id }, select: { baseKitId: true } });
       id = k?.baseKitId ?? null;

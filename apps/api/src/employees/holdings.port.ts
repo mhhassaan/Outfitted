@@ -148,7 +148,10 @@ export class HoldingsPort {
   // ---- closing a clearance line -----------------------------------------------------------------------------------------
 
   /** Returns an open Assignment: closes it, frees the asset (IN_STOCK, or IN_REPAIR when damaged or already in repair). */
-  async returnAssignment(assignmentId: string, o: { damaged: boolean; byUserId: string; now: Date; reason: string }): Promise<{ assetId: string; fromStatus: string; toStatus: string; closed: boolean }> {
+  async returnAssignment(
+    assignmentId: string,
+    o: { damaged: boolean; byUserId: string; now: Date; reason: string },
+  ): Promise<{ assetId: string; fromStatus: string; toStatus: string; closed: boolean }> {
     const a = await this.db.assignment.findUnique({ where: { id: assignmentId }, include: { asset: true } });
     if (!a) throw new Error(`assignment ${assignmentId} not found`);
     if (a.returnedAt) return { assetId: a.assetId, fromStatus: a.asset.status, toStatus: a.asset.status, closed: false };

@@ -56,7 +56,10 @@ export class EmployeesController {
   @ApiErrorResponses(401, 403, 404)
   async sheetPdf(@Param('id', ParseUUIDPipe) id: string, @CurrentPrincipal() principal: Principal, @Res() res: Response) {
     const pdf = await this.employees.holdingsSheetPdf(id, principal);
-    res.status(200).set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="holdings-${id}.pdf"`, 'Content-Length': String(pdf.length) }).end(pdf);
+    res
+      .status(200)
+      .set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="holdings-${id}.pdf"`, 'Content-Length': String(pdf.length) })
+      .end(pdf);
   }
 }
 

@@ -64,7 +64,16 @@ export class PeopleQueries {
     const ids = [...new Set(userIds)];
     if (ids.length === 0) return;
     await this.db.notification.createMany({
-      data: ids.map((userId) => ({ userId, type, title: title.slice(0, 150), message: message.slice(0, 500), dedupeKey: `${type}:${dedupe}`.slice(0, 160), link, entityType: entity.type, entityId: entity.id })),
+      data: ids.map((userId) => ({
+        userId,
+        type,
+        title: title.slice(0, 150),
+        message: message.slice(0, 500),
+        dedupeKey: `${type}:${dedupe}`.slice(0, 160),
+        link,
+        entityType: entity.type,
+        entityId: entity.id,
+      })),
       skipDuplicates: true,
     });
   }

@@ -17,6 +17,7 @@ import { Perm, Principal } from '../common/permissions';
 import { RequestContext } from '../common/request-context.service';
 import { APP_CONFIG, AppConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
+import { DepartureService } from '../employees/departure.service';
 import { SettingsService } from '../settings/settings.service';
 import { AdminGuardRails } from './admin-guard-rails.service';
 import { PendingAdminChangeService } from './pending-admin-change.service';
@@ -59,6 +60,7 @@ export class UsersService {
     private readonly mailer: AuthMailer,
     private readonly rails: AdminGuardRails,
     private readonly pending: PendingAdminChangeService,
+    private readonly departure: DepartureService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -308,6 +310,8 @@ export class UsersService {
       if (current.status === 'INACTIVE') throw ApiError.conflict('User is already inactive');
       // FR-AUTH-018, 024: never leave the system without an active SYSTEM_ADMIN or SUPER_ADMIN.
       await this.rails.assertNotLastActiveHolder(id, 'deactivate');
+      // FR-ASG-047: a manager, department head or owner of open work hands it over first (409 DEPARTURE_OPEN).
+      await this.departure.assertDeactivationAllowed(id);
       const updated = await db.user.update({ where: { id }, data: { status: 'INACTIVE', tokenVersion: { increment: 1 } }, include: USER_INCLUDE });
       const sessions = await this.tokens.revokeUserSessionsInTx(id, 'DEACTIVATED', { byUserId: this.ctx.actor?.id ?? null });
       await this.audit.record({

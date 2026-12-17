@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class ListAuditLogsQuery {
@@ -32,4 +32,25 @@ export class VerifyChainBody {
   @Min(100)
   @Max(100000)
   batchSize?: number;
+}
+
+export class UserActivityQuery {
+  @ApiPropertyOptional({ default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @ApiPropertyOptional({ default: 25, maximum: 100 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
+  @ApiPropertyOptional({ description: 'Exact action name, or a prefix ending in "."' }) @IsOptional() @IsString() @MaxLength(60) action?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) entityType?: string;
+  @ApiPropertyOptional({ description: 'ISO 8601, inclusive' }) @IsOptional() @IsISO8601() from?: string;
+  @ApiPropertyOptional({ description: 'ISO 8601, exclusive' }) @IsOptional() @IsISO8601() to?: string;
+  @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' }) @IsOptional() @IsIn(['asc', 'desc']) order?: 'asc' | 'desc';
+}
+
+export class EntityHistoryQuery {
+  @ApiPropertyOptional({ default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @ApiPropertyOptional({ default: 25, maximum: 100 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
+}
+
+export class CustodyQuery {
+  @ApiPropertyOptional({ description: 'Who held this asset on the date' }) @IsOptional() @IsUUID() assetId?: string;
+  @ApiPropertyOptional({ description: 'What this person held on the date' }) @IsOptional() @IsUUID() userId?: string;
+  @ApiPropertyOptional({ description: 'Calendar date in the company time zone, YYYY-MM-DD', example: '2026-03-01' }) @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) date!: string;
 }

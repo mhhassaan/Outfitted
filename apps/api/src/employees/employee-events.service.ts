@@ -118,7 +118,10 @@ export class EmployeeEventsService {
   /** One event inside the caller's scope (404 outside it). `clearance.signoff` holders may read leaver events (SCR-30). */
   async load(id: string, principal: Principal): Promise<EventRow> {
     const canSign = principal.permissions.has(PeoplePerm.CLEARANCE_SIGNOFF);
-    const scopeWhereClause = canSign && !principal.permissions.has(PeoplePerm.EMPLOYEES_READ) ? {} : (scopeWhere(requireScope(principal, PeoplePerm.EMPLOYEES_READ), principal.userId, { ownerIdField: 'userId', ownerRelation: 'user' }) as Prisma.EmployeeEventWhereInput);
+    const scopeWhereClause =
+      canSign && !principal.permissions.has(PeoplePerm.EMPLOYEES_READ)
+        ? {}
+        : (scopeWhere(requireScope(principal, PeoplePerm.EMPLOYEES_READ), principal.userId, { ownerIdField: 'userId', ownerRelation: 'user' }) as Prisma.EmployeeEventWhereInput);
     const row = await this.db.employeeEvent.findFirst({ where: { AND: [{ id }, scopeWhereClause] }, include: EVENT_INCLUDE });
     if (!row) throw ApiError.notFound('Employee event');
     return row;
@@ -133,8 +136,22 @@ export class EmployeeEventsService {
     ]);
     return {
       ...eventView(row),
-      clearanceLines: lines.map((l) => ({ id: l.id, kind: l.kind, assetId: l.assetId, licenseSeatId: l.licenseSeatId, loanId: l.loanId, status: l.status, note: l.note, closedAt: l.closedAt?.toISOString() ?? null })),
-      requests: spawned.map((r) => ({ ...r, estimatedValue: r.estimatedValue.toFixed(2), requestLinesByRequest: undefined, lines: r.requestLinesByRequest.map((x) => ({ ...x, quantity: Number(x.quantity) })) })),
+      clearanceLines: lines.map((l) => ({
+        id: l.id,
+        kind: l.kind,
+        assetId: l.assetId,
+        licenseSeatId: l.licenseSeatId,
+        loanId: l.loanId,
+        status: l.status,
+        note: l.note,
+        closedAt: l.closedAt?.toISOString() ?? null,
+      })),
+      requests: spawned.map((r) => ({
+        ...r,
+        estimatedValue: r.estimatedValue.toFixed(2),
+        requestLinesByRequest: undefined,
+        lines: r.requestLinesByRequest.map((x) => ({ ...x, quantity: Number(x.quantity) })),
+      })),
       reassignments: reassignments.map((r) => ({ kind: r.kind, status: r.status, count: r._count._all })),
     };
   }
@@ -248,10 +265,20 @@ export class EmployeeEventsService {
       },
       include: EVENT_INCLUDE,
     });
-    await this.db.user.update({ where: { id: user.id }, data: { joinedAt: toDate(body.effectiveDate) as Date, floorLocationId: body.toFloorLocationId, deskLocationId: body.toDeskLocationId ?? null } });
+    await this.db.user.update({
+      where: { id: user.id },
+      data: { joinedAt: toDate(body.effectiveDate) as Date, floorLocationId: body.toFloorLocationId, deskLocationId: body.toDeskLocationId ?? null },
+    });
     let request: { id: string; number: number } | null = null;
     if (kit.lines.length > 0) {
-      request = await this.requests.createPreApprovedKitRequest({ eventId: event.id, userId: user.id, createdById: principal.userId, reason: `Joiner kit for ${user.name}: ${kit.kitName ?? 'kit'}`, lines: this.kits.toRequestLines(kit.lines), now });
+      request = await this.requests.createPreApprovedKitRequest({
+        eventId: event.id,
+        userId: user.id,
+        createdById: principal.userId,
+        reason: `Joiner kit for ${user.name}: ${kit.kitName ?? 'kit'}`,
+        lines: this.kits.toRequestLines(kit.lines),
+        now,
+      });
     }
     await this.audit.record({
       action: AuditAction.EMPLOYEE_JOINER,
@@ -271,7 +298,10 @@ export class EmployeeEventsService {
         kitLines: kit.lines.length,
       },
     });
-    await this.people.notify([principal.userId], 'JOINER_UPCOMING', 'Joiner planned', `${user.name} starts on ${body.effectiveDate}`, `${event.id}`, `/employees/${user.id}`, { type: 'employee_event', id: event.id });
+    await this.people.notify([principal.userId], 'JOINER_UPCOMING', 'Joiner planned', `${user.name} starts on ${body.effectiveDate}`, `${event.id}`, `/employees/${user.id}`, {
+      type: 'employee_event',
+      id: event.id,
+    });
     return eventView(event);
   }
 
@@ -290,18 +320,31 @@ export class EmployeeEventsService {
     const actorId = o.createdById ?? user.id;
     const h = await this.holdings.openHoldings(userId);
     const event = await this.db.employeeEvent.create({
-      data: { type: 'LEAVER', userId, effectiveDate: toDate(lastWorkingDay) as Date, createdById: o.createdById, fromDepartmentId: user.departmentId, fromManagerId: user.managerId, note: o.note ?? null },
+      data: {
+        type: 'LEAVER',
+        userId,
+        effectiveDate: toDate(lastWorkingDay) as Date,
+        createdById: o.createdById,
+        fromDepartmentId: user.departmentId,
+        fromManagerId: user.managerId,
+        note: o.note ?? null,
+      },
       include: EVENT_INCLUDE,
     });
     await this.db.user.update({ where: { id: userId }, data: { status: 'NOTICE', leftAt: toDate(lastWorkingDay) } });
 
     // Return request and clearance lines: one per asset, loan and seat (FR-ASG-031, AC-06).
-    const reqLines = [
-      ...h.assets.map((a) => ({ assetId: a.assetId })),
-      ...h.loans.map((l) => ({ assetId: l.assetId })),
-      ...h.seats.map((s) => ({ softwareLicenseId: s.licenseId })),
-    ];
-    const request = reqLines.length ? await this.requests.createReturnRequest({ eventId: event.id, userId, createdById: actorId, reason: `Return of everything held by ${user.name} (leaver, last working day ${lastWorkingDay})`, lines: reqLines, now }) : null;
+    const reqLines = [...h.assets.map((a) => ({ assetId: a.assetId })), ...h.loans.map((l) => ({ assetId: l.assetId })), ...h.seats.map((s) => ({ softwareLicenseId: s.licenseId }))];
+    const request = reqLines.length
+      ? await this.requests.createReturnRequest({
+          eventId: event.id,
+          userId,
+          createdById: actorId,
+          reason: `Return of everything held by ${user.name} (leaver, last working day ${lastWorkingDay})`,
+          lines: reqLines,
+          now,
+        })
+      : null;
     let repairClosed = 0;
     for (const a of h.assets) {
       const inRepair = a.status === 'IN_REPAIR';
@@ -319,7 +362,13 @@ export class EmployeeEventsService {
       if (inRepair) {
         await this.holdings.returnAssignment(a.assignmentId, { damaged: false, byUserId: actorId, now, reason: 'Leaver clearance: asset in open repair counts as returned (BR-057)' });
         await this.requests.setReturnLineStatus(event.id, { assetId: a.assetId }, 'RETURNED', 'Open repair counts as closed (BR-057)');
-        await this.audit.record({ action: AuditAction.ASSIGNMENT_RETURN, entityType: 'asset', entityId: a.assetId, before: { holderId: userId }, after: { holderId: null, source: 'clearance', eventId: event.id, note: 'in repair, BR-057' } });
+        await this.audit.record({
+          action: AuditAction.ASSIGNMENT_RETURN,
+          entityType: 'asset',
+          entityId: a.assetId,
+          before: { holderId: userId },
+          after: { holderId: null, source: 'clearance', eventId: event.id, note: 'in repair, BR-057' },
+        });
         repairClosed += 1;
       }
     }
@@ -360,8 +409,24 @@ export class EmployeeEventsService {
       },
     });
     const [itAdmin, hr] = await Promise.all([this.people.userIdsWithRoles([ROLE_IT, ROLE_ADMIN]), this.people.userIdsWithRoles([ROLE_HR])]);
-    await this.people.notify([...itAdmin, ...hr], 'CLEARANCE_PENDING', 'Clearance needed', `${user.name} leaves on ${lastWorkingDay}: ${reqLines.length} item(s) to clear`, `${event.id}`, `/clearances/${event.id}`, { type: 'employee_event', id: event.id });
-    await this.people.notify(hr, 'REASSIGNMENT_NEEDED', 'Hand over the leaver\'s responsibilities', `${user.name}: ${rows.length} item(s) to reassign`, `${event.id}`, `/employees/${userId}/leaver/reassign`, { type: 'employee_event', id: event.id });
+    await this.people.notify(
+      [...itAdmin, ...hr],
+      'CLEARANCE_PENDING',
+      'Clearance needed',
+      `${user.name} leaves on ${lastWorkingDay}: ${reqLines.length} item(s) to clear`,
+      `${event.id}`,
+      `/clearances/${event.id}`,
+      { type: 'employee_event', id: event.id },
+    );
+    await this.people.notify(
+      hr,
+      'REASSIGNMENT_NEEDED',
+      "Hand over the leaver's responsibilities",
+      `${user.name}: ${rows.length} item(s) to reassign`,
+      `${event.id}`,
+      `/employees/${userId}/leaver/reassign`,
+      { type: 'employee_event', id: event.id },
+    );
     return eventView({ ...event, status: 'PLANNED' });
   }
 
@@ -405,7 +470,16 @@ export class EmployeeEventsService {
       action: AuditAction.EMPLOYEE_MOVER,
       entityType: 'employee_event',
       entityId: event.id,
-      after: { type: 'MOVER', status: 'PLANNED', userId: user.id, effectiveDate: body.effectiveDate, toDepartmentId: toDept, toManagerId: toManager, toFloorLocationId: toFloor, toDeskLocationId: toDesk },
+      after: {
+        type: 'MOVER',
+        status: 'PLANNED',
+        userId: user.id,
+        effectiveDate: body.effectiveDate,
+        toDepartmentId: toDept,
+        toManagerId: toManager,
+        toFloorLocationId: toFloor,
+        toDeskLocationId: toDesk,
+      },
     });
     if (body.effectiveDate <= (await this.today())) {
       await this.applyMover(event.id, { actorId: principal.userId });
@@ -449,7 +523,8 @@ export class EmployeeEventsService {
         const taken = await this.db.user.findFirst({ where: { deskLocationId: e.toDeskLocationId, status: { not: 'INACTIVE' }, id: { not: user.id } }, select: { id: true } });
         if (taken) warnings.push('The new desk is used by someone else: the desk was not changed');
         else {
-          if (user.deskLocationId) moved = await this.holdings.moveDeskBoundToDesk(user.id, user.deskLocationId, { byUserId: actorId, now, reason: `Mover: desk-bound items stay with the old desk (BR-067), event ${e.id}` });
+          if (user.deskLocationId)
+            moved = await this.holdings.moveDeskBoundToDesk(user.id, user.deskLocationId, { byUserId: actorId, now, reason: `Mover: desk-bound items stay with the old desk (BR-067), event ${e.id}` });
           data.deskLocationId = e.toDeskLocationId;
         }
       }
@@ -463,7 +538,14 @@ export class EmployeeEventsService {
         kitId = newKit.kitId;
         const diff = this.kits.diff(oldKit, newKit);
         if (diff.add.length) {
-          addRequest = await this.requests.createPreApprovedKitRequest({ eventId: e.id, userId: user.id, createdById: actorId, reason: `Mover kit difference for ${user.name}: ${newKit.kitName ?? 'new kit'}`, lines: this.kits.toRequestLines(diff.add), now });
+          addRequest = await this.requests.createPreApprovedKitRequest({
+            eventId: e.id,
+            userId: user.id,
+            createdById: actorId,
+            reason: `Mover kit difference for ${user.name}: ${newKit.kitName ?? 'new kit'}`,
+            lines: this.kits.toRequestLines(diff.add),
+            now,
+          });
         }
         const drop = new Set(diff.remove.map((l) => l.softwareLicenseId).filter((x): x is string => !!x));
         if (drop.size) {
@@ -509,7 +591,10 @@ export class EmployeeEventsService {
           warnings,
         },
       });
-      await this.people.notify([user.id], 'MOVER_APPLIED', 'Your move is applied', `Your department, manager or desk changed on ${dateOnly(e.effectiveDate)}`, `${e.id}`, `/employees/${user.id}`, { type: 'employee_event', id: e.id });
+      await this.people.notify([user.id], 'MOVER_APPLIED', 'Your move is applied', `Your department, manager or desk changed on ${dateOnly(e.effectiveDate)}`, `${e.id}`, `/employees/${user.id}`, {
+        type: 'employee_event',
+        id: e.id,
+      });
     });
   }
 
@@ -542,7 +627,12 @@ export class EmployeeEventsService {
       const e = await this.db.employeeEvent.findUnique({ where: { id }, include: EVENT_INCLUDE });
       if (!e) throw ApiError.notFound('Employee event');
       const stuck = !ALLOWED_FROM_OPEN.includes(e.status) || (e.type === 'MOVER' && !!e.appliedAt);
-      if (stuck) throw new ApiError('INVALID_TRANSITION', `An event in status ${e.status} cannot be cancelled`, { from: e.status, to: 'CANCELLED', allowed: e.type === 'MOVER' && e.appliedAt ? [] : ALLOWED_FROM_OPEN });
+      if (stuck)
+        throw new ApiError('INVALID_TRANSITION', `An event in status ${e.status} cannot be cancelled`, {
+          from: e.status,
+          to: 'CANCELLED',
+          allowed: e.type === 'MOVER' && e.appliedAt ? [] : ALLOWED_FROM_OPEN,
+        });
       const now = this.clock.now();
       const cancelled = await this.requests.cancelSpawnedRequests(id, `Event cancelled: ${reason}`, principal.userId, now);
       let restored = false;

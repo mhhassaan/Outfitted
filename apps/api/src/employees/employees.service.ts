@@ -255,7 +255,10 @@ export class EmployeesService {
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
       doc.fontSize(18).text('Holdings sheet');
-      doc.moveDown(0.3).fontSize(11).text(`${s.employee.name} (${s.employee.employeeCode})${s.employee.department ? `, ${s.employee.department}` : ''}`);
+      doc
+        .moveDown(0.3)
+        .fontSize(11)
+        .text(`${s.employee.name} (${s.employee.employeeCode})${s.employee.department ? `, ${s.employee.department}` : ''}`);
       doc.text(`Status: ${s.employee.status}${s.employee.leftAt ? `, last working day ${s.employee.leftAt}` : ''}`);
       doc.text(`Printed: ${s.generatedAt}`);
       const section = (title: string, lines: string[]) => {

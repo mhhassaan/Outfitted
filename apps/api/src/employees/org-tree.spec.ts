@@ -1,6 +1,13 @@
 import { buildOrgTree, findCycles } from './org-tree';
 
-const u = (id: string, managerId: string | null, status: 'ACTIVE' | 'NOTICE' | 'INACTIVE' = 'ACTIVE', departmentId: string | null = 'd1') => ({ id, name: `User ${id}`, employeeCode: `C-${id}`, status, departmentId, managerId });
+const u = (id: string, managerId: string | null, status: 'ACTIVE' | 'NOTICE' | 'INACTIVE' = 'ACTIVE', departmentId: string | null = 'd1') => ({
+  id,
+  name: `User ${id}`,
+  employeeCode: `C-${id}`,
+  status,
+  departmentId,
+  managerId,
+});
 
 describe('org tree', () => {
   it('finds each cycle once and none in a clean tree', () => {

@@ -109,12 +109,12 @@ class StockMove {
 
 export class DepartureReassignBody {
   @ApiPropertyOptional({ type: [ReportMove] }) @IsOptional() @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => ReportMove) reports?: ReportMove[];
-  @ApiPropertyOptional({ description: 'Move every open direct report to the leaver\'s own manager (FR-ASG-045 default).' }) @IsOptional() @IsBoolean() reportsToLeaversManager?: boolean;
+  @ApiPropertyOptional({ description: "Move every open direct report to the leaver's own manager (FR-ASG-045 default)." }) @IsOptional() @IsBoolean() reportsToLeaversManager?: boolean;
   @ApiPropertyOptional({ type: [DepartmentMove] }) @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => DepartmentMove) departments?: DepartmentMove[];
   @ApiPropertyOptional({ type: [TicketMove] }) @IsOptional() @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => TicketMove) tickets?: TicketMove[];
   @ApiPropertyOptional({ type: [LicenseMove] }) @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => LicenseMove) licenses?: LicenseMove[];
   @ApiPropertyOptional({ type: [StockMove] }) @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => StockMove) stockContacts?: StockMove[];
-  @ApiPropertyOptional({ description: 'Active approver who takes the leaver\'s pending and escalated approval steps.' }) @IsOptional() @IsUUID() approvalsTo?: string;
+  @ApiPropertyOptional({ description: "Active approver who takes the leaver's pending and escalated approval steps." }) @IsOptional() @IsUUID() approvalsTo?: string;
 }
 
 // ---- clearance --------------------------------------------------------------------------------------------------------

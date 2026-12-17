@@ -110,7 +110,13 @@ export class EmployeeLifecycleService {
       if (e.status !== 'PLANNED') return;
       await this.db.user.updateMany({ where: { id: e.userId, status: 'NOTICE' }, data: { status: 'ACTIVE' } });
       await this.db.employeeEvent.update({ where: { id: eventId }, data: { status: 'IN_PROGRESS', appliedAt: this.clock.now() } });
-      await this.audit.record({ action: AuditAction.EMPLOYEE_JOINER, entityType: 'employee_event', entityId: eventId, before: { status: 'PLANNED' }, after: { status: 'IN_PROGRESS', startDate: dateOnly(e.effectiveDate) } });
+      await this.audit.record({
+        action: AuditAction.EMPLOYEE_JOINER,
+        entityType: 'employee_event',
+        entityId: eventId,
+        before: { status: 'PLANNED' },
+        after: { status: 'IN_PROGRESS', startDate: dateOnly(e.effectiveDate) },
+      });
     });
     await this.events.refreshCompletion(eventId);
   }
@@ -121,7 +127,13 @@ export class EmployeeLifecycleService {
       const e = await this.db.employeeEvent.findUniqueOrThrow({ where: { id: eventId } });
       if (e.status !== 'PLANNED') return false;
       await this.db.employeeEvent.update({ where: { id: eventId }, data: { status: 'IN_PROGRESS', appliedAt: this.clock.now() } });
-      await this.audit.record({ action: AuditAction.EMPLOYEE_LEAVER, entityType: 'employee_event', entityId: eventId, before: { status: 'PLANNED' }, after: { status: 'IN_PROGRESS', reason: 'last working day reached with clearance open' } });
+      await this.audit.record({
+        action: AuditAction.EMPLOYEE_LEAVER,
+        entityType: 'employee_event',
+        entityId: eventId,
+        before: { status: 'PLANNED' },
+        after: { status: 'IN_PROGRESS', reason: 'last working day reached with clearance open' },
+      });
       return true;
     });
   }
@@ -159,7 +171,12 @@ export class EmployeeLifecycleService {
   /** Contract end reached (FR-AUTH-034): opens a LEAVER event with the contract end as last working day when none is open. */
   async expireContracts(today: string, report?: DailyReport): Promise<string[]> {
     const users = await this.db.user.findMany({
-      where: { employmentType: { not: 'EMPLOYEE' }, status: 'ACTIVE', contractEndsAt: { not: null, lte: toDate(today) as Date }, employeeEventsByUser: { none: { type: 'LEAVER', status: { in: ['PLANNED', 'IN_PROGRESS'] } } } },
+      where: {
+        employmentType: { not: 'EMPLOYEE' },
+        status: 'ACTIVE',
+        contractEndsAt: { not: null, lte: toDate(today) as Date },
+        employeeEventsByUser: { none: { type: 'LEAVER', status: { in: ['PLANNED', 'IN_PROGRESS'] } } },
+      },
       select: { id: true, contractEndsAt: true },
     });
     const created: string[] = [];
