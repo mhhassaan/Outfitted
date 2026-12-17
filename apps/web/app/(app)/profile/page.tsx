@@ -20,9 +20,14 @@ export default function ProfilePage() {
       <PageHeader
         title="My account"
         actions={
-          <Link href="/profile/password">
-            <Button>Change password</Button>
-          </Link>
+          <>
+            <Link href="/profile/sessions">
+              <Button>My sessions</Button>
+            </Link>
+            <Link href="/profile/password">
+              <Button>Change password</Button>
+            </Link>
+          </>
         }
       />
       <Card>

@@ -26,11 +26,11 @@ export const authApi = {
   listSessions: () => api.get<{ id: string; createdAt: string; lastActivityAt: string; ip: string | null; userAgent: string | null; current?: boolean }[]>('/auth/sessions'),
   revokeSession: (id: string) => api.delete(`/auth/sessions/${id}`),
   revokeOtherSessions: () => api.post('/auth/sessions/revoke-others'),
-  /** Answers only when the API runs with DEMO_MODE outside production (UI-023); a 404 or any failure means "no demo". */
+  /** Answers only when the API runs with DEMO_MODE outside production (UI-023); a 404 or any failure means "no demo". Shape: `{password, accounts: [{name, email, role}]}`. */
   async demoAccounts(): Promise<DemoAccount[] | null> {
     try {
-      const r = await api.get<DemoAccount[] | { items: DemoAccount[] }>('/auth/demo-accounts', undefined, { noAuthRedirect: true });
-      return Array.isArray(r) ? r : (r?.items ?? null);
+      const r = await api.get<{ password?: string; accounts?: DemoAccount[] }>('/auth/demo-accounts', undefined, { noAuthRedirect: true });
+      return r?.accounts ? r.accounts.map((a) => ({ ...a, password: a.password ?? r.password })) : null;
     } catch {
       return null;
     }
