@@ -71,7 +71,7 @@ jobs:
       - name: Role grants (ims_app has no UPDATE or DELETE on the audit tables)
         run: |
           check() { # check <expected t|f> <sql>
-            got="$(psql "$DATABASE_OWNER_URL" -X -qtA -c "$2")"
+            got="$(psql "${DATABASE_OWNER_URL%%\?*}" -X -qtA -c "$2")"
             if [ "$got" != "$1" ]; then echo "FAIL: $2 -> $got (expected $1)"; exit 1; fi
             echo "ok: $2 -> $got"
           }
