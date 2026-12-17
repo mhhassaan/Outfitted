@@ -67,7 +67,6 @@ function DepartmentDrawer({ editing, onClose }: { editing: Department | null; on
         />
         <ComboboxField name="parentId" label="Parent department" options={(depts.data?.items ?? []).filter((d) => d.id !== editing?.id).map((d) => ({ value: d.id, label: d.name }))} loading={depts.isLoading} placeholder="None" />
         <CheckboxField name="isProductTeam" label="Product team" hint="Product team members can request pool assets for project work." />
-        <p className="text-xs text-fg-subtle">The default joiner kit is chosen on the kits screen.</p>
       </Form>
     </FormDrawer>
   );
