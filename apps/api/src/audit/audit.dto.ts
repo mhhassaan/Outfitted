@@ -1,5 +1,5 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class ListAuditLogsQuery {
@@ -22,6 +22,21 @@ export class ListAuditLogsQuery {
   @IsOptional()
   @IsIn(['asc', 'desc'])
   order?: 'asc' | 'desc';
+}
+
+/** Body of `POST /audit/logs/export` (FR-AUD-011): the filters of the screen plus a written reason. */
+export class ExportAuditLogsBody {
+  @ApiPropertyOptional() @IsOptional() @IsUUID() actorId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) entityType?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() entityId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(60) action?: string;
+  @ApiPropertyOptional({ enum: ['SUCCESS', 'DENIED'] }) @IsOptional() @IsIn(['SUCCESS', 'DENIED']) outcome?: 'SUCCESS' | 'DENIED';
+  @ApiPropertyOptional() @IsOptional() @IsUUID() correlationId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sessionId?: string;
+  @ApiPropertyOptional({ description: 'ISO 8601, inclusive' }) @IsOptional() @IsISO8601() from?: string;
+  @ApiPropertyOptional({ description: 'ISO 8601, exclusive' }) @IsOptional() @IsISO8601() to?: string;
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] }) @IsOptional() @IsIn(['asc', 'desc']) order?: 'asc' | 'desc';
+  @ApiProperty({ minLength: 10, maxLength: 1000, description: 'Why the export is needed. Written to the audit.export row.' }) @IsString() @Length(10, 1000) reason!: string;
 }
 
 export class VerifyChainBody {
