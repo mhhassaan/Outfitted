@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { AppConfig } from '../config';
 import { ApiError } from './api-error';
 import { OriginGuard, PermissionGuard } from './guards';
-import { PERMISSIONS_KEY, PUBLIC_KEY, PermissionChecker, Principal } from './permissions';
+import { AUTHENTICATED_KEY, PERMISSIONS_KEY, PUBLIC_KEY, PermissionChecker, Principal } from './permissions';
 
 const config = (over: Partial<AppConfig> = {}): AppConfig => ({ allowedOrigins: ['https://app.test'], isProduction: false, apiPublicOrigin: undefined, ...over }) as AppConfig;
 
@@ -49,6 +49,11 @@ describe('PermissionGuard', () => {
   });
   it('fails closed on a route with no declaration', async () => {
     await expect(new PermissionGuard(reflect({}), checker, ctxService).canActivate(http('GET'))).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+  it('lets any authenticated user through a route marked @Authenticated, but still fails closed without one', async () => {
+    await expect(new PermissionGuard(reflect({ [AUTHENTICATED_KEY]: true }), checker, ctxService).canActivate(http('GET'))).resolves.toBe(true);
+    const none: PermissionChecker = { authenticate: async () => { throw ApiError.unauthenticated(); } };
+    await expect(new PermissionGuard(reflect({ [AUTHENTICATED_KEY]: true }), none, ctxService).canActivate(http('GET'))).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
   });
   it('requires one of the listed codes', async () => {
     await expect(new PermissionGuard(reflect({ [PERMISSIONS_KEY]: ['audit.read'] }), checker, ctxService).canActivate(http('GET'))).resolves.toBe(true);

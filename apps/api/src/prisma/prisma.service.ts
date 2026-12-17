@@ -26,6 +26,12 @@ export type Db = Prisma.TransactionClient;
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
+  /**
+   * The client object as callers see it (the PrismaClient proxy, which carries the model delegates such as
+   * `user` and `role`). Inside a getter `this` is the raw target when the property is read through the proxy, and
+   * the raw target has `$queryRaw` but no model delegates, so `client` must return this captured reference.
+   */
+  private readonly root: Db = this;
 
   constructor(
     private readonly cls: ClsService,
@@ -44,7 +50,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   /** The client to use: the transaction of the current action, or this client outside one. */
   get client(): Db {
-    return (this.cls.isActive() ? this.cls.get<Db | undefined>(TX_KEY) : undefined) ?? this;
+    return (this.cls.isActive() ? this.cls.get<Db | undefined>(TX_KEY) : undefined) ?? this.root;
   }
 
   /** True while the current async context is inside a runInTx transaction. */

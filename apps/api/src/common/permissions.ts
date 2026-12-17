@@ -11,7 +11,26 @@ export const Perm = {
   JOBS_RUN: 'jobs.run',
   SETTINGS_READ: 'settings.read',
   SETTINGS_MANAGE: 'settings.manage',
+  USERS_MANAGE: 'users.manage',
+  EMPLOYEES_MANAGE: 'employees.manage',
+  EMPLOYEES_READ: 'employees.read',
+  SUPERADMIN_MANAGE: 'superadmin.manage',
 } as const;
+
+export const AUTHENTICATED_KEY = 'auth.authenticated';
+export const ALLOW_PASSWORD_CHANGE_PENDING_KEY = 'auth.allowPasswordChangePending';
+
+/**
+ * Route needs a signed-in user but no permission code ("Any" in the SRS endpoint tables: /auth/me, own
+ * sessions, change-password). Routes with this marker must still scope their data to the caller.
+ */
+export const Authenticated = () => SetMetadata(AUTHENTICATED_KEY, true);
+
+/** Route stays reachable while `mustChangePassword` is true (FR-AUTH-028): change-password, logout, me. */
+export const AllowWhilePasswordChangePending = () => SetMetadata(ALLOW_PASSWORD_CHANGE_PENDING_KEY, true);
+
+/** Record scope of a permission (FR-AUTH-013). */
+export type Scope = 'OWN' | 'TEAM' | 'ALL';
 
 /** Route needs no login: login, refresh, password reset and the two health paths only (NFR-SEC-10). */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
@@ -29,6 +48,10 @@ export interface Principal {
   /** Refresh token family id (FR-AUD-019). */
   sessionId: string | null;
   permissions: ReadonlySet<string>;
+  /** Widest scope per held permission code (union of roles, FR-AUTH-021). Absent on test principals. */
+  scopes?: ReadonlyMap<string, Scope>;
+  /** Role codes of the caller. */
+  roleCodes?: readonly string[];
   onBehalfOfId?: string | null;
 }
 

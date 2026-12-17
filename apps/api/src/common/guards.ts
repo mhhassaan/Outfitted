@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { APP_CONFIG, AppConfig } from '../config';
 import { ApiError } from './api-error';
-import { PERMISSIONS_KEY, PUBLIC_KEY, PermissionChecker, Principal } from './permissions';
+import { AUTHENTICATED_KEY, PERMISSIONS_KEY, PUBLIC_KEY, PermissionChecker, Principal } from './permissions';
 import { RequestContext } from './request-context.service';
 
 const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -74,6 +74,7 @@ export class PermissionGuard implements CanActivate {
       sessionId: principal.sessionId,
       onBehalfOfId: principal.onBehalfOfId ?? null,
     });
+    if ((!codes || codes.length === 0) && this.reflector.getAllAndOverride<boolean>(AUTHENTICATED_KEY, targets)) return true;
     if (!codes || codes.length === 0) {
       throw ApiError.forbidden('Route has no permission declaration', { reason: 'NO_PERMISSION_DECLARED' });
     }

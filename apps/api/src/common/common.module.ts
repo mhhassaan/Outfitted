@@ -3,8 +3,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { BigIntSerializerInterceptor } from '../prisma/bigint.interceptor';
 import { ClockService } from './clock.service';
 import { AllExceptionsFilter } from './http-exception.filter';
-import { DenyAllPermissionChecker, OriginGuard, PermissionGuard } from './guards';
-import { PermissionChecker } from './permissions';
+import { OriginGuard } from './guards';
 import { RequestContext } from './request-context.service';
 
 /** Clock, request context, and the global filter, guards and interceptor. */
@@ -13,14 +12,12 @@ import { RequestContext } from './request-context.service';
   providers: [
     ClockService,
     RequestContext,
-    { provide: PermissionChecker, useClass: DenyAllPermissionChecker },
     OriginGuard,
-    // Order matters: Origin check first (CSRF), then authentication and permission.
+    // The Origin check (CSRF) runs first; AuthModule registers the PermissionGuard and the PermissionChecker.
     { provide: APP_GUARD, useExisting: OriginGuard },
-    { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_INTERCEPTOR, useClass: BigIntSerializerInterceptor },
   ],
-  exports: [ClockService, RequestContext, PermissionChecker],
+  exports: [ClockService, RequestContext],
 })
 export class CommonModule {}

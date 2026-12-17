@@ -121,6 +121,12 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   // Keys the SRS reads outside the table in 4.3 (defaults from the places that mention them)
   d('attach.maxPerOwner', 'number', 'attachments', 20, 'Attachments allowed per owner record.', { schema: posInt }),
   d('auth.refreshGraceSeconds', 'number', 'security', 10, 'Seconds a rotated refresh token is still accepted (parallel tabs).', { schema: z.number().int().min(0).max(60) }),
+  d('security.loginMaxPerEmail', 'number', 'security', 5, 'Failed logins per 15 minutes per email and IP pair before 429 (NFR-SEC-06).', { schema: posInt }),
+  d('security.loginMaxPerIp', 'number', 'security', 20, 'Failed logins per 15 minutes per IP before 429 (NFR-SEC-06).', { schema: posInt }),
+  d('security.lockoutFailures', 'number', 'security', 10, 'Failed logins in 30 minutes that lock the account (NFR-SEC-07).', { schema: z.number().int().min(2) }),
+  d('security.lockoutMinutes', 'number', 'security', 15, 'Length of the account lockout in minutes (admin accounts use an increasing delay up to this value).', { schema: posInt }),
+  d('security.resetTokenMinutes', 'number', 'security', 30, 'Life of a password reset link in minutes (NFR-SEC-09).', { schema: posInt }),
+  d('security.tempPasswordHours', 'number', 'security', 72, 'Life of a generated temporary password in hours.', { schema: posInt }),
   d('session.idleMinutes', 'number', 'security', 30, 'Idle minutes after which a refresh is refused.', { schema: posInt }),
   d('import.maxRows', 'number', 'import', 5000, 'Rows allowed in one CSV import.', { schema: posInt }),
   d('import.retentionDays', 'number', 'import', 14, 'Days an import batch file is kept by import-cleanup.', { schema: posInt }),
