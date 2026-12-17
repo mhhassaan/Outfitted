@@ -8,6 +8,7 @@ import { APP_CONFIG, AppConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { RbacSeedService } from '../rbac/rbac-seed.service';
 import { SettingsService } from '../settings/settings.service';
+import { SeedAssetsService } from './seed-assets.service';
 import { SeedCatalogueService } from './seed-catalogue.service';
 import { SeedMasterService, LocationRefs } from './seed-master.service';
 import { headKeyOf, planUsers } from './seed-people';
@@ -29,7 +30,7 @@ export interface SeedReport {
 }
 
 export const DEFERRED = [
-  'assets, asset history and tag numbering of actual assets (assets phase)',
+  'ON_LOAN, RETIRED and DISPOSED assets (loans and disposal phases); the register holds about a third of the 4.9.5 volumes',
   'stock levels, stock movements and consumable ledger (stock phase)',
   'the other 8 software subscriptions and every license seat (licenses phase)',
   'requests, approvals, loans, tickets, purchase requests and quotes, transfers (their phases)',
@@ -55,6 +56,7 @@ export class SeedRunner {
     private readonly master: SeedMasterService,
     private readonly catalogue: SeedCatalogueService,
     private readonly users: SeedUsersService,
+    private readonly assetSeed: SeedAssetsService,
     private readonly rec: SeedRecorder,
     private readonly verifier: AuditVerifier,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -70,7 +72,7 @@ export class SeedRunner {
       const { mode } = options;
       log(`seed: run ${runId}, NODE_ENV=${options.nodeEnv}, SEED_MODE=${mode}`);
       if (options.demoPasswords) log(`seed: NOTICE demo accounts use the shared password "${DEMO_PASSWORD}" (development, test and demo only)`);
-      if (process.env.SEED_ASSETS) log('seed: SEED_ASSETS is ignored: assets are created by the assets phase');
+      if (process.env.SEED_ASSETS) log('seed: SEED_ASSETS is ignored: the register size follows SEED_MODE (about 60 small, 400 full)');
 
       // 1. Permissions and the eight system roles.
       const ref = await this.rbac.seedReferenceData();
@@ -89,7 +91,7 @@ export class SeedRunner {
       await this.master.seedApprovalRules(roleIds, catIds);
 
       // 4. Catalogue: item models, kit license products, kits (also in mode none, 4.9 "Modes").
-      if (mode !== 'none') await this.catalogue.seedVendors(mode);
+      const vendors = mode !== 'none' ? await this.catalogue.seedVendors(mode) : {};
       const models = await this.catalogue.seedItemModels(mode, catIds);
       const licenses = await this.catalogue.seedKitLicenses(mode, catIds, this.master.nextFirst());
       const kits = await this.catalogue.seedKits(models, licenses);
@@ -99,7 +101,7 @@ export class SeedRunner {
       let usersCreated = 0;
       let usersTotal = 0;
       if (mode !== 'none') {
-        const r = await this.seedPeople(options, deptIds, loc, log);
+        const r = await this.seedPeople(options, deptIds, loc, log, { models, vendors });
         usersCreated = r.created;
         usersTotal = r.total;
       }
@@ -131,7 +133,13 @@ export class SeedRunner {
     return written;
   }
 
-  private async seedPeople(options: SeedOptions, deptIds: Record<string, string>, loc: LocationRefs, log: (l: string) => void): Promise<{ created: number; total: number }> {
+  private async seedPeople(
+    options: SeedOptions,
+    deptIds: Record<string, string>,
+    loc: LocationRefs,
+    log: (l: string) => void,
+    cat: { models: Record<string, string>; vendors: Record<string, string> },
+  ): Promise<{ created: number; total: number }> {
     const plan = planUsers(options.mode, this.clock.now());
     const free = new Map<number, typeof loc.desks>();
     for (const n of [1, 2, 3])
@@ -181,6 +189,7 @@ export class SeedRunner {
       }
     }
     await this.master.seedStockLocations(loc, ids.store);
+    await this.assetSeed.run({ mode: options.mode, models: cat.models, vendors: cat.vendors, loc, users: ids }, log);
     return { created, total: plan.length };
   }
 }

@@ -26,6 +26,6 @@ import { CUSTOM_FIELDS_VALIDATOR, TAG_ALLOCATOR } from './ports';
     { provide: TAG_ALLOCATOR, useClass: PrismaTagAllocator },
     { provide: CUSTOM_FIELDS_VALIDATOR, useClass: PrismaCustomFieldsValidator },
   ],
-  exports: [AssetsService, AssignmentsService, AssetAuditsService, AssetLifecycle, AssetCsvImporter, TAG_ALLOCATOR, CUSTOM_FIELDS_VALIDATOR],
+  exports: [AssetsService, AssignmentsService, AssetAuditsService, LabelsService, AssetLifecycle, AssetCsvImporter, TAG_ALLOCATOR, CUSTOM_FIELDS_VALIDATOR],
 })
 export class AssetsModule {}

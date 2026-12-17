@@ -8,7 +8,7 @@ import { ADMIN_PASSWORD, FixtureUser, loginAs, makeUser } from './auth-helpers';
 import { ownerClient } from './helpers';
 import { Person, createRbacApp, freshRbacWorld, person } from './rbac-helpers';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 
 describe('assets and assignments (integration, SRS 3.4 and 3.5)', () => {
   let app: INestApplication;
