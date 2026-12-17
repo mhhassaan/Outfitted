@@ -7,6 +7,8 @@ import { AssetsController, AssignmentsController } from './assets.controller';
 import { AssetsService } from './assets.service';
 import { AssignmentsService } from './assignments.service';
 import { PrismaCustomFieldsValidator, PrismaTagAllocator } from './default-ports';
+import { AssetAttachmentOwner } from './asset-attachment-owner';
+import { MasterModule } from '../master/master.module';
 import { CsvExportService } from '../master/csv/csv-export.service';
 import { LabelsService } from './labels.service';
 import { CUSTOM_FIELDS_VALIDATOR, TAG_ALLOCATOR } from './ports';
@@ -16,6 +18,7 @@ import { CUSTOM_FIELDS_VALIDATOR, TAG_ALLOCATOR } from './ports';
  * replaces them by providing the same tokens (see ports.ts).
  */
 @Module({
+  imports: [MasterModule],
   controllers: [AssetsController, AssignmentsController, AssetAuditsController],
   providers: [
     AssetLifecycle,
@@ -24,6 +27,7 @@ import { CUSTOM_FIELDS_VALIDATOR, TAG_ALLOCATOR } from './ports';
     AssetAuditsService,
     LabelsService,
     CsvExportService,
+    AssetAttachmentOwner,
     AssetCsvImporter,
     { provide: TAG_ALLOCATOR, useClass: PrismaTagAllocator },
     { provide: CUSTOM_FIELDS_VALIDATOR, useClass: PrismaCustomFieldsValidator },
