@@ -188,17 +188,24 @@ export interface CreateAssetInput {
   customFields?: Record<string, unknown>;
 }
 
-export type UpdateAssetInput = Partial<Omit<CreateAssetInput, 'itemModelId' | 'locationId' | 'status'>> & {
+export interface UpdateAssetInput {
   serial?: string | null;
+  condition?: AssetCondition;
   purchaseDate?: string | null;
+  purchaseCost?: string;
+  taxAmount?: string;
+  currency?: string;
   vendorId?: string | null;
   invoiceRef?: string | null;
   warrantyEnd?: string | null;
   inServiceDate?: string | null;
+  salvageValue?: string;
   usefulLifeMonthsOverride?: number | null;
+  isLoanPool?: boolean;
   notes?: string | null;
+  customFields?: Record<string, unknown>;
   reason?: string;
-};
+}
 
 export interface AssignInput {
   userId?: string;

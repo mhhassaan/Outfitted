@@ -24,11 +24,12 @@ function prettyTitle(title: string): string {
 }
 
 /** The combined history of one asset, newest first (SCR-16c, UI-017), with a link to the audit entry for before and after. */
-export function AssetTimeline({ assetId }: { assetId: string }) {
+export function AssetTimeline({ assetId, lockedTypes }: { assetId: string; lockedTypes?: TimelineItem['type'][] }) {
   const { me } = useSession();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [types, setTypes] = useState<string[]>([]);
+  const [picked, setTypes] = useState<string[]>([]);
+  const types = lockedTypes ?? picked;
   const q = useQuery({
     queryKey: ['assets', 'history', assetId, page, pageSize, types],
     queryFn: () => assetsApi.history(assetId, { page, pageSize, 'filter[type]': types }),
@@ -38,6 +39,7 @@ export function AssetTimeline({ assetId }: { assetId: string }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
+        {!lockedTypes && (
         <Popover
           className="w-64"
           trigger={
@@ -62,6 +64,7 @@ export function AssetTimeline({ assetId }: { assetId: string }) {
             ))}
           </fieldset>
         </Popover>
+        )}
         {canAudit && (
           <Link href={`/audit/entities/ASSET/${assetId}`} className="inline-flex items-center gap-1 text-[13px] text-accent hover:underline">
             Full audit trail with before and after <ExternalLink className="size-3" aria-hidden />
@@ -77,7 +80,7 @@ export function AssetTimeline({ assetId }: { assetId: string }) {
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : q.data.items.length === 0 ? (
-        <EmptyState title="No events" description={types.length ? 'Nothing of that type happened yet.' : 'Nothing has happened to this asset yet.'} />
+        <EmptyState title={lockedTypes ? 'No tickets' : 'No events'} description={lockedTypes ? 'No fault or repair tickets were opened for this asset.' : types.length ? 'Nothing of that type happened yet.' : 'Nothing has happened to this asset yet.'} />
       ) : (
         <ol className={q.isPlaceholderData ? 'opacity-60' : undefined} aria-label="History, newest first">
           {q.data.items.map((it, i) => {

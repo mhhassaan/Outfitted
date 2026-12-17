@@ -197,7 +197,7 @@ export function useRequiresWipe(categoryId: string): boolean {
   return q.data?.items.find((c) => c.id === categoryId)?.requiresDataWipe ?? false;
 }
 
-export function ReturnDialog({ asset, open, onOpenChange, onDone }: AssetDialogProps & { onDone?: (a: Assignment) => void }) {
+export function ReturnDialog({ asset, open, onOpenChange, onDone }: Omit<AssetDialogProps, 'onDone'> & { onDone?: (a: Assignment) => void }) {
   const refresh = useRefreshAssets();
   const needsWipe = useRequiresWipe(asset.itemModel.categoryId);
   return (
