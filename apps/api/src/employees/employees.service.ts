@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import type { Response } from 'express';
 import PDFDocument from 'pdfkit';
 import { AuditAction } from '../audit/audit-actions';
 import { AuditService } from '../audit/audit.service';
@@ -8,12 +9,16 @@ import { ApiError } from '../common/api-error';
 import { ClockService } from '../common/clock.service';
 import { Page, parsePagination, parseSort, toPage } from '../common/pagination';
 import { Principal } from '../common/permissions';
+import { CsvExportService } from '../master/csv/csv-export.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
-import { BulkDepartmentBody, ContractsEndingQuery, ListEmployeesQuery, TreeQuery } from './employees.dto';
+import { BulkDepartmentBody, ContractsEndingQuery, ExportEmployeesBody, ListEmployeesQuery, TreeQuery } from './employees.dto';
 import { HoldingsPort, Holdings } from './holdings.port';
 import { OrgTreeResult, buildOrgTree } from './org-tree';
 import { PeoplePerm, addDays, dateOnly, localDate, toDate } from './people-permissions';
+
+const EXPORT_MAX_ROWS = 50_000;
+const stripUndefined = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 const EMP_INCLUDE = {
   department: { select: { id: true, name: true } },
@@ -51,6 +56,7 @@ export class EmployeesService {
     private readonly clock: ClockService,
     private readonly settings: SettingsService,
     private readonly holdings: HoldingsPort,
+    private readonly csv: CsvExportService,
   ) {}
 
   private get db() {
@@ -114,6 +120,69 @@ export class EmployeesService {
     ]);
     const items = await Promise.all(rows.map(async (r) => ({ ...(await this.view(r)), flagged: r.employmentType !== 'EMPLOYEE' })));
     return toPage(items, total, paging);
+  }
+
+  /** CSV of the directory with the same filters, inside the caller scope (UI-004). Audited as export.csv with the filters and the row count. */
+  async exportCsv(body: ExportEmployeesBody, principal: Principal, res: Response): Promise<void> {
+    const sort = parseSort(body.sort, ['name', 'employeeCode', 'joinedAt', 'status'], [{ field: 'name', direction: 'asc' }]);
+    const and: Prisma.UserWhereInput[] = [this.scopeFilter(principal)];
+    if (body.q)
+      and.push({ OR: [{ name: { contains: body.q, mode: 'insensitive' } }, { employeeCode: { contains: body.q, mode: 'insensitive' } }, { email: { contains: body.q, mode: 'insensitive' } }] });
+    if (body.departmentId) and.push({ departmentId: body.departmentId });
+    if (body.floorLocationId) and.push({ floorLocationId: body.floorLocationId });
+    if (body.managerId) and.push({ managerId: body.managerId });
+    if (body.status) and.push({ status: body.status });
+    if (body.employmentType) and.push({ employmentType: body.employmentType });
+    const rows = await this.db.user.findMany({
+      where: { AND: and },
+      include: EMP_INCLUDE,
+      orderBy: sort.map((s) => ({ [s.field]: s.direction })) as Prisma.UserOrderByWithRelationInput[],
+      take: EXPORT_MAX_ROWS + 1,
+    });
+    if (rows.length > EXPORT_MAX_ROWS) throw ApiError.validation([{ field: 'filters', message: `Export is limited to ${EXPORT_MAX_ROWS} rows; narrow the filters` }]);
+    await this.csv.respond(res, {
+      entity: 'employees',
+      fileName: 'employees',
+      filters: stripUndefined({ ...body }),
+      rows,
+      columns: [
+        { header: 'Employee code', value: (r) => r.employeeCode },
+        { header: 'Name', value: (r) => r.name },
+        { header: 'Email', value: (r) => r.email },
+        { header: 'Status', value: (r) => r.status },
+        { header: 'Employment type', value: (r) => r.employmentType },
+        { header: 'Job title', value: (r) => r.jobTitle },
+        { header: 'Department', value: (r) => r.department?.name },
+        { header: 'Manager', value: (r) => r.manager?.name },
+        { header: 'Floor', value: (r) => r.floorLocation?.name },
+        { header: 'Desk', value: (r) => r.deskLocation?.name },
+        { header: 'Joined', value: (r) => dateOnly(r.joinedAt), type: 'date' },
+        { header: 'Contract ends', value: (r) => dateOnly(r.contractEndsAt), type: 'date' },
+        { header: 'Last day', value: (r) => dateOnly(r.leftAt), type: 'date' },
+      ],
+    });
+  }
+
+  /** CSV of the org tree (SCR-103), with the manager and what needs attention. */
+  async exportTreeCsv(q: TreeQuery, principal: Principal, res: Response): Promise<void> {
+    const tree = await this.tree(q, principal);
+    const name = new Map(tree.nodes.map((n) => [n.userId, n.name]));
+    const issue = new Map<string, string>();
+    for (const o of tree.orphans) issue.set(o.userId, o.reason === 'NO_MANAGER' ? 'No manager' : o.reason === 'MANAGER_INACTIVE' ? 'Manager is inactive' : 'Manager is missing');
+    for (const c of tree.cycles) for (const id of c) issue.set(id, 'In a reporting cycle');
+    await this.csv.respond(res, {
+      entity: 'org_tree',
+      fileName: 'org-tree',
+      filters: stripUndefined({ ...q }),
+      rows: tree.nodes,
+      columns: [
+        { header: 'Employee code', value: (r) => r.employeeCode },
+        { header: 'Name', value: (r) => r.name },
+        { header: 'Status', value: (r) => r.status },
+        { header: 'Manager', value: (r) => (r.managerId ? (name.get(r.managerId) ?? '') : '') },
+        { header: 'Attention', value: (r) => issue.get(r.userId) ?? '' },
+      ],
+    });
   }
 
   private async inScope(id: string, principal: Principal): Promise<EmpRow> {

@@ -160,6 +160,22 @@ describe('API conventions (e2e)', () => {
       expect(views[0].actor_id).toBe(userId);
     });
 
+    it('POST /audit/logs/export needs audit.export and a reason, returns a CSV and writes one audit.export row with the reason', async () => {
+      const audit = app.get(AuditService);
+      const prisma = app.get(PrismaService);
+      await prisma.runInTx(() => audit.record({ action: AuditAction.ASSET_CREATE, entityType: 'asset', after: { name: '=1+1' } }));
+      const post = (perms: string[], body: object) => http().post('/api/v1/audit/logs/export').set('Origin', ORIGIN).set('x-test-principal', as(perms)).send(body);
+      await post(['audit.read'], { reason: 'quarterly review of asset changes' }).expect(403);
+      await post(['audit.export', 'audit.read'], { reason: 'short' }).expect(400);
+      const r = await post(['audit.export', 'audit.read'], { action: 'asset.create', reason: 'quarterly review of asset changes' }).expect(200);
+      expect(r.headers['content-type']).toMatch(/text\/csv/);
+      expect(r.text).toContain('asset.create');
+      const rows = await auditRows();
+      const exp = rows.filter((x) => x.action === 'audit.export');
+      expect(exp).toHaveLength(1);
+      expect(exp[0].after).toMatchObject({ rowCount: 1, filters: { action: 'asset.create' } });
+    });
+
     it('audit.read.financial alone sees only financial entities and no ip or request id', async () => {
       const audit = app.get(AuditService);
       const prisma = app.get(PrismaService);
