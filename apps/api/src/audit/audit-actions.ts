@@ -70,7 +70,10 @@ const CATALOGUE = [
   ['assetaudit.scan', 'N'],
   ['assetaudit.close', 'N'],
   // Requests, approvals and delegation
+  ['request.create', 'N'],
+  ['request.update', 'N'],
   ['request.submit', 'N'],
+  ['request.comment', 'N'],
   ['request.cancel', 'C'], // Y when cancelled by a fulfiller from IN_FULFILMENT
   ['request.fulfil', 'N'],
   ['request.estimate.update', 'Y'],
