@@ -12,6 +12,7 @@ import { MasterModule } from './master/master.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RbacModule } from './rbac/rbac.module';
 import { SettingsModule } from './settings/settings.module';
+import { StockModule } from './stock/stock.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -41,6 +42,7 @@ import { UsersModule } from './users/users.module';
     HealthModule,
     MasterModule,
     AssetsModule,
+    StockModule,
   ],
 })
 export class AppModule {}
