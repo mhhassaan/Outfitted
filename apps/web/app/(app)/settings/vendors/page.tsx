@@ -41,7 +41,7 @@ export default function VendorsPage() {
     { key: 'phone', header: 'Phone', cell: (r) => (r.phone ? <span className="tnum">{r.phone}</span> : <span className="text-fg-subtle">—</span>) },
     { key: 'email', header: 'Email', cell: (r) => <span className="block max-w-56 truncate">{r.email ?? <span className="text-fg-subtle">—</span>}</span> },
     { key: 'terms', header: 'Payment terms', cell: (r) => r.paymentTerms ?? <span className="text-fg-subtle">—</span> },
-    { key: 'status', header: 'Status', hideOnCard: !0, cell: (r) => (r.archivedAt ? <Badge>Archived</Badge> : null) },
+    { key: 'status', header: 'Status', hideOnCard: !0, cell: (r) => (r.archivedAt ? <Badge>Archived</Badge> : <Badge tone="success">Active</Badge>) },
   ];
   return (
     <>

@@ -61,7 +61,7 @@ export function AttachmentsPanel({
     onError: (e) => notify.error(e),
   });
 
-  const items = q.data?.items ?? [];
+  const items = q.data ?? [];
   const full = items.length >= maxPerOwner;
 
   const pick = (files: FileList | null) => {

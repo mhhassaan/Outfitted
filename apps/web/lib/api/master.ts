@@ -255,7 +255,7 @@ export interface Attachment {
   createdAt: string;
 }
 export const attachmentsApi = {
-  list: (ownerType: string, ownerId: string) => api.get<Page<Attachment>>('/attachments', { 'filter[ownerType]': ownerType, 'filter[ownerId]': ownerId, pageSize: 100 }),
+  list: (ownerType: string, ownerId: string) => api.get<Attachment[]>('/attachments', { 'filter[ownerType]': ownerType, 'filter[ownerId]': ownerId, pageSize: 100 }),
   upload: (ownerType: string, ownerId: string, file: File, kind: AttachmentKind) => {
     const fd = new FormData();
     fd.append('ownerType', ownerType);

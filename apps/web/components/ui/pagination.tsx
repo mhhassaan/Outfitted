@@ -30,7 +30,7 @@ export function Pagination({
         {onPageSizeChange && (
           <Select
             aria-label="Rows per page"
-            className="h-7 w-[5.5rem]"
+            className="w-[7rem]"
             value={String(pageSize)}
             onValueChange={(v) => v && onPageSizeChange(Number(v))}
             options={PAGE_SIZES.map((s) => ({ value: String(s), label: `${s} / page` }))}
