@@ -14,6 +14,7 @@ import { StockJobsService } from '../src/stock/stock-jobs.service';
 import { StockAdjustmentApprovalHandler } from '../src/stock/stock-adjustment-approval.handler';
 import { ORIGIN, ownerClient } from './helpers';
 import { Person, createRbacApp, freshRbacWorld, person } from './rbac-helpers';
+import { setSetting } from './requests-helpers';
 
 process.env.ATTACHMENT_DIR = mkdtempSync(join(tmpdir(), 'stock-attach-'));
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
@@ -57,6 +58,12 @@ describe('consumable stock (integration, SRS 3.8)', () => {
     sa = await person(app, owner, roles, ['SYSTEM_ADMIN'], 'Sysadmin');
     emp = await person(app, owner, roles, ['EMPLOYEE'], 'Eli Employee');
     itm = await person(app, owner, roles, ['IT_ASSET_MANAGER'], 'Ivy IT');
+
+    // The shared approval engine decides adjustments over the limits: one step, the Finance person; the fallback is the same person.
+    await setSetting(app, 'approver.fallback', fin.user.id);
+    await owner.approvalRule.create({
+      data: { name: 'Stock adjustment', subject: 'STOCK_ADJUSTMENT', priority: 100, approvalRuleStepsByRule: { create: [{ stepOrder: 1, approverType: 'USER', userId: fin.user.id }] } },
+    });
 
     const ins = async (sql: string) => (await q<{ id: string }>(sql))[0].id;
     const cat = await ins(`INSERT INTO categories (name, kind) VALUES ('Consumables','CONSUMABLE') RETURNING id::text AS id`);
@@ -411,7 +418,7 @@ describe('consumable stock (integration, SRS 3.8)', () => {
       const adj = (await store.c.post('/stock/adjustments', { stockLocationId: sl.store, itemModelId: item.tea, delta: '30', reasonCode: 'RECEIPT_ERROR', note: 'Delivery note said 30 more' })).body;
       expect(adj.status).toBe('PENDING_APPROVAL');
       const before = await level(item.tea, sl.store);
-      const rej = await store2.c.post(`/stock/adjustments/${adj.id}/decision`, { decision: 'REJECT', comment: 'No delivery note was found' });
+      const rej = await fin.c.post(`/stock/adjustments/${adj.id}/decision`, { decision: 'REJECT', comment: 'No delivery note was found' });
       expect(rej.status).toBe(200);
       expect(rej.body.status).toBe('REJECTED');
       expect(rej.body.rejectionReason).toBe('No delivery note was found');
@@ -464,20 +471,26 @@ describe('consumable stock (integration, SRS 3.8)', () => {
       expect((await emp.c.get(`/attachments?filter[ownerType]=STOCK_ADJUSTMENT&filter[ownerId]=${id}`)).status).toBe(404);
     });
 
-    it('the decision endpoint steps aside when an approval chain exists, and the handler applies or rejects for the engine', async () => {
+    it('saves a chain with the shared engine, decides it through the endpoint and through /approvals, and refuses the requester', async () => {
       const handler = app.get(StockAdjustmentApprovalHandler);
       const a = (await store.c.post('/stock/adjustments', { stockLocationId: sl.store, itemModelId: item.pens, delta: '-14', reasonCode: 'WASTAGE', note: 'Rain came through the window' })).body;
       const b = (await store.c.post('/stock/adjustments', { stockLocationId: sl.store, itemModelId: item.pens, delta: '-13', reasonCode: 'WASTAGE', note: 'Another leak above the shelf' })).body;
       expect([a.status, b.status]).toEqual(['PENDING_APPROVAL', 'PENDING_APPROVAL']);
-      const step = await owner.approval.create({ data: { subjectType: 'STOCK_ADJUSTMENT', subjectId: a.id, stepOrder: 1, approverType: 'USER', approverId: fin.user.id, status: 'PENDING' } });
-      const blocked = await fin.c.post(`/stock/adjustments/${a.id}/decision`, { decision: 'APPROVE' });
-      expect(blocked.status).toBe(409);
       expect((await store.c.get(`/stock/adjustments/${a.id}`)).body.approvalChain).toBe(true);
+      const steps = await owner.approval.findMany({ where: { subjectType: 'STOCK_ADJUSTMENT', subjectId: a.id } });
+      expect(steps).toHaveLength(1);
+      expect(steps[0].approverId).toBe(fin.user.id);
+      // the requester cannot decide through either door
+      expect((await store.c.post(`/stock/adjustments/${a.id}/decision`, { decision: 'APPROVE' })).status).toBe(403);
       const before = Number(await level(item.pens, sl.store));
-      await asUser(fin.user.id, () => handler.onApproved(a.id, { approvalId: step.id, deciderId: fin.user.id, comment: 'Approved by the chain' }));
+      // Finance approves through the approvals inbox: the engine calls the handler and the movement carries the step id
+      const ok = await fin.c.post(`/approvals/${steps[0].id}/approve`, { comment: 'Approved by the chain' });
+      expect(ok.status).toBe(200);
       expect(Number(await level(item.pens, sl.store))).toBe(before - 14);
-      expect(await n(`SELECT COUNT(*)::bigint AS n FROM stock_movements WHERE stock_adjustment_id='${a.id}' AND approval_id='${step.id}'`)).toBe(1);
-      await asUser(fin.user.id, () => handler.onRejected(b.id, { deciderId: fin.user.id, comment: 'The chain rejected this one' }));
+      expect(await n(`SELECT COUNT(*)::bigint AS n FROM stock_movements WHERE stock_adjustment_id='${a.id}' AND approval_id='${steps[0].id}'`)).toBe(1);
+      // and rejects the other one through the stock endpoint, which decides the current step
+      const rej = await fin.c.post(`/stock/adjustments/${b.id}/decision`, { decision: 'REJECT', comment: 'The chain rejected this one' });
+      expect(rej.status).toBe(200);
       expect((await store.c.get(`/stock/adjustments/${b.id}`)).body.status).toBe('REJECTED');
       expect((await asUser(fin.user.id, () => handler.describe(a.id))).requesterId).toBe(store.user.id);
       await expect(asUser(fin.user.id, () => handler.onApproved(a.id, { deciderId: fin.user.id }))).rejects.toMatchObject({ code: 'INVALID_TRANSITION' });

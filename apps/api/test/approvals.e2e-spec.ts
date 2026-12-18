@@ -405,13 +405,22 @@ describe('approvals: chain, delegation, escalation, executive decision, override
       expect(await auditActions(owner, req.id)).toContain('request.estimate.update');
     });
 
-    it('answers 503 for a consumable line while the stock module is unbound', async () => {
-      const req = await raise(w.emp, { requestTypeId: w.types.CONSUMABLE, lines: [line(w.cat.headset.id, 1)] });
+    it('issues a consumable line from stock when fulfilled and refuses when the store cannot cover it', async () => {
+      const cat = await owner.category.create({ data: { name: 'Stationery (test)', kind: 'CONSUMABLE' } });
+      const pens = await owner.itemModel.create({ data: { categoryId: cat.id, name: 'Gel pens', unit: 'box', isSerialised: false, defaultUnitCost: '120' } });
+      const req = await raise(w.emp, { requestTypeId: w.types.CONSUMABLE, lines: [line(pens.id, 2)] });
       await w.lead.c.post(`/approvals/${req.approvals[0].id}/approve`, {});
       const loc = await owner.stockLocation.create({ data: { name: 'Main store', kind: 'STORE' } });
-      const res = await w.store.c.post(`/requests/${req.id}/fulfil`, { lines: [{ lineId: req.lines[0].id, quantity: 1, stockLocationId: loc.id }] });
-      expect(res.status).toBe(503);
-      expect(res.body.code).toBe('UNAVAILABLE');
+      const short = await w.store.c.post(`/requests/${req.id}/fulfil`, { lines: [{ lineId: req.lines[0].id, quantity: 2, stockLocationId: loc.id }] });
+      expect(short.status).toBe(409);
+      expect(short.body.code).toBe('INSUFFICIENT_STOCK');
+      await owner.stockLevel.create({ data: { itemModelId: pens.id, stockLocationId: loc.id, quantity: 5 } });
+      const ok = await w.store.c.post(`/requests/${req.id}/fulfil`, { lines: [{ lineId: req.lines[0].id, quantity: 2, stockLocationId: loc.id }] });
+      expect(ok.status).toBe(200);
+      expect(ok.body.status).toBe('COMPLETED');
+      const lvl = await owner.stockLevel.findFirstOrThrow({ where: { itemModelId: pens.id, stockLocationId: loc.id } });
+      expect(Number(lvl.quantity)).toBe(3);
+      expect(await owner.stockMovement.count({ where: { requestId: req.id, type: 'ISSUE' } })).toBe(1);
     });
   });
 

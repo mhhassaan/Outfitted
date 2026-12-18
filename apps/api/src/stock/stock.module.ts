@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+import { ApprovalsModule } from '../approvals/approvals.module';
 import { MasterModule } from '../master/master.module';
+import { STOCK_ISSUE_IMPLEMENTATION } from '../requests/request-ports';
 import { CsvExportService } from '../master/csv/csv-export.service';
-import { DirectStockApprovalPort } from './direct-stock-approval.port';
+import { EngineStockApprovalPort, StockAdjustmentSubject, StockIssueAdapter } from './stock-approval-wiring';
 import { StockAdjustmentApprovalHandler } from './stock-adjustment-approval.handler';
 import { StockAdjustmentsService } from './stock-adjustments.service';
 import { StockAdjustmentAttachmentOwner } from './stock-attachment-owner';
@@ -26,7 +28,7 @@ import { StockJobsController, StockReportsController } from './stock-reports.con
  * STOCK_ADJUSTMENT (see stock-approval.port.ts). Override STOCK_APPROVAL_PORT in the importing module.
  */
 @Module({
-  imports: [MasterModule],
+  imports: [MasterModule, ApprovalsModule],
   controllers: [StockLocationsController, StockController, StockReportsController, StockJobsController],
   providers: [
     CsvExportService,
@@ -41,8 +43,22 @@ import { StockJobsController, StockReportsController } from './stock-reports.con
     StockJobsService,
     StockAdjustmentAttachmentOwner,
     { provide: STOCK_ISSUE_PORT, useExisting: StockIssueService },
-    { provide: STOCK_APPROVAL_PORT, useClass: DirectStockApprovalPort },
+    StockAdjustmentSubject,
+    StockIssueAdapter,
+    { provide: STOCK_ISSUE_IMPLEMENTATION, useExisting: StockIssueAdapter },
+    { provide: STOCK_APPROVAL_PORT, useClass: EngineStockApprovalPort },
   ],
-  exports: [StockIssueService, StockCountsService, StockLedgerService, StockAdjustmentsService, StockAdjustmentApprovalHandler, StockJobsService, StockNotifier, STOCK_ISSUE_PORT, STOCK_APPROVAL_PORT],
+  exports: [
+    StockIssueService,
+    StockCountsService,
+    StockLedgerService,
+    StockAdjustmentsService,
+    StockAdjustmentApprovalHandler,
+    StockJobsService,
+    StockNotifier,
+    STOCK_ISSUE_PORT,
+    STOCK_ISSUE_IMPLEMENTATION,
+    STOCK_APPROVAL_PORT,
+  ],
 })
 export class StockModule {}

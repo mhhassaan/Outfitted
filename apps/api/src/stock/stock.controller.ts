@@ -197,7 +197,7 @@ export class StockController {
   @HttpCode(200)
   @RequirePermission(StockPerm.APPROVE)
   @Audited(AuditAction.STOCK_ADJUST_APPLY)
-  @ApiOperation({ summary: 'Approve (movement written, level re-checked) or reject a pending adjustment that has no approval chain' })
+  @ApiOperation({ summary: 'Approve (movement written, level re-checked) or reject a pending adjustment; with a saved chain it decides the current step' })
   @ApiOkResponse({ description: 'The StockAdjustment' })
   @ApiErrorResponses(400, 401, 403, 404, 409)
   decide(@Param('id', ParseUUIDPipe) id: string, @Body() body: DecisionBody, @CurrentPrincipal() principal: Principal) {

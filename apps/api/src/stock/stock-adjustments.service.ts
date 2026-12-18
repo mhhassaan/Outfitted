@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AdjustmentReason, Prisma, StockMovementType } from '@prisma/client';
 import { AuditAction } from '../audit/audit-actions';
+import { ApprovalEngine } from '../approvals/approval-engine.service';
 import { AuditService } from '../audit/audit.service';
 import { ApiError } from '../common/api-error';
 import { ClockService } from '../common/clock.service';
@@ -87,6 +88,7 @@ export class StockAdjustmentsService {
     private readonly settings: SettingsService,
     private readonly ledger: StockLedgerService,
     @Inject(STOCK_APPROVAL_PORT) private readonly approvals: StockApprovalPort,
+    private readonly engine: ApprovalEngine,
   ) {}
 
   private get db() {
@@ -278,12 +280,19 @@ export class StockAdjustmentsService {
   // ---- decide ------------------------------------------------------------------------------------------------------
 
   /** POST /stock/adjustments/{id}/decision: direct decision when no approval chain exists for the adjustment. */
-  async decide(id: string, body: DecisionBody, principal: Pick<Principal, 'userId'>) {
+  async decide(id: string, body: DecisionBody, principal: Principal) {
     return this.prisma.runInTx(async () => {
       const a = await this.load(id);
       if (a.status !== 'PENDING_APPROVAL') throw new ApiError('INVALID_TRANSITION', `The adjustment is ${a.status} and cannot be decided`, { status: a.status });
-      if ((await this.db.approval.count({ where: { subjectType: 'STOCK_ADJUSTMENT', subjectId: id } })) > 0) {
-        throw ApiError.conflict('This adjustment has an approval chain: decide it through the approvals', { subjectType: 'STOCK_ADJUSTMENT', subjectId: id });
+      // With a saved chain the shared engine decides: this endpoint decides the current step for the caller.
+      const step = await this.db.approval.findFirst({
+        where: { subjectType: 'STOCK_ADJUSTMENT', subjectId: id, status: { in: ['PENDING', 'ESCALATED'] } },
+        orderBy: [{ stepOrder: 'asc' }, { attempt: 'desc' }],
+        select: { id: true },
+      });
+      if (step) {
+        await this.engine.decide(step.id, body.decision, { comment: body.comment ?? null }, principal);
+        return this.get(id);
       }
       if (a.requestedById === principal.userId) {
         throw new ApiError('SELF_APPROVAL', 'The person who requested an adjustment cannot decide it', { requestedById: a.requestedById }).withDenied({
