@@ -108,7 +108,14 @@ export class LoanJobsService {
           });
           await this.db.jobRun.update({
             where: { id: run.id },
-            data: { status: 'SUCCESS', finishedAt: this.clock.now(), itemsProcessed: out.processed, itemsCreated: out.created, itemsSkipped: out.skipped, details: (out.details ?? undefined) as never },
+            data: {
+              status: 'SUCCESS',
+              finishedAt: this.clock.now(),
+              itemsProcessed: out.processed,
+              itemsCreated: out.created,
+              itemsSkipped: out.skipped,
+              details: (out.details ?? undefined) as never,
+            },
           });
           return { jobRunId: run.id, jobName: name, status: 'SUCCESS' as const, itemsProcessed: out.processed, itemsCreated: out.created, itemsSkipped: out.skipped, asOf, details: out.details };
         } catch (e) {
@@ -187,12 +194,36 @@ export class LoanJobsService {
           const what = `${l.asset.tag} (${l.asset.itemModel.name})`;
           const link = '/loans';
           if (action === 'BORROWER') {
-            created += await this.notifier.send([l.borrowerId], { type: 'LOAN_OVERDUE', title: 'Your loan is overdue', message: `${what} was due on ${due}. Please return it to IT today.`, link: '/my/items?tab=loans', entityType: 'loan', entityId: l.id, dedupeKey: `LOAN_OVERDUE:${l.id}:${rung.rung}` });
+            created += await this.notifier.send([l.borrowerId], {
+              type: 'LOAN_OVERDUE',
+              title: 'Your loan is overdue',
+              message: `${what} was due on ${due}. Please return it to IT today.`,
+              link: '/my/items?tab=loans',
+              entityType: 'loan',
+              entityId: l.id,
+              dedupeKey: `LOAN_OVERDUE:${l.id}:${rung.rung}`,
+            });
           } else if (action === 'MANAGER') {
             if (l.borrower.managerId)
-              created += await this.notifier.send([l.borrower.managerId], { type: 'LOAN_OVERDUE_MANAGER', title: `${l.borrower.name}'s loan is overdue`, message: `${what} borrowed by ${l.borrower.name} was due on ${due} (${days} working days ago).`, link, entityType: 'loan', entityId: l.id, dedupeKey: `LOAN_OVERDUE_MANAGER:${l.id}:${rung.rung}` });
+              created += await this.notifier.send([l.borrower.managerId], {
+                type: 'LOAN_OVERDUE_MANAGER',
+                title: `${l.borrower.name}'s loan is overdue`,
+                message: `${what} borrowed by ${l.borrower.name} was due on ${due} (${days} working days ago).`,
+                link,
+                entityType: 'loan',
+                entityId: l.id,
+                dedupeKey: `LOAN_OVERDUE_MANAGER:${l.id}:${rung.rung}`,
+              });
           } else if (action === 'ADMIN') {
-            created += await this.notifier.send(await this.notifier.holdersOfRole('ADMIN_STORE'), { type: 'LOAN_OVERDUE_ADMIN', title: 'A pool loan is long overdue', message: `${what} borrowed by ${l.borrower.name} was due on ${due} (${days} working days ago).`, link, entityType: 'loan', entityId: l.id, dedupeKey: `LOAN_OVERDUE_ADMIN:${l.id}:${rung.rung}` });
+            created += await this.notifier.send(await this.notifier.holdersOfRole('ADMIN_STORE'), {
+              type: 'LOAN_OVERDUE_ADMIN',
+              title: 'A pool loan is long overdue',
+              message: `${what} borrowed by ${l.borrower.name} was due on ${due} (${days} working days ago).`,
+              link,
+              entityType: 'loan',
+              entityId: l.id,
+              dedupeKey: `LOAN_OVERDUE_ADMIN:${l.id}:${rung.rung}`,
+            });
           } else {
             if (await this.loans.flagLost(l.id, `Not returned ${days} working days after the due date ${due}`, null, {}, 'ladder')) flagged += 1;
           }

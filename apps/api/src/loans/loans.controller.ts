@@ -12,8 +12,15 @@ import { LoanPerm } from './loans-permissions';
 import { CancelReservationBody, CheckoutBody, CreateReservationBody, ExtendBody, FulfilReservationBody, MarkLostBody, RecordLoanWipeBody, ResolveLostBody, ReturnLoanBody } from './loans.dto';
 import { LoansService } from './loans.service';
 
-const filters = (...names: string[]) => (target: object, key: string | symbol, d: PropertyDescriptor) =>
-  [ApiQuery({ name: 'page', required: false }), ApiQuery({ name: 'pageSize', required: false }), ApiQuery({ name: 'sort', required: false }), ...names.map((n) => ApiQuery({ name: `filter[${n}]`, required: false }))].forEach((f) => f(target, key, d));
+const filters =
+  (...names: string[]) =>
+  (target: object, key: string | symbol, d: PropertyDescriptor) =>
+    [
+      ApiQuery({ name: 'page', required: false }),
+      ApiQuery({ name: 'pageSize', required: false }),
+      ApiQuery({ name: 'sort', required: false }),
+      ...names.map((n) => ApiQuery({ name: `filter[${n}]`, required: false })),
+    ].forEach((f) => f(target, key, d));
 
 @ApiTags('loans')
 @ApiCookieAuth()
@@ -24,7 +31,7 @@ export class LoansController {
   @Get()
   @RequirePermission(LoanPerm.MANAGE, LoanPerm.READ)
   @filters('status', 'borrowerId', 'itemModelId', 'assetId', 'overdue', 'lossReviewPending')
-  @ApiOperation({ summary: 'Loans: all of them for loans.manage, the signed-in borrower\'s own (or team) with assets.read' })
+  @ApiOperation({ summary: "Loans: all of them for loans.manage, the signed-in borrower's own (or team) with assets.read" })
   @ApiErrorResponses(400, 401, 403)
   list(@Query() raw: Record<string, unknown>, @CurrentPrincipal() p: Principal) {
     return this.loans.list(flatQuery(raw), p);

@@ -67,7 +67,10 @@ export class CancelReservationBody {
 
 export class FulfilReservationBody {
   @ApiProperty({ description: 'The pool asset handed over. For an OFFERED reservation it must be the asset held for the borrower.' }) @IsUUID() assetId!: string;
-  @ApiPropertyOptional({ enum: CONDITIONS, description: 'Condition at handover. Defaults to the last recorded condition of the asset.' }) @IsOptional() @IsIn(CONDITIONS) conditionOut?: (typeof CONDITIONS)[number];
+  @ApiPropertyOptional({ enum: CONDITIONS, description: 'Condition at handover. Defaults to the last recorded condition of the asset.' })
+  @IsOptional()
+  @IsIn(CONDITIONS)
+  conditionOut?: (typeof CONDITIONS)[number];
   @ApiPropertyOptional({ maxLength: 1000 }) @IsOptional() @IsString() @MaxLength(1000) note?: string;
 }
 

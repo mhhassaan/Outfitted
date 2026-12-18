@@ -27,7 +27,11 @@ export class LoanRulesService {
     const overdue = await this.db.loan.findFirst({
       where: {
         borrowerId: userId,
-        OR: [{ status: 'OVERDUE' }, { status: { in: ['ACTIVE', 'EXTENDED'] }, dueAt: { lt: new Date(`${today}T00:00:00Z`) } }, { status: 'LOST', lostConfirmedAt: null, asset: { lossReviewPending: true } }],
+        OR: [
+          { status: 'OVERDUE' },
+          { status: { in: ['ACTIVE', 'EXTENDED'] }, dueAt: { lt: new Date(`${today}T00:00:00Z`) } },
+          { status: 'LOST', lostConfirmedAt: null, asset: { lossReviewPending: true } },
+        ],
       },
       select: { id: true, asset: { select: { tag: true } } },
     });

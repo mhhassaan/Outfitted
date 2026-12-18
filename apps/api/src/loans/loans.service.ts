@@ -104,12 +104,20 @@ export class LoansService {
     if (uuid('assetId')) and.push({ assetId: uuid('assetId') });
     if (uuid('itemModelId')) and.push({ asset: { itemModelId: uuid('itemModelId') } });
     if (str('overdue') === 'true')
-      and.push({ OR: [{ status: 'OVERDUE' }, { status: { in: ['ACTIVE', 'EXTENDED'] }, dueAt: { lt: new Date(`${today}T00:00:00Z`) } }, { status: 'LOST', lostConfirmedAt: null, asset: { lossReviewPending: true } }] });
+      and.push({
+        OR: [
+          { status: 'OVERDUE' },
+          { status: { in: ['ACTIVE', 'EXTENDED'] }, dueAt: { lt: new Date(`${today}T00:00:00Z`) } },
+          { status: 'LOST', lostConfirmedAt: null, asset: { lossReviewPending: true } },
+        ],
+      });
     if (str('lossReviewPending') === 'true') and.push({ status: 'LOST', lostConfirmedAt: null, asset: { lossReviewPending: true } });
     if (str('stage') === 'LIVE') and.push({ status: { in: [...LIVE_LOAN_STATUSES] } });
     if (q.q) and.push({ OR: [{ asset: { tag: { contains: q.q, mode: 'insensitive' } } }, { borrower: { name: { contains: q.q, mode: 'insensitive' } } }] });
-    const orderBy = q.sort ? SORTS[q.sort] : undefined;
-    if (q.sort && !orderBy) throw new ApiError('INVALID_FILTER', `Cannot sort by ${q.sort}`, { field: 'sort', allowed: Object.keys(SORTS) });
+    // `sort=dueAt:asc` (the web list state) or `sort=-dueAt`
+    const sortKey = q.sort ? (q.sort.includes(':') ? (q.sort.endsWith(':desc') ? `-${q.sort.split(':')[0]}` : q.sort.split(':')[0]) : q.sort) : undefined;
+    const orderBy = sortKey ? SORTS[sortKey] : undefined;
+    if (q.sort && !orderBy) throw new ApiError('INVALID_FILTER', `Cannot sort by ${q.sort}`, { field: 'sort', allowed: ['dueAt', 'loanedAt'] });
     const where = { AND: and };
     const [total, rows, cal] = await Promise.all([
       this.db.loan.count({ where }),
@@ -148,11 +156,36 @@ export class LoansService {
     });
     const waiting = await this.db.loanReservation.groupBy({ by: ['itemModelId'], where: { status: 'WAITING' }, _count: { _all: true } });
     const queued = new Map(waiting.map((w) => [w.itemModelId, w._count._all]));
-    const models = new Map<string, { itemModelId: string; name: string; manufacturer: string | null; category: string; total: number; available: number; held: number; onLoan: number; inRepair: number; waiting: number; availableAssets: { id: string; tag: string; condition: string }[] }>();
+    const models = new Map<
+      string,
+      {
+        itemModelId: string;
+        name: string;
+        manufacturer: string | null;
+        category: string;
+        total: number;
+        available: number;
+        held: number;
+        onLoan: number;
+        inRepair: number;
+        waiting: number;
+        availableAssets: { id: string; tag: string; condition: string }[];
+      }
+    >();
     for (const a of assets) {
-      const m =
-        models.get(a.itemModelId) ??
-        { itemModelId: a.itemModelId, name: a.itemModel.name, manufacturer: a.itemModel.manufacturer, category: a.itemModel.category.name, total: 0, available: 0, held: 0, onLoan: 0, inRepair: 0, waiting: queued.get(a.itemModelId) ?? 0, availableAssets: [] };
+      const m = models.get(a.itemModelId) ?? {
+        itemModelId: a.itemModelId,
+        name: a.itemModel.name,
+        manufacturer: a.itemModel.manufacturer,
+        category: a.itemModel.category.name,
+        total: 0,
+        available: 0,
+        held: 0,
+        onLoan: 0,
+        inRepair: 0,
+        waiting: queued.get(a.itemModelId) ?? 0,
+        availableAssets: [],
+      };
       models.set(a.itemModelId, m);
       m.total += 1;
       const live = a.loansByAsset[0];
@@ -197,17 +230,31 @@ export class LoansService {
       if (!asset.isLoanPool) throw this.denied(ApiError.businessRule('BR-029', 'Only a shared pool asset can be loaned'), asset.id, input);
       const live = await this.db.loan.findFirst({ where: { assetId: asset.id, status: { in: [...LIVE_LOAN_STATUSES] } }, include: { borrower: { select: { id: true, name: true } } } });
       if (live && !(live.status === 'RESERVED' && live.borrowerId === dto.borrowerId)) {
-        throw this.denied(ApiError.conflict(`The asset is already ${live.status === 'RESERVED' ? 'held for' : 'on loan to'} ${live.borrower.name}`, { holder: live.borrower.name, holderId: live.borrower.id, loanId: live.id, status: live.status }), asset.id, input);
+        throw this.denied(
+          ApiError.conflict(`The asset is already ${live.status === 'RESERVED' ? 'held for' : 'on loan to'} ${live.borrower.name}`, {
+            holder: live.borrower.name,
+            holderId: live.borrower.id,
+            loanId: live.id,
+            status: live.status,
+          }),
+          asset.id,
+          input,
+        );
       }
       if (asset.disposalPending) throw this.denied(new ApiError('DISPOSAL_PENDING', 'The asset has a pending disposal and cannot be loaned', { disposalId: asset.pendingDisposalId }), asset.id, input);
       if (asset.status !== 'IN_STOCK')
-        throw this.denied(new ApiError('INVALID_TRANSITION', `Only an IN_STOCK asset can be loaned (it is ${asset.status})`, { from: asset.status, to: 'ON_LOAN', allowed: ['IN_STOCK'] }), asset.id, input);
+        throw this.denied(
+          new ApiError('INVALID_TRANSITION', `Only an IN_STOCK asset can be loaned (it is ${asset.status})`, { from: asset.status, to: 'ON_LOAN', allowed: ['IN_STOCK'] }),
+          asset.id,
+          input,
+        );
       const open = await this.db.assignment.findFirst({ where: { assetId: asset.id, returnedAt: null }, select: { id: true } });
       if (open) throw this.denied(ApiError.conflict('The asset has an open assignment and cannot be loaned', { assignmentId: open.id }), asset.id, input);
       const borrower = await this.db.user.findUnique({ where: { id: dto.borrowerId }, select: { id: true, name: true, status: true } });
       if (!borrower) throw ApiError.validation([{ field: 'borrowerId', message: 'user not found' }]);
       if (borrower.status === 'INACTIVE') throw this.denied(ApiError.conflict(`${borrower.name} is inactive and cannot borrow`, { userId: borrower.id, status: borrower.status }), asset.id, input);
-      if (dto.requestId && !(await this.db.request.findUnique({ where: { id: dto.requestId }, select: { id: true } }))) throw ApiError.validation([{ field: 'requestId', message: 'request not found' }]);
+      if (dto.requestId && !(await this.db.request.findUnique({ where: { id: dto.requestId }, select: { id: true } })))
+        throw ApiError.validation([{ field: 'requestId', message: 'request not found' }]);
       await this.rules.assertNoOverdue(borrower.id, today);
       await this.rules.assertUnderLimit(borrower.id);
       await this.rules.assertWiped(asset.id, asset.itemModel.category.requiresDataWipe);
@@ -271,7 +318,10 @@ export class LoansService {
     await this.life.setStatus(asset, 'ON_LOAN', { reason: o.note ?? (o.collected ? 'Reservation collected' : 'Loan checkout'), actorId: actor, data, refType: 'loan', refId: loanId });
     await this.life.history({ assetId: asset.id, eventType: 'HOLDER_CHANGE', fromHolderId: null, toHolderId: o.borrowerId, reason: o.note ?? 'Loan checkout', refType: 'loan', refId: loanId }, actor);
     if (o.conditionOut !== asset.condition)
-      await this.life.history({ assetId: asset.id, eventType: 'CONDITION_CHANGE', fromCondition: asset.condition, toCondition: o.conditionOut, reason: 'Condition out', refType: 'loan', refId: loanId }, actor);
+      await this.life.history(
+        { assetId: asset.id, eventType: 'CONDITION_CHANGE', fromCondition: asset.condition, toCondition: o.conditionOut, reason: 'Condition out', refType: 'loan', refId: loanId },
+        actor,
+      );
     await this.notifier.send([o.borrowerId], {
       type: 'ASSET_ASSIGNED',
       title: 'You have a pool laptop on loan',
@@ -293,14 +343,18 @@ export class LoansService {
   async fulfilReservation(reservationId: string, dto: FulfilReservationBody, principal: Principal) {
     const r = await this.db.loanReservation.findUnique({ where: { id: reservationId }, select: { id: true, status: true, userId: true, itemModelId: true, requestId: true } });
     if (!r) throw ApiError.notFound('Reservation');
-    if (r.status !== 'OFFERED' && r.status !== 'WAITING') throw new ApiError('INVALID_TRANSITION', `A ${r.status} reservation cannot be fulfilled`, { from: r.status, allowed: ['OFFERED', 'WAITING'] });
+    if (r.status !== 'OFFERED' && r.status !== 'WAITING')
+      throw new ApiError('INVALID_TRANSITION', `A ${r.status} reservation cannot be fulfilled`, { from: r.status, allowed: ['OFFERED', 'WAITING'] });
     const asset = await this.db.asset.findUnique({ where: { id: dto.assetId }, select: { itemModelId: true, condition: true } });
     if (!asset) throw ApiError.validation([{ field: 'assetId', message: 'asset not found' }]);
     if (asset.itemModelId !== r.itemModelId) throw ApiError.conflict('The asset is not of the reserved item model', { itemModelId: r.itemModelId });
     if (r.status === 'WAITING') {
       const first = await this.db.loanReservation.findFirst({ where: { itemModelId: r.itemModelId, status: 'WAITING' }, orderBy: [{ queuedAt: 'asc' }, { id: 'asc' }], select: { id: true } });
       if (first && first.id !== r.id) throw ApiError.conflict('An earlier reservation for this item model is waiting first', { firstReservationId: first.id });
-      const view = await this.checkout({ assetId: dto.assetId, borrowerId: r.userId, conditionOut: dto.conditionOut ?? this.conditionOutOf(asset.condition), note: dto.note, requestId: r.requestId ?? undefined }, principal);
+      const view = await this.checkout(
+        { assetId: dto.assetId, borrowerId: r.userId, conditionOut: dto.conditionOut ?? this.conditionOutOf(asset.condition), note: dto.note, requestId: r.requestId ?? undefined },
+        principal,
+      );
       await this.prisma.runInTx(async () => {
         await this.db.loan.update({ where: { id: view.id }, data: { reservationId: r.id } });
         await this.db.loanReservation.update({ where: { id: r.id }, data: { status: 'FULFILLED' } });
@@ -340,7 +394,8 @@ export class LoansService {
       const due = dateOnly(l.dueAt) as string;
       if (due < today) throw ApiError.businessRule('BR-031', 'An overdue loan cannot be extended; return it', { dueAt: due });
       const max = await this.settings.get<number>('loan.maxExtensions');
-      if (l.extensionCount >= max) throw ApiError.conflict(`The loan was already extended ${l.extensionCount} time${l.extensionCount === 1 ? '' : 's'} (the limit is ${max})`, { extensionCount: l.extensionCount, max });
+      if (l.extensionCount >= max)
+        throw ApiError.conflict(`The loan was already extended ${l.extensionCount} time${l.extensionCount === 1 ? '' : 's'} (the limit is ${max})`, { extensionCount: l.extensionCount, max });
       const waiting = await this.db.loanReservation.count({ where: { itemModelId: l.asset.itemModelId, status: 'WAITING' } });
       if (waiting > 0) throw ApiError.businessRule('BR-031', 'Someone is waiting for this item model, so the loan cannot be extended', { waiting });
       const days = await this.settings.get<number>('loan.extensionWorkingDays');
@@ -366,7 +421,8 @@ export class LoansService {
     const damaged = lineStatus === 'RETURNED_DAMAGED' || (DAMAGED_CONDITIONS as readonly string[]).includes(dto.conditionIn);
     const errs: { field: string; message: string }[] = [];
     if (dto.conditionIn === 'MISSING_PARTS' && note.length < 10) errs.push({ field: 'note', message: 'a note is required when parts are missing (BR-050)' });
-    if (lineStatus === 'RETURNED_DAMAGED' && !(DAMAGED_CONDITIONS as readonly string[]).includes(dto.conditionIn)) errs.push({ field: 'conditionIn', message: 'RETURNED_DAMAGED needs the condition DAMAGED or MISSING_PARTS' });
+    if (lineStatus === 'RETURNED_DAMAGED' && !(DAMAGED_CONDITIONS as readonly string[]).includes(dto.conditionIn))
+      errs.push({ field: 'conditionIn', message: 'RETURNED_DAMAGED needs the condition DAMAGED or MISSING_PARTS' });
     if (errs.length) throw ApiError.validation(errs);
     const now = this.clock.now();
     const actor = this.actor(principal);
@@ -382,7 +438,8 @@ export class LoansService {
       const category = asset.itemModel.category;
       let wipe: { method: ReturnLoanBody['dataWipeMethod'] | null; by: string | null; at: Date | null } = { method: null, by: null, at: null };
       if (dto.dataWipeMethod) {
-        if (dto.dataWipeMethod === 'NOT_APPLICABLE' && category.requiresDataWipe) throw ApiError.businessRule('BR-216', 'NOT_APPLICABLE is allowed only for categories that hold no data', { category: category.name });
+        if (dto.dataWipeMethod === 'NOT_APPLICABLE' && category.requiresDataWipe)
+          throw ApiError.businessRule('BR-216', 'NOT_APPLICABLE is allowed only for categories that hold no data', { category: category.name });
         const wipedAt = dto.wipedAt ? new Date(dto.wipedAt) : now;
         if (Number.isNaN(wipedAt.getTime())) throw ApiError.validation([{ field: 'wipedAt', message: 'not a valid date' }]);
         if (dto.wipedById && !(await this.db.user.findUnique({ where: { id: dto.wipedById }, select: { id: true } }))) throw ApiError.validation([{ field: 'wipedById', message: 'user not found' }]);
@@ -426,7 +483,12 @@ export class LoansService {
           },
           select: { id: true, number: true },
         });
-        await this.life.audit.record({ action: AuditAction.TICKET_CREATE, entityType: 'ticket', entityId: ticket.id, after: { number: ticket.number, assetId: asset.id, tag: asset.tag, source: 'loan-return', loanId: id, condition: dto.conditionIn } });
+        await this.life.audit.record({
+          action: AuditAction.TICKET_CREATE,
+          entityType: 'ticket',
+          entityId: ticket.id,
+          after: { number: ticket.number, assetId: asset.id, tag: asset.tag, source: 'loan-return', loanId: id, condition: dto.conditionIn },
+        });
       }
       await this.notifier.send([l.borrowerId], {
         type: 'ASSET_RETURNED',
@@ -444,7 +506,16 @@ export class LoansService {
           entityId: id,
           reason: note || undefined,
           before: { status: l.status, borrowerId: l.borrowerId },
-          after: { status: 'RETURNED', tag: asset.tag, lineStatus, conditionIn: dto.conditionIn, assetStatus: target, dataWipeMethod: wipe.method ?? null, ticketNumber: ticket?.number ?? null, foundAfterLoss: lostPending },
+          after: {
+            status: 'RETURNED',
+            tag: asset.tag,
+            lineStatus,
+            conditionIn: dto.conditionIn,
+            assetStatus: target,
+            dataWipeMethod: wipe.method ?? null,
+            ticketNumber: ticket?.number ?? null,
+            foundAfterLoss: lostPending,
+          },
         });
       }
       const wiped = !category.requiresDataWipe || !!wipe.method;
@@ -463,7 +534,8 @@ export class LoansService {
       const l = await this.load(id);
       if (l.status !== 'RETURNED') throw ApiError.conflict('A wipe is recorded on a returned loan only');
       if (l.dataWipeMethod) throw ApiError.conflict('A wipe is already recorded', { dataWipeMethod: l.dataWipeMethod });
-      if (dto.dataWipeMethod === 'NOT_APPLICABLE' && asset.itemModel.category.requiresDataWipe) throw ApiError.businessRule('BR-216', 'NOT_APPLICABLE is allowed only for categories that hold no data');
+      if (dto.dataWipeMethod === 'NOT_APPLICABLE' && asset.itemModel.category.requiresDataWipe)
+        throw ApiError.businessRule('BR-216', 'NOT_APPLICABLE is allowed only for categories that hold no data');
       const wipedAt = dto.wipedAt ? new Date(dto.wipedAt) : this.clock.now();
       if (Number.isNaN(wipedAt.getTime())) throw ApiError.validation([{ field: 'wipedAt', message: 'not a valid date' }]);
       const by = dto.wipedById ?? this.actor(principal);
@@ -501,7 +573,10 @@ export class LoansService {
         throw new ApiError('INVALID_TRANSITION', `A ${l.status} loan cannot be marked lost`, { from: l.status, to: 'LOST', allowed: ['ACTIVE', 'EXTENDED', 'OVERDUE'] });
       await this.db.loan.update({ where: { id }, data: { status: 'LOST' } });
       await this.db.asset.update({ where: { id: asset.id }, data: { lossReviewPending: true, statusChangedAt: now, version: { increment: 1 } } });
-      await this.life.history({ assetId: asset.id, eventType: 'STATUS_CHANGE', fromStatus: asset.status, toStatus: asset.status, reason: `Loan lost, pending review: ${reason}`, refType: 'loan', refId: id }, this.life.actorId(principal));
+      await this.life.history(
+        { assetId: asset.id, eventType: 'STATUS_CHANGE', fromStatus: asset.status, toStatus: asset.status, reason: `Loan lost, pending review: ${reason}`, refType: 'loan', refId: id },
+        this.life.actorId(principal),
+      );
       const it = await this.notifier.holdersOf(LoanPerm.MANAGE);
       await this.notifier.send(it, {
         type: 'LOAN_LOST_REVIEW',
@@ -536,18 +611,34 @@ export class LoansService {
       await this.life.assertCategoryAllowed(principal, asset);
       const l = await this.load(id);
       if (l.status !== 'LOST' || l.lostConfirmedAt || !asset.lossReviewPending)
-        throw new ApiError('INVALID_TRANSITION', 'Only a loan flagged for loss review can be resolved', { from: l.status, lossReviewPending: asset.lossReviewPending, allowed: ['LOST (pending review)'] });
+        throw new ApiError('INVALID_TRANSITION', 'Only a loan flagged for loss review can be resolved', {
+          from: l.status,
+          lossReviewPending: asset.lossReviewPending,
+          allowed: ['LOST (pending review)'],
+        });
       if (dto.outcome === 'FOUND') {
         const condition = dto.conditionIn ?? asset.condition;
         const damaged = (DAMAGED_CONDITIONS as readonly string[]).includes(condition);
-        await this.db.loan.update({ where: { id }, data: { status: 'RETURNED', returnedAt: now, conditionIn: condition, receivedById: actor, note: [l.note, `Found: ${dto.note}`].filter(Boolean).join('\n').slice(0, 2000) } });
+        await this.db.loan.update({
+          where: { id },
+          data: { status: 'RETURNED', returnedAt: now, conditionIn: condition, receivedById: actor, note: [l.note, `Found: ${dto.note}`].filter(Boolean).join('\n').slice(0, 2000) },
+        });
         const target = damaged ? ('IN_REPAIR' as const) : ('IN_STOCK' as const);
-        await this.life.setStatus(asset, target, { reason: `Loan found: ${dto.note}`, actorId: actor, data: { currentHolderId: null, condition, lossReviewPending: false }, refType: 'loan', refId: id });
+        await this.life.setStatus(asset, target, {
+          reason: `Loan found: ${dto.note}`,
+          actorId: actor,
+          data: { currentHolderId: null, condition, lossReviewPending: false },
+          refType: 'loan',
+          refId: id,
+        });
         await this.life.history({ assetId: asset.id, eventType: 'HOLDER_CHANGE', fromHolderId: l.borrowerId, toHolderId: null, reason: `Loan found: ${dto.note}`, refType: 'loan', refId: id }, actor);
       } else {
         await this.db.loan.update({ where: { id }, data: { lostConfirmedById: actor, lostConfirmedAt: now, receivedById: null } });
         await this.life.setStatus(asset, 'LOST', { reason: `Loss confirmed: ${dto.note}`, actorId: actor, data: { currentHolderId: null, lossReviewPending: false }, refType: 'loan', refId: id });
-        await this.life.history({ assetId: asset.id, eventType: 'HOLDER_CHANGE', fromHolderId: l.borrowerId, toHolderId: null, reason: `Loss confirmed: ${dto.note}`, refType: 'loan', refId: id }, actor);
+        await this.life.history(
+          { assetId: asset.id, eventType: 'HOLDER_CHANGE', fromHolderId: l.borrowerId, toHolderId: null, reason: `Loss confirmed: ${dto.note}`, refType: 'loan', refId: id },
+          actor,
+        );
       }
       await this.life.audit.record({
         action: AuditAction.LOAN_RESOLVE_LOST,

@@ -3,8 +3,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { CheckCheck, Laptop, RotateCcw, ScanLine, Wrench } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { ExtendDialog } from '@/components/loans/loan-dialogs';
 import { Badge, Button, Card, CardBody, DateText, EmptyState, ErrorState, PageHeader, Skeleton, StatusBadge, Tabs, notify } from '@/components/ui';
+import type { Loan } from '@/lib/api/loans';
 import { assetsApi, type Asset, type Assignment, type MyItems } from '@/lib/api/assets';
 import { useCan } from '@/lib/session';
 import { plural } from '@/lib/utils';
@@ -14,12 +17,14 @@ type Hw = MyItems['hardware'][number];
 
 /** SCR-09: everything I hold. Phone first: one column of cards, big touch targets. */
 export function MyItemsScreen() {
+  const tab = useSearchParams().get('tab');
   const q = useQuery({ queryKey: ['my-items'], queryFn: assetsApi.myItems });
   const canReturn = useCan('assets.assign');
   const [ack, setAck] = useState<Hw | null>(null);
   const [ret, setRet] = useState<{ asset: Asset } | null>(null);
   const [receipt, setReceipt] = useState<{ asset: Asset; assignment: Assignment } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [extend, setExtend] = useState<Loan | null>(null);
 
   const startReturn = async (h: Hw) => {
     setBusy(h.assetId);
@@ -115,6 +120,61 @@ export function MyItemsScreen() {
     </ul>
   );
 
+  const loanList = q.data?.loans ?? [];
+  const loans =
+    loanList.length === 0 ? (
+      <EmptyState
+        title="No loans"
+        description="Items you borrow from the shared laptop pool are listed here."
+        action={
+          <Link href="/loans/reservations" className="press inline-flex h-9 items-center rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium hover:bg-surface-2">
+            Reserve a pool laptop
+          </Link>
+        }
+      />
+    ) : (
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {loanList.map((l) => (
+          <li key={l.loanId}>
+            <Card className="h-full">
+              <CardBody className="flex h-full flex-col gap-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[13px] font-medium">{l.tag}</p>
+                    <p className="text-sm font-semibold break-words">{[l.manufacturer, l.model].filter(Boolean).join(' ')}</p>
+                  </div>
+                  <StatusBadge value={l.overdue ? 'OVERDUE' : l.status} />
+                </div>
+                <dl className="grid grid-cols-2 gap-2 text-[13px]">
+                  <div>
+                    <dt className="text-xs text-fg-muted">Borrowed</dt>
+                    <dd>
+                      <DateText value={l.loanedAt} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-fg-muted">{l.status === 'RESERVED' ? 'Collect before' : 'Due back'}</dt>
+                    <dd>
+                      <DateText value={l.status === 'RESERVED' ? l.holdExpiresAt : l.dueAt} />
+                    </dd>
+                  </div>
+                </dl>
+                {l.overdue && <p className="text-[13px] text-danger">This loan is overdue. Please return it to IT today.</p>}
+                {l.status === 'RESERVED' && <p className="text-[13px] text-fg-muted">Held for you at the IT desk.</p>}
+                {(l.status === 'ACTIVE' || l.status === 'EXTENDED') && !l.overdue && l.extensionCount === 0 && (
+                  <div className="mt-auto pt-1">
+                    <Button size="lg" onClick={() => setExtend({ id: l.loanId, assetTag: l.tag } as Loan)}>
+                      Ask for an extension
+                    </Button>
+                  </div>
+                )}
+              </CardBody>
+            </Card>
+          </li>
+        ))}
+      </ul>
+    );
+
   return (
     <>
       <PageHeader
@@ -127,6 +187,7 @@ export function MyItemsScreen() {
         }
       />
       <Tabs
+        defaultValue={tab === 'loans' || tab === 'seats' ? tab : undefined}
         items={[
           { value: 'hardware', label: `Hardware${q.data ? ` (${hw.length})` : ''}`, content: hardware },
           {
@@ -137,10 +198,11 @@ export function MyItemsScreen() {
           {
             value: 'loans',
             label: `Loans${q.data ? ` (${q.data.loans.length})` : ''}`,
-            content: <EmptyState title="No loans" description="Items you borrow from the loan pool will be listed here." />,
+            content: loans,
           },
         ]}
       />
+      <ExtendDialog loan={extend} onClose={() => setExtend(null)} />
       {ack && <AcknowledgeDialog open onOpenChange={(o) => !o && setAck(null)} assetId={ack.assetId} tag={ack.tag} condition={ack.condition} />}
       {ret && <ReturnDialog asset={ret.asset} open onOpenChange={(o) => !o && setRet(null)} onDone={(assignment) => setReceipt({ asset: ret.asset, assignment })} />}
       {receipt && <ReturnReceiptDialog asset={receipt.asset} assignment={receipt.assignment} onOpenChange={() => setReceipt(null)} />}

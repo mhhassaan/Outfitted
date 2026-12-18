@@ -47,10 +47,7 @@ export class LoanReservationsService {
   }
 
   private async view(r: ReservationRow) {
-    const waiting =
-      r.status === 'WAITING'
-        ? await this.db.loanReservation.findMany({ where: { itemModelId: r.itemModelId, status: 'WAITING' }, select: { id: true, queuedAt: true } })
-        : [];
+    const waiting = r.status === 'WAITING' ? await this.db.loanReservation.findMany({ where: { itemModelId: r.itemModelId, status: 'WAITING' }, select: { id: true, queuedAt: true } }) : [];
     const held = r.loansByReservation[0];
     return {
       id: r.id,
@@ -119,7 +116,15 @@ export class LoanReservationsService {
     const period = await this.settings.get<number>('loan.periodWorkingDays');
     const loans = await this.db.loan.findMany({
       where: { asset: { itemModelId }, OR: [{ status: { in: [...LIVE_LOAN_STATUSES] } }, { status: 'LOST', lostConfirmedAt: null, asset: { lossReviewPending: true } }] },
-      select: { id: true, status: true, loanedAt: true, dueAt: true, reservation: { select: { expiresAt: true } }, asset: { select: { id: true, tag: true } }, borrower: { select: { id: true, name: true } } },
+      select: {
+        id: true,
+        status: true,
+        loanedAt: true,
+        dueAt: true,
+        reservation: { select: { expiresAt: true } },
+        asset: { select: { id: true, tag: true } },
+        borrower: { select: { id: true, name: true } },
+      },
       orderBy: { loanedAt: 'asc' },
     });
     const waiting = await this.db.loanReservation.findMany({ where: { itemModelId, status: 'WAITING' }, include: RESERVATION_INCLUDE, orderBy: [{ queuedAt: 'asc' }, { id: 'asc' }] });
@@ -174,7 +179,8 @@ export class LoanReservationsService {
       const user = await this.db.user.findUnique({ where: { id: userId }, select: { id: true, name: true, status: true } });
       if (!user) throw ApiError.validation([{ field: 'userId', message: 'user not found' }]);
       if (user.status === 'INACTIVE') throw ApiError.conflict(`${user.name} is inactive and cannot reserve`, { userId });
-      if (dto.requestId && !(await this.db.request.findUnique({ where: { id: dto.requestId }, select: { id: true } }))) throw ApiError.validation([{ field: 'requestId', message: 'request not found' }]);
+      if (dto.requestId && !(await this.db.request.findUnique({ where: { id: dto.requestId }, select: { id: true } })))
+        throw ApiError.validation([{ field: 'requestId', message: 'request not found' }]);
       await this.rules.assertNoOverdue(userId, today);
       const startsNow = !dto.neededFrom || dto.neededFrom <= today;
       if (startsNow) {
@@ -222,7 +228,8 @@ export class LoanReservationsService {
   }
 
   private async cancelOpen(r: ReservationRow, o: { reason?: string; principal: Pick<Principal, 'userId'>; audit: boolean }): Promise<void> {
-    if (!(OPEN_STATUSES as readonly string[]).includes(r.status)) throw new ApiError('INVALID_TRANSITION', `A ${r.status} reservation cannot be cancelled`, { from: r.status, allowed: [...OPEN_STATUSES] });
+    if (!(OPEN_STATUSES as readonly string[]).includes(r.status))
+      throw new ApiError('INVALID_TRANSITION', `A ${r.status} reservation cannot be cancelled`, { from: r.status, allowed: [...OPEN_STATUSES] });
     const held = r.loansByReservation[0];
     await this.db.loanReservation.update({ where: { id: r.id }, data: { status: 'CANCELLED', expiresAt: r.status === 'OFFERED' ? r.expiresAt : null } });
     if (held) await this.db.loan.update({ where: { id: held.id }, data: { status: 'CANCELLED', note: `Hold cancelled${o.reason ? `: ${o.reason}` : ''}`.slice(0, 500) } });
@@ -244,7 +251,15 @@ export class LoanReservationsService {
   /** Pool assets of a model that can be handed out now: in stock, no live loan or assignment, wiped, no pending disposal or loss. */
   async freeAssets(itemModelId: string) {
     const rows = await this.db.asset.findMany({
-      where: { itemModelId, isLoanPool: true, status: 'IN_STOCK', disposalPending: false, lossReviewPending: false, loansByAsset: { none: { status: { in: [...LIVE_LOAN_STATUSES] } } }, assignmentsByAsset: { none: { returnedAt: null } } },
+      where: {
+        itemModelId,
+        isLoanPool: true,
+        status: 'IN_STOCK',
+        disposalPending: false,
+        lossReviewPending: false,
+        loansByAsset: { none: { status: { in: [...LIVE_LOAN_STATUSES] } } },
+        assignmentsByAsset: { none: { returnedAt: null } },
+      },
       select: { id: true, tag: true, itemModel: { select: { category: { select: { requiresDataWipe: true } } } } },
       orderBy: { tag: 'asc' },
     });
@@ -264,7 +279,11 @@ export class LoanReservationsService {
     const offered: { reservationId: string; loanId: string; userId: string; assetTag: string }[] = [];
     const free = await this.freeAssets(itemModelId);
     if (free.length === 0) return offered;
-    const waiting = await this.db.loanReservation.findMany({ where: { itemModelId, status: 'WAITING' }, orderBy: [{ queuedAt: 'asc' }, { id: 'asc' }], select: { id: true, userId: true, requestId: true, neededFrom: true } });
+    const waiting = await this.db.loanReservation.findMany({
+      where: { itemModelId, status: 'WAITING' },
+      orderBy: [{ queuedAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, userId: true, requestId: true, neededFrom: true },
+    });
     const holdDays = await this.settings.get<number>('loan.holdWorkingDays');
     const cal = await this.rules.calendar();
     for (const r of waiting) {
@@ -346,4 +365,3 @@ export class LoanReservationsService {
     return { expired, offered };
   }
 }
-

@@ -85,9 +85,9 @@ export class SeedLoansService {
     };
     const full = input.mode === 'full';
     const excluded = ['it', 'store', 'ceo', 'cto', 'financeHead', 'hr'].map((k) => input.users[k]).filter(Boolean);
-    const borrowers = (
-      await this.db.user.findMany({ where: { status: 'ACTIVE', managerId: { not: null }, id: { notIn: excluded } }, select: { id: true }, orderBy: { employeeCode: 'asc' } })
-    ).map((u) => u.id);
+    const borrowers = (await this.db.user.findMany({ where: { status: 'ACTIVE', managerId: { not: null }, id: { notIn: excluded } }, select: { id: true }, orderBy: { employeeCode: 'asc' } })).map(
+      (u) => u.id,
+    );
     let nextUser = 0;
     const person = (): string => borrowers[nextUser++ % Math.max(borrowers.length, 1)];
     if (borrowers.length < 6) {
@@ -132,7 +132,10 @@ export class SeedLoansService {
       order.splice(order.indexOf(queueGroup), 1);
       const assets = [...queueGroup];
       for (const a of assets) await checkout('queue', 3, person(), a);
-      for (const [daysAgo, note] of [[2, 'Needed for the client visit'], [1, 'Travelling next week']] as const) {
+      for (const [daysAgo, note] of [
+        [2, 'Needed for the client visit'],
+        [1, 'Travelling next week'],
+      ] as const) {
         const at = await this.workingDaysAgo(daysAgo);
         await this.clock.runAt(at, () => this.reservations.create({ itemModelId: assets[0].itemModelId, userId: person(), note: `seed:queue ${note}` }, principal));
         created += 1;
