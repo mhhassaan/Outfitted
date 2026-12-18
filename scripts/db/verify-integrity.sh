@@ -315,7 +315,7 @@ eq "audit_logs is empty" owner "SELECT count(*) FROM audit_logs" "0"
 eq "business tables are empty" owner "SELECT (SELECT count(*) FROM users) + (SELECT count(*) FROM assets) + (SELECT count(*) FROM stock_movements) + (SELECT count(*) FROM comments)" "0"
 eq "chain head is back to (0, 64 zeros)" owner "SELECT last_sequence || ':' || (last_hash = repeat('0',64))::text FROM audit_chain_head" "0:true"
 eq "retention config survives" owner "SELECT retention_years FROM audit_retention_config" "7"
-eq "migration history survives" owner "SELECT count(*) FROM _prisma_migrations" "2"
+eq "migration history survives" owner "SELECT count(*) FROM _prisma_migrations" "$(find "$REPO_ROOT/apps/api/prisma/migrations" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
 eq "triggers are enabled again" owner "SELECT count(*) FROM pg_trigger WHERE tgrelid IN ('audit_logs'::regclass,'stock_movements'::regclass,'asset_history'::regclass,'comments'::regclass,'asset_transfers'::regclass,'year_end_snapshots'::regclass) AND NOT tgisinternal AND tgenabled <> 'O'" "0"
 out="$(psql "$(libpq_url "$DATABASE_OWNER_URL")" -X -qAt -v ON_ERROR_STOP=1 -f "$DB_SCRIPTS_DIR/reconcile.sql" 2>&1)"
 if [ -z "$out" ]; then note ok "reconciliation queries return zero rows on the reset database"; else note bad "reconciliation queries on reset database" "$out"; fi
