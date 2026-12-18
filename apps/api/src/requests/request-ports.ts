@@ -62,11 +62,11 @@ export class UnboundStockIssuePort implements StockIssuePort {
     });
   }
 
-  issue(input: StockIssueInput): Promise<StockIssueResult> {
+  async issue(input: StockIssueInput): Promise<StockIssueResult> {
     return this.impl().issue(input);
   }
 
-  reverseIssues(input: { requestId: string; performedById: string; reason: string }): Promise<{ movementIds: string[] }> {
+  async reverseIssues(input: { requestId: string; performedById: string; reason: string }): Promise<{ movementIds: string[] }> {
     return this.impl().reverseIssues(input);
   }
 }

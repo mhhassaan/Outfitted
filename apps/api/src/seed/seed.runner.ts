@@ -13,6 +13,7 @@ import { SeedCatalogueService } from './seed-catalogue.service';
 import { SeedMasterService, LocationRefs } from './seed-master.service';
 import { SeedPeopleEventsService } from './seed-people-events.service';
 import { headKeyOf, planUsers } from './seed-people';
+import { SeedRequestsService } from './seed-requests.service';
 import { SeedRecorder } from './seed-recorder.service';
 import { SeedUsersService } from './seed-users.service';
 import { DEMO_PASSWORD, DEPARTMENTS, KITS } from './seed.data';
@@ -34,7 +35,7 @@ export const DEFERRED = [
   'ON_LOAN, RETIRED and DISPOSED assets (loans and disposal phases); the register holds about a third of the 4.9.5 volumes',
   'stock levels, stock movements and consumable ledger (stock phase)',
   'the other 8 software subscriptions and every license seat (licenses phase)',
-  'requests, approvals, loans, tickets, purchase requests and quotes, transfers (their phases)',
+  'loan, ticket, purchase request and quote data (their phases); the seeded requests cover item, license, consumable, return and executive cases but no transfer or laptop-loan request',
   'import batches (import phase)',
 ];
 
@@ -59,6 +60,7 @@ export class SeedRunner {
     private readonly users: SeedUsersService,
     private readonly assetSeed: SeedAssetsService,
     private readonly peopleEvents: SeedPeopleEventsService,
+    private readonly requestSeed: SeedRequestsService,
     private readonly rec: SeedRecorder,
     private readonly verifier: AuditVerifier,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -194,6 +196,8 @@ export class SeedRunner {
     await this.assetSeed.run({ mode: options.mode, models: cat.models, vendors: cat.vendors, loc, users: ids }, log);
     // A joiner, a leaver in notice and a mover, through the people services.
     await this.peopleEvents.seed(log);
+    // Requests in every state, through the request and approval services with an explicit clock (4.9.12).
+    await this.requestSeed.seed(options, log);
     return { created, total: plan.length };
   }
 }

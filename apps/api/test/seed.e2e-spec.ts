@@ -89,7 +89,7 @@ describe('seed (small mode, NODE_ENV=test)', () => {
     expect(await n("SELECT count(*) AS n FROM assets WHERE tag NOT IN ('OFT-LAP-98001', 'OFT-MON-98002', 'OFT-LAP-98003')")).toBe(60);
     expect(await n('SELECT count(*) AS n FROM assignments WHERE returned_at IS NULL')).toBeGreaterThan(25);
     expect(await n('SELECT count(*) AS n FROM asset_history')).toBeGreaterThan(120);
-    expect(await n('SELECT count(*) AS n FROM requests WHERE employee_event_id IS NULL')).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM requests WHERE employee_event_id IS NULL')).toBeGreaterThanOrEqual(8);
   });
 
   it('creates a joiner, a leaver in notice with clearance lines and a mover through the people services', async () => {
@@ -104,7 +104,7 @@ describe('seed (small mode, NODE_ENV=test)', () => {
     expect(events.find((e) => e.type === 'LEAVER')).toMatchObject({ email: 'leaver@outfitted.demo', user_status: 'NOTICE' });
     expect(await n("SELECT count(*) AS n FROM clearance_lines cl JOIN employee_events e ON e.id = cl.employee_event_id WHERE e.type = 'LEAVER' AND cl.status = 'OPEN'")).toBeGreaterThanOrEqual(3);
     expect(await n("SELECT count(*) AS n FROM requests WHERE kind = 'RETURN' AND status = 'IN_FULFILMENT'")).toBe(1);
-    expect(await n("SELECT count(*) AS n FROM requests r JOIN approvals a ON a.subject_id = r.id WHERE r.kind = 'NEW_ITEM' AND a.status = 'APPROVED'")).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM requests r JOIN approvals a ON a.subject_id = r.id WHERE r.kind = 'NEW_ITEM' AND a.status = 'APPROVED' AND r.employee_event_id IS NOT NULL")).toBe(1);
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action IN ('employee.joiner', 'employee.leaver', 'employee.mover')")).toBe(3);
   });
 
@@ -159,7 +159,7 @@ describe('seed (small mode, NODE_ENV=test)', () => {
       expect([table, created]).toEqual([table, await n(`SELECT count(*) AS n FROM ${table}`)]);
     }
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'setting.update'")).toBeGreaterThanOrEqual(SETTING_DEFINITIONS.length);
-    expect(await n("SELECT count(*) AS n FROM audit_logs WHERE actor_type <> 'IMPORT' OR job_name <> 'seed'")).toBe(0);
+    expect(await n("SELECT count(*) AS n FROM audit_logs WHERE (actor_type <> 'IMPORT' OR job_name <> 'seed') AND job_name IS DISTINCT FROM 'approval-reminders'")).toBe(0);
     expect(await n(`SELECT count(*) AS n FROM audit_logs WHERE request_id <> '${first.requestId}'`)).toBe(0);
     expect(first.requestId).toMatch(/^seed-[0-9a-f]{12}$/);
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'user.role.change'")).toBeGreaterThanOrEqual(30);

@@ -9,11 +9,14 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { SettingsModule } from '../settings/settings.module';
 import { EmployeesModule } from '../employees/employees.module';
+import { ApprovalsModule } from '../approvals/approvals.module';
+import { RequestsModule } from '../requests/requests.module';
 import { UsersModule } from '../users/users.module';
 import { SeedAssetsService } from './seed-assets.service';
 import { SeedCatalogueService } from './seed-catalogue.service';
 import { SeedMasterService } from './seed-master.service';
 import { SeedPeopleEventsService } from './seed-people-events.service';
+import { SeedRequestsService } from './seed-requests.service';
 import { SeedRecorder } from './seed-recorder.service';
 import { SeedUsersService } from './seed-users.service';
 import { SeedRunner } from './seed.runner';
@@ -23,8 +26,22 @@ import { SeedRunner } from './seed.runner';
  * as the API, so the seed goes through the same PrismaService (ims_app), AuditService and settings code.
  */
 @Module({
-  imports: [ConfigModule, ClsModule.forRoot({ global: true }), PrismaModule, CommonModule, AuditModule, SettingsModule, AuthModule, UsersModule, EmployeesModule, RbacModule, AssetsModule],
-  providers: [SeedRecorder, SeedAssetsService, SeedMasterService, SeedCatalogueService, SeedUsersService, SeedPeopleEventsService, SeedRunner],
+  imports: [
+    ConfigModule,
+    ClsModule.forRoot({ global: true }),
+    PrismaModule,
+    CommonModule,
+    AuditModule,
+    SettingsModule,
+    AuthModule,
+    UsersModule,
+    EmployeesModule,
+    RbacModule,
+    AssetsModule,
+    ApprovalsModule,
+    RequestsModule,
+  ],
+  providers: [SeedRecorder, SeedAssetsService, SeedMasterService, SeedCatalogueService, SeedUsersService, SeedPeopleEventsService, SeedRequestsService, SeedRunner],
   exports: [SeedRunner, SeedUsersService],
 })
 export class SeedModule {}
