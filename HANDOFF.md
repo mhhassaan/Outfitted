@@ -73,12 +73,12 @@ Demo logins: all `@outfitted.demo`, password `Demo#2026!` (for example `ceo@`, `
 
 **Neon (current shared database, decided 2026-12-17):** see `docs/neon-setup.md`. Variables:
 
-| Variable | Role | Host |
-| --- | --- | --- |
-| `DATABASE_URL` | `ims_app` | pooled (`-pooler`), `sslmode=require&pgbouncer=true&connection_limit=10` |
-| `DATABASE_OWNER_URL` | `neondb_owner` | direct, `sslmode=require` |
-| `DATABASE_RETENTION_URL` | `ims_retention` | direct |
-| `IMS_APP_PASSWORD`, `IMS_RETENTION_PASSWORD` | passwords the bootstrap assigns | n/a |
+| Variable                                     | Role                            | Host                                                                     |
+| -------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------ |
+| `DATABASE_URL`                               | `ims_app`                       | pooled (`-pooler`), `sslmode=require&pgbouncer=true&connection_limit=10` |
+| `DATABASE_OWNER_URL`                         | `neondb_owner`                  | direct, `sslmode=require`                                                |
+| `DATABASE_RETENTION_URL`                     | `ims_retention`                 | direct                                                                   |
+| `IMS_APP_PASSWORD`, `IMS_RETENTION_PASSWORD` | passwords the bootstrap assigns | n/a                                                                      |
 
 Plus `JWT_SECRET`, `AUDIT_HMAC_KEY` (32+ chars in production), `WEB_ORIGIN`/`CORS_ORIGIN`. At the time of writing **`DATABASE_OWNER_URL` and `DATABASE_URL` for Neon were still to be supplied by Hassaan**; ask him, never invent or commit them. Real values live only in `.env` or a secret store.
 
@@ -107,20 +107,21 @@ Phase 4 baseline: e2e 510 passing, 1 skipped. CI (`.github/workflows/ci.yml`) mu
 
 ## 9. State of the project
 
-| Phase | Scope | State |
-| --- | --- | --- |
-| 1 | Foundation, audit, auth, roles | Merged, PR #1 |
-| 2 | Master data, assets, assignments, joiner/leaver/mover, audit screens | Merged, PR #2 |
-| 3 | Requests, approvals, consumable stock | Merged, PR #3 |
-| 4 | Licenses, maintenance, loans, request license/return lines, `GET /me/waiting`, approval-rules builder | Merged, PR #5 (PR #4 was the remote-seed fix, also merged) |
-| 5 | Purchasing, disposal, depreciation | **Not started.** No `feature/phase-5*` branch exists on the remote (checked 2026-12-18) |
-| 6 | Reports, dashboards, notifications, jobs, hardening | Not started |
+| Phase | Scope                                                                                                 | State                                                                                   |
+| ----- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 1     | Foundation, audit, auth, roles                                                                        | Merged, PR #1                                                                           |
+| 2     | Master data, assets, assignments, joiner/leaver/mover, audit screens                                  | Merged, PR #2                                                                           |
+| 3     | Requests, approvals, consumable stock                                                                 | Merged, PR #3                                                                           |
+| 4     | Licenses, maintenance, loans, request license/return lines, `GET /me/waiting`, approval-rules builder | Merged, PR #5 (PR #4 was the remote-seed fix, also merged)                              |
+| 5     | Purchasing, disposal, depreciation                                                                    | **Not started.** No `feature/phase-5*` branch exists on the remote (checked 2026-12-18) |
+| 6     | Reports, dashboards, notifications, jobs, hardening                                                   | Not started                                                                             |
 
 ### Phase 5 scope (SRS 9.1.1 and the SRS purchasing/disposal/depreciation sections)
 
 Purchase requests, quotes, approval bands (lower bound inclusive, upper bound exclusive; PKR 500,000 falls in the top band; dept head limit PKR 100,000), purchase orders, goods receipts (a receipt creates assets and stock in one transaction), short close and receipt reversal, vendor returns, tax and withholding fields. Disposal proposal, approval, wipe record where required, one write-off and disposal chain, completion. Straight-line depreciation, live book value (never below salvage value), cost-field masking. Seed adds in-flight purchases, a disposal and a write-off, created through the services. Exit checks: PKR 650,000 and PKR 500,000 purchases both follow the top-band chain; disposal needs approval; book value respects salvage. Plug purchases, disposals and short close into the generic approval engine as new subjects. Menu entries for these screens currently show the 404 page.
 
 Also do in Phase 5 (agreed with Hassaan):
+
 1. **Dashboard role-text rule:** remove the "You can open N screens with your role" and "Your access" cards; apply the plain access-denied page; profile shows the user's roles; Settings shows full permissions.
 2. Seed: progress lines plus faster, batched steps for the new seed content (Neon is very slow).
 3. Phase 4 leftovers that need disposal/purchasing: disposal on a confirmed loan loss, BR-225 loaner offer on loan-to-repair.
