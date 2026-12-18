@@ -52,7 +52,16 @@ function collectRoutes(app: INestApplication): RouteInfo[] {
   return routes;
 }
 
-const PUBLIC_ROUTES = ['POST /auth/login', 'POST /auth/refresh', 'POST /auth/forgot-password', 'POST /auth/reset-password', 'GET /settings/public', 'GET /health', 'GET /health/ready'];
+const PUBLIC_ROUTES = [
+  'POST /auth/login',
+  'POST /auth/refresh',
+  'POST /auth/forgot-password',
+  'POST /auth/reset-password',
+  'GET /settings/public',
+  'GET /auth/demo-accounts',
+  'GET /health',
+  'GET /health/ready',
+];
 
 describe('route inventory and permission matrix (T-07, NFR-SEC-10, FR-AUTH-011)', () => {
   let app: INestApplication;

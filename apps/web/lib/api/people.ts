@@ -323,14 +323,18 @@ export const LINE_STATUSES = ['OPEN', 'RETURNED', 'RETURNED_DAMAGED', 'MISSING',
 
 export const eventsApi = {
   list: (query: QueryParams) => api.get<Page<EmployeeEvent>>('/employee-events', query),
-  get: (id: string) => api.get<EmployeeEvent & { clearanceLines: unknown[]; requests: { id: string; number: number; kind?: string; status?: string }[]; reassignments: { kind: string; status: string; count: number }[] }>(`/employee-events/${id}`),
+  get: (id: string) =>
+    api.get<
+      EmployeeEvent & { clearanceLines: unknown[]; requests: { id: string; number: number; kind?: string; status?: string }[]; reassignments: { kind: string; status: string; count: number }[] }
+    >(`/employee-events/${id}`),
   create: (body: CreateEventBody) => api.post<EmployeeEvent>('/employee-events', body),
   cancel: (id: string, reason: string) => api.post<EmployeeEvent>(`/employee-events/${id}/cancel`, { reason }),
   vacantDesks: (query: QueryParams) => api.get<VacantDesk[]>('/employee-events/vacant-desks', query),
   joinerPreview: (query: QueryParams) => api.get<JoinerPreview>('/employee-events/joiner-preview', query),
   moverPreview: (query: QueryParams) => api.get<MoverPreview>('/employee-events/mover-preview', query),
   departure: (id: string) => api.get<DepartureChecklist>(`/employee-events/${id}/departure`),
-  reassign: (id: string, body: DepartureReassignBody) => api.post<{ resolved: Record<string, number>; remaining: number; checklist: DepartureChecklist }>(`/employee-events/${id}/departure/reassign`, body),
+  reassign: (id: string, body: DepartureReassignBody) =>
+    api.post<{ resolved: Record<string, number>; remaining: number; checklist: DepartureChecklist }>(`/employee-events/${id}/departure/reassign`, body),
   clearance: (id: string) => api.get<ClearanceDetail>(`/employee-events/${id}/clearance`),
   signoff: (id: string, body: { side: 'IT' | 'ADMIN'; note?: string }) => api.post<EmployeeEvent>(`/employee-events/${id}/signoff`, body),
   clear: (id: string) => api.post<EmployeeEvent>(`/employee-events/${id}/clear`),
