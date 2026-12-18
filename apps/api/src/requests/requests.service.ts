@@ -85,9 +85,7 @@ export class RequestsService {
   // ---------------------------------------------------------------------------------------------------- read
 
   /** GET /request-types: the types a request can be raised from (filters: kind, active). Open to every signed-in user. */
-  async listTypes(
-    raw: Record<string, unknown>,
-  ): Promise<
+  async listTypes(raw: Record<string, unknown>): Promise<
     Page<{
       id: string;
       code: string;

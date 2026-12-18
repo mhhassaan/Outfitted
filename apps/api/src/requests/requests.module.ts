@@ -4,6 +4,7 @@ import { AssetsModule } from '../assets/assets.module';
 import { PrismaLicenseSeatPort } from './prisma-license-seat.port';
 import { RequestApprovalHandler } from './request-approval.handler';
 import { RequestCosts } from './request-costs.service';
+import { RequestsSystem } from './request-system.service';
 import { RequestFulfilment } from './request-fulfilment.service';
 import { LICENSE_SEAT_PORT, STOCK_ISSUE_PORT, UnboundStockIssuePort } from './request-ports';
 import { RequestTypesController, RequestsController } from './requests.controller';
@@ -22,10 +23,11 @@ import { RequestsService } from './requests.service';
     RequestApprovalHandler,
     RequestsService,
     RequestFulfilment,
+    RequestsSystem,
     PrismaLicenseSeatPort,
     { provide: STOCK_ISSUE_PORT, useClass: UnboundStockIssuePort },
     { provide: LICENSE_SEAT_PORT, useExisting: PrismaLicenseSeatPort },
   ],
-  exports: [RequestsService, RequestFulfilment, RequestApprovalHandler, RequestCosts, STOCK_ISSUE_PORT, LICENSE_SEAT_PORT],
+  exports: [RequestsService, RequestsSystem, RequestFulfilment, RequestApprovalHandler, RequestCosts, STOCK_ISSUE_PORT, LICENSE_SEAT_PORT],
 })
 export class RequestsModule {}

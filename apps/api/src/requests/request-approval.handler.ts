@@ -29,6 +29,10 @@ export class RequestApprovalHandler implements ApprovalSubjectHandler, OnModuleI
     return this.prisma.client;
   }
 
+  async lock(id: string): Promise<void> {
+    await this.db.$queryRaw`SELECT id FROM requests WHERE id = ${id}::uuid FOR UPDATE`;
+  }
+
   async load(id: string): Promise<ApprovalSubjectInfo | null> {
     const r = await this.db.request.findUnique({
       where: { id },

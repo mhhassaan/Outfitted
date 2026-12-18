@@ -266,6 +266,7 @@ export class ApprovalEngine {
       const row = await this.db.approval.findUnique({ where: { id: approvalId }, include: APPROVAL_INCLUDE });
       if (!row) throw ApiError.notFound('Approval');
       const handler = this.registry.get(row.subjectType);
+      await handler.lock?.(row.subjectId);
       const info = await handler.load(row.subjectId);
       if (!info) throw ApiError.notFound(row.subjectType);
 
@@ -402,6 +403,7 @@ export class ApprovalEngine {
       const row = await this.db.approval.findUnique({ where: { id: approvalId }, include: APPROVAL_INCLUDE });
       if (!row) throw ApiError.notFound('Approval');
       const handler = this.registry.get(row.subjectType);
+      await handler.lock?.(row.subjectId);
       const info = await handler.load(row.subjectId);
       if (!info) throw ApiError.notFound(row.subjectType);
       if (info.requesterId === principal.userId) {
@@ -538,6 +540,7 @@ export class ApprovalEngine {
       const row = await this.db.approval.findUnique({ where: { id: approvalId }, include: APPROVAL_INCLUDE });
       if (!row || row.status !== 'PENDING' || row.escalatedAt) return { escalated: false, reason: 'NOT_CURRENT' as const };
       const handler = this.registry.get(row.subjectType);
+      await handler.lock?.(row.subjectId);
       const info = await handler.load(row.subjectId);
       if (!info?.pending) return { escalated: false, reason: 'NOT_CURRENT' as const };
       await this.db

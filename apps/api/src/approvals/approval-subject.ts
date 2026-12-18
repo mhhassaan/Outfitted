@@ -77,6 +77,12 @@ export interface ApprovalSubjectHandler {
   readonly approveCode?: string;
   /** The subject as the engine needs it, or null when it does not exist. Read-only, never locks. */
   load(subjectId: string): Promise<ApprovalSubjectInfo | null>;
+  /**
+   * Takes the row lock of the subject (`SELECT ... FOR UPDATE`) before the engine touches its approval rows. The subject
+   * service takes the same lock first when it cancels or changes the subject, so a decision and a cancel never deadlock;
+   * whichever comes second sees the result of the first (optional, but a subject that can be cancelled should implement it).
+   */
+  lock?(subjectId: string): Promise<void>;
   /** The chain is saved: put the subject in its pending state and remember the current step. */
   onSubmitted(info: ApprovalSubjectInfo, currentStep: number): Promise<void>;
   /** Another step became the current one (optional bookkeeping, for example `Request.currentStep`). */
