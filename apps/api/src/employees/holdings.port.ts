@@ -74,7 +74,6 @@ export class HoldingsPort {
   constructor(
     private readonly prisma: PrismaService,
     private readonly seats: LicenseSeatsService,
-  ) {}
     private readonly loans: LoansService,
     private readonly reservations: LoanReservationsService,
   ) {}
