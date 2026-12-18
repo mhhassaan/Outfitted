@@ -36,7 +36,10 @@ describe('approval rules builder: list, propose, confirm, simulate (SCR-66, FR-A
     maxAmount: '500000',
     priority: 100,
     isAdditive: false,
-    steps: [{ stepOrder: 1, approverType: 'DEPT_HEAD' }, { stepOrder: 2, approverType: 'POSITION', positionKey: 'FINANCE_HEAD' }],
+    steps: [
+      { stepOrder: 1, approverType: 'DEPT_HEAD' },
+      { stepOrder: 2, approverType: 'POSITION', positionKey: 'FINANCE_HEAD' },
+    ],
     reason: REASON,
     ...over,
   });
@@ -60,7 +63,7 @@ describe('approval rules builder: list, propose, confirm, simulate (SCR-66, FR-A
   });
 
   describe('create', () => {
-    it('answers 202 with a pending APPROVAL_RULE change, saves nothing, and applies on a second admin\'s confirmation', async () => {
+    it("answers 202 with a pending APPROVAL_RULE change, saves nothing, and applies on a second admin's confirmation", async () => {
       const res = await proposer.c.post('/approval-rules', rule());
       expect(res.status).toBe(202);
       expect(res.body).toMatchObject({ changeType: 'APPROVAL_RULE', status: 'PENDING', ruleId: null, twoPersonSkipped: false });
@@ -69,7 +72,15 @@ describe('approval rules builder: list, propose, confirm, simulate (SCR-66, FR-A
       // SCR-82 shows the proposed rule.
       const change = (await confirmer.c.get(`/admin-changes/${res.body.id}`)).body;
       expect(change).toMatchObject({ changeType: 'APPROVAL_RULE', status: 'PENDING', reason: REASON });
-      expect(change.detail).toMatchObject({ operation: 'create', rule: { name: 'Purchase 100,000 to under 500,000', subject: 'PURCHASE', minAmount: '100000', steps: [{ approverType: 'DEPT_HEAD' }, { approverType: 'POSITION', positionKey: 'FINANCE_HEAD' }] } });
+      expect(change.detail).toMatchObject({
+        operation: 'create',
+        rule: {
+          name: 'Purchase 100,000 to under 500,000',
+          subject: 'PURCHASE',
+          minAmount: '100000',
+          steps: [{ approverType: 'DEPT_HEAD' }, { approverType: 'POSITION', positionKey: 'FINANCE_HEAD' }],
+        },
+      });
 
       // The proposer cannot confirm their own change; a second administrator can.
       expect([403, 409]).toContain((await proposer.c.post(`/admin-changes/${res.body.id}/confirm`)).status);
@@ -79,7 +90,10 @@ describe('approval rules builder: list, propose, confirm, simulate (SCR-66, FR-A
       const saved = await live('Purchase 100,000 to under 500,000');
       expect(saved).toMatchObject({ subject: 'PURCHASE', priority: 100, isAdditive: false, active: true });
       expect(String(saved!.minAmount)).toBe('100000');
-      expect(saved!.approvalRuleStepsByRule.map((s) => [s.stepOrder, s.approverType, s.positionKey])).toEqual([[1, 'DEPT_HEAD', null], [2, 'POSITION', 'FINANCE_HEAD']]);
+      expect(saved!.approvalRuleStepsByRule.map((s) => [s.stepOrder, s.approverType, s.positionKey])).toEqual([
+        [1, 'DEPT_HEAD', null],
+        [2, 'POSITION', 'FINANCE_HEAD'],
+      ]);
 
       const audit = await owner.$queryRaw<{ action: string; reason: string; actor_id: string; after: any }[]>`
         SELECT action, reason, actor_id::text AS actor_id, "after" FROM audit_logs WHERE entity_id = ${saved!.id}::uuid ORDER BY sequence`;
@@ -101,7 +115,16 @@ describe('approval rules builder: list, propose, confirm, simulate (SCR-66, FR-A
     });
 
     it('refuses bad definitions with 400 and field messages', async () => {
-      const gap = await proposer.c.post('/approval-rules', rule({ name: 'Gap', steps: [{ stepOrder: 1, approverType: 'DEPT_HEAD' }, { stepOrder: 3, approverType: 'LINE_MANAGER' }] }));
+      const gap = await proposer.c.post(
+        '/approval-rules',
+        rule({
+          name: 'Gap',
+          steps: [
+            { stepOrder: 1, approverType: 'DEPT_HEAD' },
+            { stepOrder: 3, approverType: 'LINE_MANAGER' },
+          ],
+        }),
+      );
       expect(gap.status).toBe(400);
       const cases: Body[] = [
         rule({ name: 'No role', steps: [{ approverType: 'ROLE' }] }),
@@ -127,30 +150,45 @@ describe('approval rules builder: list, propose, confirm, simulate (SCR-66, FR-A
         departmentId: w.deptId,
         isAdditive: true,
         priority: 50,
-        steps: [{ approverType: 'ROLE', roleId: w.roles.ADMIN_STORE }, { approverType: 'USER', userId: w.cto.user.id }],
+        steps: [
+          { approverType: 'ROLE', roleId: w.roles.ADMIN_STORE },
+          { approverType: 'USER', userId: w.cto.user.id },
+        ],
       });
       const res = await proposer.c.post('/approval-rules', body);
       expect(res.status).toBe(202);
       await confirm(res.body.id);
       const saved = await live('Stock adjustments from the store');
       expect(saved).toMatchObject({ isAdditive: true, priority: 50, categoryId: w.cat.licCat.id, departmentId: w.deptId, minAmount: null, maxAmount: null });
-      expect(saved!.approvalRuleStepsByRule.map((s) => [s.approverType, s.roleId, s.userId])).toEqual([['ROLE', w.roles.ADMIN_STORE, null], ['USER', null, w.cto.user.id]]);
+      expect(saved!.approvalRuleStepsByRule.map((s) => [s.approverType, s.roleId, s.userId])).toEqual([
+        ['ROLE', w.roles.ADMIN_STORE, null],
+        ['USER', null, w.cto.user.id],
+      ]);
     });
   });
 
   describe('update and archive', () => {
     it('a saved chain never changes: only requests submitted after the confirmation use the new rule (FR-REQ-011)', async () => {
-      const req = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'Needed for the current project work', lines: [{ itemModelId: w.cat.headset.id, quantity: 1 }], submit: true });
+      const req = await w.emp.c.post('/requests', {
+        requestTypeId: w.types.NEW_ITEM,
+        reason: 'Needed for the current project work',
+        lines: [{ itemModelId: w.cat.headset.id, quantity: 1 }],
+        submit: true,
+      });
       expect(req.status).toBe(201);
       const chainBefore = await owner.approval.findMany({ where: { subjectId: req.body.id }, orderBy: { stepOrder: 'asc' } });
       expect(chainBefore.map((a) => a.approverType)).toEqual(['LINE_MANAGER']);
 
-      const res = await proposer.c.put(`/approval-rules/${w.ruleId}`, { steps: [{ approverType: 'LINE_MANAGER' }, { approverType: 'POSITION', positionKey: 'CTO' }], priority: 150, reason: 'Two levels for every request' });
+      const res = await proposer.c.put(`/approval-rules/${w.ruleId}`, {
+        steps: [{ approverType: 'LINE_MANAGER' }, { approverType: 'POSITION', positionKey: 'CTO' }],
+        priority: 150,
+        reason: 'Two levels for every request',
+      });
       expect(res.status).toBe(202);
       expect(res.body).toMatchObject({ changeType: 'APPROVAL_RULE', status: 'PENDING', ruleId: w.ruleId });
       // Waiting for confirmation: the list says so, the rule is untouched, and a second proposal is refused.
       expect((await proposer.c.get(`/approval-rules/${w.ruleId}`)).body.pendingChangeId).toBe(res.body.id);
-      expect((await owner.approvalRuleStep.count({ where: { ruleId: w.ruleId } }))).toBe(1);
+      expect(await owner.approvalRuleStep.count({ where: { ruleId: w.ruleId } })).toBe(1);
       expect((await proposer.c.put(`/approval-rules/${w.ruleId}`, { priority: 160, reason: 'Another change while one waits' })).status).toBe(409);
       await confirm(res.body.id);
 
@@ -161,7 +199,12 @@ describe('approval rules builder: list, propose, confirm, simulate (SCR-66, FR-A
       const actions = await auditActions(owner, w.ruleId);
       expect(actions).toEqual(expect.arrayContaining(['approvalrule.update', 'approvalrule.step.update']));
 
-      const next = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'Needed for the current project work', lines: [{ itemModelId: w.cat.headset.id, quantity: 1 }], submit: true });
+      const next = await w.emp.c.post('/requests', {
+        requestTypeId: w.types.NEW_ITEM,
+        reason: 'Needed for the current project work',
+        lines: [{ itemModelId: w.cat.headset.id, quantity: 1 }],
+        submit: true,
+      });
       expect((await owner.approval.findMany({ where: { subjectId: next.body.id } })).map((a) => a.approverType).sort()).toEqual(['LINE_MANAGER', 'POSITION']);
     });
 
@@ -195,7 +238,10 @@ describe('approval rules builder: list, propose, confirm, simulate (SCR-66, FR-A
       const res = await proposer.c.post('/approval-rules/simulate', { subject: 'REQUEST', amount: '9000', requesterId: w.emp.user.id });
       expect(res.status).toBe(200);
       expect(res.body.error).toBeNull();
-      expect(res.body.steps.map((s: Body) => [s.stepOrder, s.approverType, s.approver.id])).toEqual([[1, 'LINE_MANAGER', w.lead.user.id], [2, 'POSITION', w.cto.user.id]]);
+      expect(res.body.steps.map((s: Body) => [s.stepOrder, s.approverType, s.approver.id])).toEqual([
+        [1, 'LINE_MANAGER', w.lead.user.id],
+        [2, 'POSITION', w.cto.user.id],
+      ]);
       expect(res.body.matchedRules[0]).toMatchObject({ id: w.ruleId, base: true });
       // Nothing is written.
       expect(await owner.approval.count({ where: { subjectId: '00000000-0000-0000-0000-000000000000' } })).toBe(0);

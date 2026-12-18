@@ -106,7 +106,10 @@ export function WaitingBlock({ limit = 3 }: { limit?: number }) {
                   </ul>
                   {g.count > limit && (
                     <p className="px-4 py-1.5 text-xs text-fg-muted">
-                      {g.count - limit} more in <Link href="/waiting" className="text-accent hover:underline">the full list</Link>
+                      {g.count - limit} more in{' '}
+                      <Link href="/waiting" className="text-accent hover:underline">
+                        the full list
+                      </Link>
                     </p>
                   )}
                 </div>

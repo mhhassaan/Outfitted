@@ -29,7 +29,19 @@ export function useRuleLookups() {
 }
 
 /** A select whose first choice is "Any": stores '' for it. */
-export function OptionalSelectField<T extends FieldValues>({ name, label, options, anyLabel = 'Any', hint }: { name: Path<T>; label: string; options: SelectOption[]; anyLabel?: string; hint?: string }) {
+export function OptionalSelectField<T extends FieldValues>({
+  name,
+  label,
+  options,
+  anyLabel = 'Any',
+  hint,
+}: {
+  name: Path<T>;
+  label: string;
+  options: SelectOption[];
+  anyLabel?: string;
+  hint?: string;
+}) {
   const { control } = useFormContext();
   return (
     <Field label={label} hint={hint}>
@@ -38,7 +50,13 @@ export function OptionalSelectField<T extends FieldValues>({ name, label, option
           control={control}
           name={name}
           render={({ field }) => (
-            <Select id={id} aria-describedby={describedBy} value={field.value ? (field.value as string) : ANY} onValueChange={(v) => field.onChange(!v || v === ANY ? '' : v)} options={[{ value: ANY, label: anyLabel }, ...options]} />
+            <Select
+              id={id}
+              aria-describedby={describedBy}
+              value={field.value ? (field.value as string) : ANY}
+              onValueChange={(v) => field.onChange(!v || v === ANY ? '' : v)}
+              options={[{ value: ANY, label: anyLabel }, ...options]}
+            />
           )}
         />
       )}

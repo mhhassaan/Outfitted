@@ -98,7 +98,14 @@ export function toLicenseView(r: LicenseRow, o: ViewOptions) {
     out.annualCostPkr = c.annualCostPkr;
     out.oneOffCostPkr = c.oneOffCostPkr;
     out.unusedSeatCostPkr = unusedSeatCostPkr(
-      { licenseType: r.licenseType, billingCycle: r.billingCycle, seatsBought: r.seatsBought, costPerSeat: r.costPerSeat.toString(), currency: r.currency, exchangeRateToPkr: r.exchangeRateToPkr.toString() },
+      {
+        licenseType: r.licenseType,
+        billingCycle: r.billingCycle,
+        seatsBought: r.seatsBought,
+        costPerSeat: r.costPerSeat.toString(),
+        currency: r.currency,
+        exchangeRateToPkr: r.exchangeRateToPkr.toString(),
+      },
       r.seatsAssigned,
     );
   }

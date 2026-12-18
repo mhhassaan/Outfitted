@@ -30,7 +30,13 @@ describe('software licenses (integration, SRS 3.6, T-03, T-24, T-25, T-69)', () 
     catId = (await owner.category.create({ data: { name: 'Subscription', kind: 'LICENSE' } })).id;
     await setSetting(app, 'fx.usdToPkr', 300);
     await owner.approvalRule.create({
-      data: { name: 'License renewal', subject: 'LICENSE_RENEWAL', priority: 100, minAmount: '500000', approvalRuleStepsByRule: { create: [{ stepOrder: 1, approverType: 'POSITION', positionKey: 'FINANCE_HEAD' }] } },
+      data: {
+        name: 'License renewal',
+        subject: 'LICENSE_RENEWAL',
+        priority: 100,
+        minAmount: '500000',
+        approvalRuleStepsByRule: { create: [{ stepOrder: 1, approverType: 'POSITION', positionKey: 'FINANCE_HEAD' }] },
+      },
     });
   });
   afterAll(async () => {
@@ -279,7 +285,12 @@ describe('software licenses (integration, SRS 3.6, T-03, T-24, T-25, T-69)', () 
       expect(dry.body.invalid).toHaveLength(1);
       expect(await owner.licenseSeat.count({ where: { licenseId: lic.id, lastUsedAt: { not: null } } })).toBe(0);
       const good = Buffer.from(`email,lastUsedAt\n${w.emp.user.email},${later(-3)}\nnobody@nowhere.test,${later(-2)}\n`);
-      const real = await w.it.c.agent.post(`/api/v1/licenses/${lic.id}/usage-import`).set('Origin', ORIGIN).set('X-Forwarded-For', '10.9.9.9').attach('file', good, 'usage.csv').field('dryRun', 'false');
+      const real = await w.it.c.agent
+        .post(`/api/v1/licenses/${lic.id}/usage-import`)
+        .set('Origin', ORIGIN)
+        .set('X-Forwarded-For', '10.9.9.9')
+        .attach('file', good, 'usage.csv')
+        .field('dryRun', 'false');
       expect(real.status).toBe(200);
       expect(real.body.updated).toBe(1);
       const seat = await owner.licenseSeat.findFirstOrThrow({ where: { licenseId: lic.id, userId: w.emp.user.id } });
@@ -468,7 +479,8 @@ describe('software licenses (integration, SRS 3.6, T-03, T-24, T-25, T-69)', () 
 
   describe('license-renewals job (FR-LIC-014, 017, 026; T-24)', () => {
     const run = (asOf: string) => w.sa.c.post('/jobs/license-renewals/run', { asOf });
-    const alerts = (id: string) => owner.notification.findMany({ where: { type: 'LICENSE_RENEWAL', entityId: id, dedupeKey: { startsWith: `LICENSE_RENEWAL:${id}:` } }, orderBy: { dedupeKey: 'asc' } });
+    const alerts = (id: string) =>
+      owner.notification.findMany({ where: { type: 'LICENSE_RENEWAL', entityId: id, dedupeKey: { startsWith: `LICENSE_RENEWAL:${id}:` } }, orderBy: { dedupeKey: 'asc' } });
 
     it('alerts the owner once at 30 and once at 7 days, and a second run the same day creates none', async () => {
       const lic = await create({ renewalDate: later(25), autoRenew: true });
@@ -557,7 +569,9 @@ describe('software licenses (integration, SRS 3.6, T-03, T-24, T-25, T-69)', () 
       for (const p of [w.emp, w.other]) await assign(lic.id, p);
       const res = await w.fin.c.get(`/reports/license-unused-seats?filter[licenseId]=${lic.id}`);
       expect(res.status).toBe(200);
-      expect(res.body.items).toEqual([expect.objectContaining({ licenseId: lic.id, seatsBought: 10, seatsAssigned: 2, unusedSeats: 8, unusedPercent: 80, unitCostPkr: '500.00', wastedCostPkr: '4000.00' })]);
+      expect(res.body.items).toEqual([
+        expect.objectContaining({ licenseId: lic.id, seatsBought: 10, seatsAssigned: 2, unusedSeats: 8, unusedPercent: 80, unitCostPkr: '500.00', wastedCostPkr: '4000.00' }),
+      ]);
       expect(res.body.totals.unusedPercent).toBe(80);
     });
 
@@ -583,7 +597,13 @@ describe('software licenses (integration, SRS 3.6, T-03, T-24, T-25, T-69)', () 
     const lic = await create({ seatsBought: 2 });
     await assign(lic.id, w.emp);
     const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
-    const up = await w.it.c.agent.post('/api/v1/attachments').set('Origin', ORIGIN).set('X-Forwarded-For', '10.9.9.9').field('ownerType', 'LICENSE').field('ownerId', lic.id).attach('file', pdf, 'contract.pdf');
+    const up = await w.it.c.agent
+      .post('/api/v1/attachments')
+      .set('Origin', ORIGIN)
+      .set('X-Forwarded-For', '10.9.9.9')
+      .field('ownerType', 'LICENSE')
+      .field('ownerId', lic.id)
+      .attach('file', pdf, 'contract.pdf');
     expect([201, 200]).toContain(up.status);
     const list = await w.emp.c.get(`/attachments?filter[ownerType]=LICENSE&filter[ownerId]=${lic.id}`);
     expect(list.status).toBe(200);

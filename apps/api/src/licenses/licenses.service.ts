@@ -139,7 +139,9 @@ export class LicensesService {
     };
     if (q.q) {
       const t = q.q.trim();
-      and.push({ OR: [{ name: { contains: t, mode: 'insensitive' } }, { vendor: { is: { name: { contains: t, mode: 'insensitive' } } } }, { owner: { is: { name: { contains: t, mode: 'insensitive' } } } }] });
+      and.push({
+        OR: [{ name: { contains: t, mode: 'insensitive' } }, { vendor: { is: { name: { contains: t, mode: 'insensitive' } } } }, { owner: { is: { name: { contains: t, mode: 'insensitive' } } } }],
+      });
     }
     if (f.vendorId) and.push({ vendorId: { in: uuids('vendorId') } });
     if (f.categoryId) and.push({ categoryId: { in: uuids('categoryId') } });
@@ -267,7 +269,8 @@ export class LicensesService {
       if (!u || u.status === 'INACTIVE') errs.push({ field: 'ownerId', message: 'owner not found or inactive' });
       else ownerDepartmentId = u.departmentId;
     }
-    if (d.costDepartmentId && !(await this.db.department.findUnique({ where: { id: d.costDepartmentId }, select: { id: true } }))) errs.push({ field: 'costDepartmentId', message: 'department not found' });
+    if (d.costDepartmentId && !(await this.db.department.findUnique({ where: { id: d.costDepartmentId }, select: { id: true } })))
+      errs.push({ field: 'costDepartmentId', message: 'department not found' });
     if (errs.length) throw ApiError.validation(errs);
     return { ownerDepartmentId };
   }
@@ -339,7 +342,9 @@ export class LicensesService {
       if (d.licenseType && d.licenseType !== cur.licenseType) {
         // Switching to a single-holder type with a holder holding two seats would break BR-097.
         if (d.licenseType === 'PER_SEAT') {
-          const dup = await this.db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM (SELECT user_id FROM license_seats WHERE license_id = ${id}::uuid AND revoked_at IS NULL AND user_id IS NOT NULL GROUP BY user_id HAVING count(*) > 1) x`;
+          const dup = await this.db.$queryRaw<
+            { n: bigint }[]
+          >`SELECT count(*)::bigint AS n FROM (SELECT user_id FROM license_seats WHERE license_id = ${id}::uuid AND revoked_at IS NULL AND user_id IS NOT NULL GROUP BY user_id HAVING count(*) > 1) x`;
           if (Number(dup[0].n) > 0) errs.push({ field: 'licenseType', message: 'a person holds more than one open seat; revoke the extra seats first (BR-097)' });
         }
       }

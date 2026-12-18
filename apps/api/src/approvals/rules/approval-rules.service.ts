@@ -86,7 +86,13 @@ export class ApprovalRulesService implements OnModuleInit, AdminChangeApplier {
     };
     const [total, rows] = await Promise.all([
       this.db.approvalRule.count({ where }),
-      this.db.approvalRule.findMany({ where, include: RULE_INCLUDE, orderBy: [{ subject: 'asc' }, { isAdditive: 'asc' }, { priority: 'desc' }, { name: 'asc' }, { id: 'asc' }], skip: paging.skip, take: paging.take }),
+      this.db.approvalRule.findMany({
+        where,
+        include: RULE_INCLUDE,
+        orderBy: [{ subject: 'asc' }, { isAdditive: 'asc' }, { priority: 'desc' }, { name: 'asc' }, { id: 'asc' }],
+        skip: paging.skip,
+        take: paging.take,
+      }),
     ]);
     const pending = await this.pendingByRule(rows.map((r) => r.id));
     return toPage(
@@ -263,7 +269,8 @@ export class ApprovalRulesService implements OnModuleInit, AdminChangeApplier {
     const db = this.db;
     const now = this.clock.now();
     const meta = { pendingChangeId: change.id, proposerId: change.requestedById, confirmerId: change.confirmedById, twoPersonSkipped: change.confirmedById === null };
-    const stepData = (rule: RuleInput) => rule.steps.map((s, i) => ({ stepOrder: i + 1, approverType: s.approverType, roleId: s.roleId ?? null, userId: s.userId ?? null, positionKey: s.positionKey ?? null }));
+    const stepData = (rule: RuleInput) =>
+      rule.steps.map((s, i) => ({ stepOrder: i + 1, approverType: s.approverType, roleId: s.roleId ?? null, userId: s.userId ?? null, positionKey: s.positionKey ?? null }));
     const ruleData = (r: RuleInput) => ({
       name: r.name.trim(),
       subject: r.subject,
@@ -304,7 +311,14 @@ export class ApprovalRulesService implements OnModuleInit, AdminChangeApplier {
     }
     await this.audit.record({ action: AuditAction.APPROVALRULE_UPDATE, entityType: 'approval_rule', entityId: current.id, reason: change.reason, before, after: { ...p.rule, ...meta } });
     if (stepsChanged) {
-      await this.audit.record({ action: AuditAction.APPROVALRULE_STEP_UPDATE, entityType: 'approval_rule', entityId: current.id, reason: change.reason, before: { steps: before.steps }, after: { steps: p.rule.steps, ...meta } });
+      await this.audit.record({
+        action: AuditAction.APPROVALRULE_STEP_UPDATE,
+        entityType: 'approval_rule',
+        entityId: current.id,
+        reason: change.reason,
+        before: { steps: before.steps },
+        after: { steps: p.rule.steps, ...meta },
+      });
     }
   }
 
@@ -339,7 +353,21 @@ export class ApprovalRulesService implements OnModuleInit, AdminChangeApplier {
         steps: orderedSteps(d.steps),
       };
       await this.assertValid(draft, body.draftRuleId ?? null);
-      rules = [...rules, { id: DRAFT_ID, name: `${draft.name} (draft)`, requestTypeId: draft.requestTypeId, categoryId: draft.categoryId, departmentId: draft.departmentId, minAmount: num(draft.minAmount), maxAmount: num(draft.maxAmount), isAdditive: draft.isAdditive, priority: draft.priority, steps: draft.steps.map((s, i) => ({ stepOrder: i + 1, ...s })) }];
+      rules = [
+        ...rules,
+        {
+          id: DRAFT_ID,
+          name: `${draft.name} (draft)`,
+          requestTypeId: draft.requestTypeId,
+          categoryId: draft.categoryId,
+          departmentId: draft.departmentId,
+          minAmount: num(draft.minAmount),
+          maxAmount: num(draft.maxAmount),
+          isAdditive: draft.isAdditive,
+          priority: draft.priority,
+          steps: draft.steps.map((s, i) => ({ stepOrder: i + 1, ...s })),
+        },
+      ];
     }
     const facts: RuleFacts = {
       requestTypeId: body.requestTypeId ?? null,
@@ -363,7 +391,15 @@ export class ApprovalRulesService implements OnModuleInit, AdminChangeApplier {
       subject,
       amount: Number(body.amount).toFixed(2),
       requester: { id: requester.id },
-      matchedRules: plan ? plan.matchedRuleIds.map((id) => ({ id: id === DRAFT_ID ? null : id, name: names.get(id) ?? id, base: id === plan.baseRuleId, additive: rules.find((r) => r.id === id)?.isAdditive ?? false, draft: id === DRAFT_ID })) : [],
+      matchedRules: plan
+        ? plan.matchedRuleIds.map((id) => ({
+            id: id === DRAFT_ID ? null : id,
+            name: names.get(id) ?? id,
+            base: id === plan.baseRuleId,
+            additive: rules.find((r) => r.id === id)?.isAdditive ?? false,
+            draft: id === DRAFT_ID,
+          }))
+        : [],
       steps: (plan?.steps ?? []).map((s) => ({
         stepOrder: s.stepOrder,
         approverType: s.approverType,
@@ -469,4 +505,3 @@ function stepLabel(s: RuleRow['approvalRuleStepsByRule'][number]): string {
       return s.positionKey ? POSITION_LABEL[s.positionKey] : 'Position';
   }
 }
-

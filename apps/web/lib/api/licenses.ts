@@ -192,12 +192,14 @@ export const licensesApi = {
     fd.append('dryRun', String(dryRun));
     return request<UsageImportResult>(`/licenses/${id}/usage-import`, { method: 'POST', body: fd });
   },
-  renew: (id: string, body: RenewInput) => api.post<{ license: License; renewal: Renewal; approvals: { id: string; stepOrder: number; status: string; approver: Ref | null }[] }>(`/licenses/${id}/renew`, body),
+  renew: (id: string, body: RenewInput) =>
+    api.post<{ license: License; renewal: Renewal; approvals: { id: string; stepOrder: number; status: string; approver: Ref | null }[] }>(`/licenses/${id}/renew`, body),
   renewals: (id: string, query: QueryParams = {}) => api.get<Page<Renewal>>(`/licenses/${id}/renewals`, { pageSize: 50, ...query }),
   cancelRenewal: (id: string, reason: string) => api.post<Renewal>(`/license-renewals/${id}/cancel`, { reason }),
   reviewRenewal: (id: string) => api.post<Renewal>(`/license-renewals/${id}/review`, {}),
   candidates: (query: QueryParams) => api.get<Page<ReclaimCandidate>>('/licenses/reclaim-candidates', query),
-  sendNotices: (seatIds: string[], note?: string) => api.post<{ sent: number; failed: number; results: { seatId: string; ok: boolean; code?: string; message?: string }[] }>('/licenses/reclaim-notices', { seatIds, note }),
+  sendNotices: (seatIds: string[], note?: string) =>
+    api.post<{ sent: number; failed: number; results: { seatId: string; ok: boolean; code?: string; message?: string }[] }>('/licenses/reclaim-notices', { seatIds, note }),
   sendNotice: (seatId: string, note?: string) => api.post<Seat>(`/license-seats/${seatId}/reclaim-notice`, { note }),
   reply: (seatId: string, note?: string) => api.post<Seat>(`/license-seats/${seatId}/reclaim-reply`, { stillNeeded: true, note }),
 };

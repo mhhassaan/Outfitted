@@ -117,7 +117,12 @@ export function RevokeSeatDialog({ seat, onOpenChange }: { seat: Seat | null; on
 
 // ---- last used (SCR-95) ---------------------------------------------------------------------------------------------------
 
-const usedSchema = z.object({ lastUsedAt: z.string().regex(DATE_RE, 'Use a date').refine((d) => d <= todayIso(), 'The date cannot be in the future') });
+const usedSchema = z.object({
+  lastUsedAt: z
+    .string()
+    .regex(DATE_RE, 'Use a date')
+    .refine((d) => d <= todayIso(), 'The date cannot be in the future'),
+});
 
 export function LastUsedDialog({ seat, onOpenChange }: { seat: Seat | null; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
@@ -224,9 +229,21 @@ export function UsageImportDialog({ license, open, onOpenChange }: { license: Li
 
 const renewSchema = z.object({
   newRenewalDate: z.string().regex(DATE_RE, 'Use a date'),
-  seatsBought: z.string().regex(/^\d{1,6}$/, 'Whole seats').or(z.literal('')).optional(),
-  costPerSeat: z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, 'Digits with up to two decimals').or(z.literal('')).optional(),
-  exchangeRateToPkr: z.string().regex(/^\d{1,6}(\.\d{1,6})?$/, 'Digits with up to six decimals').or(z.literal('')).optional(),
+  seatsBought: z
+    .string()
+    .regex(/^\d{1,6}$/, 'Whole seats')
+    .or(z.literal(''))
+    .optional(),
+  costPerSeat: z
+    .string()
+    .regex(/^\d{1,12}(\.\d{1,2})?$/, 'Digits with up to two decimals')
+    .or(z.literal(''))
+    .optional(),
+  exchangeRateToPkr: z
+    .string()
+    .regex(/^\d{1,6}(\.\d{1,6})?$/, 'Digits with up to six decimals')
+    .or(z.literal(''))
+    .optional(),
   note: optionalText(500),
 });
 
@@ -267,7 +284,9 @@ export function RenewDialog({ license, open, onOpenChange, limit }: { license: L
           <TextField name="seatsBought" label="Seats" inputMode="numeric" placeholder={String(license.seatsBought)} hint={`At least ${license.seatsAssigned} (assigned)`} />
           {!license.costMasked && <TextField name="costPerSeat" label={`Cost per seat (${license.currency})`} inputMode="decimal" placeholder={license.costPerSeat} />}
         </div>
-        {usd && !license.costMasked && <TextField name="exchangeRateToPkr" label="USD to PKR rate" inputMode="decimal" placeholder={license.exchangeRateToPkr} hint="Empty uses the company rate of today." />}
+        {usd && !license.costMasked && (
+          <TextField name="exchangeRateToPkr" label="USD to PKR rate" inputMode="decimal" placeholder={license.exchangeRateToPkr} hint="Empty uses the company rate of today." />
+        )}
         <TextareaField name="note" label="Note" rows={2} maxLength={500} />
       </DialogForm>
       <Dialog
@@ -275,7 +294,11 @@ export function RenewDialog({ license, open, onOpenChange, limit }: { license: L
         onOpenChange={(o) => !o && setSent(null)}
         title="Sent to the Finance head for approval"
         description={`The renewal of ${license.name} to ${sent?.newRenewalDate ?? ''} takes effect once it is approved. The current terms stay until then.`}
-        footer={<Button variant="primary" onClick={() => setSent(null)}>OK</Button>}
+        footer={
+          <Button variant="primary" onClick={() => setSent(null)}>
+            OK
+          </Button>
+        }
       >
         <p className="text-[13px] text-fg-muted">You can cancel the pending renewal from the license page.</p>
       </Dialog>

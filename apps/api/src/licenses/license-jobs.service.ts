@@ -98,13 +98,30 @@ export class LicenseJobsService {
               action: AuditAction.JOB_RUN,
               entityType: 'job_run',
               entityId: run.id,
-              after: { job: name, status, asOf, trigger: opts.trigger, processed: out.processed, created: out.created, skipped: out.skipped, ...(out.skip && { skipReason: out.skip }), ...(out.details && { details: out.details }) },
+              after: {
+                job: name,
+                status,
+                asOf,
+                trigger: opts.trigger,
+                processed: out.processed,
+                created: out.created,
+                skipped: out.skipped,
+                ...(out.skip && { skipReason: out.skip }),
+                ...(out.details && { details: out.details }),
+              },
             });
             return { out, status };
           });
           await this.db.jobRun.update({
             where: { id: run.id },
-            data: { status: r.status, finishedAt: this.clock.now(), itemsProcessed: r.out.processed, itemsCreated: r.out.created, itemsSkipped: r.out.skipped, details: (r.out.details ?? (r.out.skip ? { reason: r.out.skip } : undefined)) as never },
+            data: {
+              status: r.status,
+              finishedAt: this.clock.now(),
+              itemsProcessed: r.out.processed,
+              itemsCreated: r.out.created,
+              itemsSkipped: r.out.skipped,
+              details: (r.out.details ?? (r.out.skip ? { reason: r.out.skip } : undefined)) as never,
+            },
           });
           return { jobRunId: run.id, jobName: name, status: r.status, itemsProcessed: r.out.processed, itemsCreated: r.out.created, itemsSkipped: r.out.skipped, asOf, details: r.out.details };
         } catch (e) {
@@ -159,7 +176,8 @@ export class LicenseJobsService {
           continue;
         }
         const to = await this.licenses.renewalRecipients(l.id);
-        const text = lead === 0 ? `${l.name} expires today (${day}) and does not renew by itself.` : `${l.name} ${l.autoRenew ? 'renews' : 'expires'} on ${day}, in ${left} day${left === 1 ? '' : 's'}.`;
+        const text =
+          lead === 0 ? `${l.name} expires today (${day}) and does not renew by itself.` : `${l.name} ${l.autoRenew ? 'renews' : 'expires'} on ${day}, in ${left} day${left === 1 ? '' : 's'}.`;
         const n = await this.notifier.send(
           to.map((userId) => ({
             userId,
@@ -203,7 +221,14 @@ export class LicenseJobsService {
           continue;
         }
         const cost = unusedSeatCostPkr(
-          { licenseType: l.licenseType, billingCycle: l.billingCycle, seatsBought: l.seatsBought, costPerSeat: l.costPerSeat.toString(), currency: l.currency, exchangeRateToPkr: l.exchangeRateToPkr.toString() },
+          {
+            licenseType: l.licenseType,
+            billingCycle: l.billingCycle,
+            seatsBought: l.seatsBought,
+            costPerSeat: l.costPerSeat.toString(),
+            currency: l.currency,
+            exchangeRateToPkr: l.exchangeRateToPkr.toString(),
+          },
           l.seatsAssigned,
         );
         wasted += Number(cost);

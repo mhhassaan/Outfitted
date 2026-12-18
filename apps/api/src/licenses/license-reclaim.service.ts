@@ -78,7 +78,9 @@ export class LicenseReclaimService {
     if (f.licenseId?.some((x) => !UUID_RE.test(x))) throw new ApiError('INVALID_FILTER', 'filter[licenseId] needs ids', { field: 'filter[licenseId]' });
     const { cutoff } = await this.cutoff(days);
     const lic = f.licenseId?.length ? Prisma.sql`AND s.license_id = ANY(${f.licenseId}::uuid[])` : Prisma.empty;
-    const search = q.q ? Prisma.sql`AND (u.name ILIKE ${'%' + q.q.trim().replace(/[\\%_]/g, (c) => `\\${c}`) + '%'} OR l.name ILIKE ${'%' + q.q.trim().replace(/[\\%_]/g, (c) => `\\${c}`) + '%'})` : Prisma.empty;
+    const search = q.q
+      ? Prisma.sql`AND (u.name ILIKE ${'%' + q.q.trim().replace(/[\\%_]/g, (c) => `\\${c}`) + '%'} OR l.name ILIKE ${'%' + q.q.trim().replace(/[\\%_]/g, (c) => `\\${c}`) + '%'})`
+      : Prisma.empty;
     const base = Prisma.sql`
       FROM license_seats s
       JOIN software_licenses l ON l.id = s.license_id AND l.archived_at IS NULL
@@ -96,7 +98,14 @@ export class LicenseReclaimService {
     const now = this.clock.now();
     const cost = canSeeLicenseCost(principal);
     const items = rows.map((s) => {
-      const c = licenseCost({ licenseType: s.license.licenseType, billingCycle: s.license.billingCycle, seatsBought: s.license.seatsBought, costPerSeat: s.license.costPerSeat.toString(), currency: s.license.currency, exchangeRateToPkr: s.license.exchangeRateToPkr.toString() });
+      const c = licenseCost({
+        licenseType: s.license.licenseType,
+        billingCycle: s.license.billingCycle,
+        seatsBought: s.license.seatsBought,
+        costPerSeat: s.license.costPerSeat.toString(),
+        currency: s.license.currency,
+        exchangeRateToPkr: s.license.exchangeRateToPkr.toString(),
+      });
       const per = Number(c.monthlySeatCost);
       const rate = s.license.currency === 'PKR' ? 1 : Number(s.license.exchangeRateToPkr);
       return {
@@ -185,18 +194,16 @@ export class LicenseReclaimService {
     const recipients = await this.audience(seat);
     const key = `SEAT_RECLAIM_NOTICE:${seatId}:${now.toISOString()}`;
     await this.notifier.send(
-      recipients.map(
-        (userId): LicenseNotice => ({
-          userId,
-          type: 'SEAT_RECLAIM_NOTICE',
-          title: `${seat.license.name} seat not used`,
-          message: `Your ${seat.license.name} seat was not used for ${unused} days${seat.user && userId !== seat.user.id ? ` (${who})` : ''}. Reply within ${noticeDays} days if you still need it.`,
-          dedupeKey: key,
-          link: `/licenses/${seat.licenseId}`,
-          entityType: 'license_seat',
-          entityId: seatId,
-        }),
-      ),
+      recipients.map((userId): LicenseNotice => ({
+        userId,
+        type: 'SEAT_RECLAIM_NOTICE',
+        title: `${seat.license.name} seat not used`,
+        message: `Your ${seat.license.name} seat was not used for ${unused} days${seat.user && userId !== seat.user.id ? ` (${who})` : ''}. Reply within ${noticeDays} days if you still need it.`,
+        dedupeKey: key,
+        link: `/licenses/${seat.licenseId}`,
+        entityType: 'license_seat',
+        entityId: seatId,
+      })),
     );
     await this.audit.record({
       action: AuditAction.LICENSE_SEAT_RECLAIM_NOTICE,
@@ -225,7 +232,10 @@ export class LicenseReclaimService {
       if (state === 'TASK_OPEN' || now.getTime() > (seat.reclaimNoticeAt as Date).getTime() + noticeDays * DAY + DAY) {
         throw ApiError.conflict(`The ${noticeDays} days to answer the notice have passed; IT has a revoke task for this seat`, { seatId, noticeStatus: 'TASK_OPEN' });
       }
-      await this.db.licenseSeat.update({ where: { id: seatId }, data: { reclaimRepliedAt: now, reclaimReply: (note?.trim() || 'I still need it').slice(0, 300), lastUsedAt: now, lastUsedSource: 'MANUAL' } });
+      await this.db.licenseSeat.update({
+        where: { id: seatId },
+        data: { reclaimRepliedAt: now, reclaimReply: (note?.trim() || 'I still need it').slice(0, 300), lastUsedAt: now, lastUsedSource: 'MANUAL' },
+      });
       await this.audit.record({
         action: AuditAction.LICENSE_SEAT_RECLAIM_REPLY,
         entityType: 'license_seat',
@@ -262,18 +272,16 @@ export class LicenseReclaimService {
       await this.db.licenseSeat.update({ where: { id: seat.id }, data: { reclaimTaskAt: now } });
       const who = seat.user?.name ?? seat.department?.name ?? 'a team';
       await this.notifier.send(
-        it.map(
-          (userId): LicenseNotice => ({
-            userId,
-            type: 'SEAT_RECLAIM_NOTICE',
-            title: `Revoke ${seat.license.name} seat of ${who}`,
-            message: `No reply to the reclaim notice sent ${noticeAt.toISOString().slice(0, 10)}. Revoke the ${seat.license.name} seat of ${who} (${RECLAIM_TASK_REASON}).`,
-            dedupeKey: `SEAT_RECLAIM_NOTICE:task:${seat.id}:${noticeAt.toISOString()}`,
-            link: '/licenses/reclaim',
-            entityType: 'license_seat',
-            entityId: seat.id,
-          }),
-        ),
+        it.map((userId): LicenseNotice => ({
+          userId,
+          type: 'SEAT_RECLAIM_NOTICE',
+          title: `Revoke ${seat.license.name} seat of ${who}`,
+          message: `No reply to the reclaim notice sent ${noticeAt.toISOString().slice(0, 10)}. Revoke the ${seat.license.name} seat of ${who} (${RECLAIM_TASK_REASON}).`,
+          dedupeKey: `SEAT_RECLAIM_NOTICE:task:${seat.id}:${noticeAt.toISOString()}`,
+          link: '/licenses/reclaim',
+          entityType: 'license_seat',
+          entityId: seat.id,
+        })),
       );
       await this.audit.record({
         action: AuditAction.LICENSE_SEAT_RECLAIM_NOTICE,
@@ -295,4 +303,3 @@ export class LicenseReclaimService {
     });
   }
 }
-

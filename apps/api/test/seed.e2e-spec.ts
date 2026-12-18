@@ -187,7 +187,11 @@ describe('seed (small mode, NODE_ENV=test)', () => {
       expect([table, created]).toEqual([table, await n(`SELECT count(*) AS n FROM ${table}`)]);
     }
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'setting.update'")).toBeGreaterThanOrEqual(SETTING_DEFINITIONS.length);
-    expect(await n("SELECT count(*) AS n FROM audit_logs WHERE (actor_type <> 'IMPORT' OR job_name <> 'seed') AND job_name IS DISTINCT FROM 'approval-reminders' AND job_name NOT IN ('maintenance-schedules', 'ticket-auto-close', 'loan-ladder', 'reservation-expiry', 'license-renewals', 'license-reclaim', 'license-unused-report')")).toBe(0);
+    expect(
+      await n(
+        "SELECT count(*) AS n FROM audit_logs WHERE (actor_type <> 'IMPORT' OR job_name <> 'seed') AND job_name IS DISTINCT FROM 'approval-reminders' AND job_name NOT IN ('maintenance-schedules', 'ticket-auto-close', 'loan-ladder', 'reservation-expiry', 'license-renewals', 'license-reclaim', 'license-unused-report')",
+      ),
+    ).toBe(0);
     expect(await n(`SELECT count(*) AS n FROM audit_logs WHERE request_id <> '${first.requestId}'`)).toBe(0);
     expect(first.requestId).toMatch(/^seed-[0-9a-f]{12}$/);
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'user.role.change'")).toBeGreaterThanOrEqual(30);

@@ -130,10 +130,34 @@ export function LicensesScreen() {
           <>
             <SearchFilter list={list} placeholder="Search licenses" />
             <MultiFilter list={list} name="licenseType" label="Type" options={LICENSE_TYPES.map((t) => ({ value: t, label: sentenceCase(t) }))} />
-            <MultiFilter list={list} name="status" label="Status" options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'EXPIRED', label: 'Expired' }]} />
-            <MultiFilter list={list} name="hasFreeSeats" label="Free seats" options={[{ value: 'true', label: 'Has free seats' }, { value: 'false', label: 'Full' }]} />
+            <MultiFilter
+              list={list}
+              name="status"
+              label="Status"
+              options={[
+                { value: 'ACTIVE', label: 'Active' },
+                { value: 'EXPIRED', label: 'Expired' },
+              ]}
+            />
+            <MultiFilter
+              list={list}
+              name="hasFreeSeats"
+              label="Free seats"
+              options={[
+                { value: 'true', label: 'Has free seats' },
+                { value: 'false', label: 'Full' },
+              ]}
+            />
             <MultiFilter list={list} name="hasReclaimCandidates" label="Unused seats" options={[{ value: 'true', label: 'Has unused seats' }]} />
-            <MultiFilter list={list} name="autoRenew" label="Auto-renew" options={[{ value: 'true', label: 'On' }, { value: 'false', label: 'Off' }]} />
+            <MultiFilter
+              list={list}
+              name="autoRenew"
+              label="Auto-renew"
+              options={[
+                { value: 'true', label: 'On' },
+                { value: 'false', label: 'Off' },
+              ]}
+            />
             <ClearFilters list={list} />
           </>
         }

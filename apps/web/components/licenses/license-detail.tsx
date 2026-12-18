@@ -74,7 +74,15 @@ export function LicenseDetail({ id }: { id: string }) {
   }
   if (query.isError || !l) {
     return query.error instanceof ApiError && query.error.status === 404 ? (
-      <EmptyState title="License not found" description="It may have been removed, or it is outside what you may see." action={<Link href="/licenses" className="text-accent hover:underline">Back to licenses</Link>} />
+      <EmptyState
+        title="License not found"
+        description="It may have been removed, or it is outside what you may see."
+        action={
+          <Link href="/licenses" className="text-accent hover:underline">
+            Back to licenses
+          </Link>
+        }
+      />
     ) : (
       <ErrorState error={query.error} onRetry={() => void query.refetch()} />
     );
@@ -97,7 +105,11 @@ export function LicenseDetail({ id }: { id: string }) {
     { value: 'overview', label: 'Details', content: <Overview l={l} /> },
     { value: 'renewals', label: 'Renewals', content: <RenewalsTab license={l} canRenew={canRenew} onCancel={setCancel} /> },
     ...(canAudit ? [{ value: 'history', label: 'History', content: <HistoryTab id={id} /> }] : []),
-    { value: 'attachments', label: 'Attachments', content: <AttachmentsPanel ownerType="LICENSE" ownerId={id} kinds={['CONTRACT', 'INVOICE', 'QUOTE', 'OTHER']} defaultKind="CONTRACT" canUpload={canManage} /> },
+    {
+      value: 'attachments',
+      label: 'Attachments',
+      content: <AttachmentsPanel ownerType="LICENSE" ownerId={id} kinds={['CONTRACT', 'INVOICE', 'QUOTE', 'OTHER']} defaultKind="CONTRACT" canUpload={canManage} />,
+    },
   ];
 
   return (
@@ -126,11 +138,23 @@ export function LicenseDetail({ id }: { id: string }) {
               </Button>
             )}
             {canManage && !l.archivedAt && (
-              <Link href={`/licenses/${l.id}/edit`} className="press inline-flex h-8 items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium hover:bg-surface-2">
+              <Link
+                href={`/licenses/${l.id}/edit`}
+                className="press inline-flex h-8 items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium hover:bg-surface-2"
+              >
                 <Pencil className="size-3.5" aria-hidden /> Edit
               </Link>
             )}
-            {menu.length > 0 && <DropdownMenu trigger={<Button aria-label="More actions" leftIcon={<MoreHorizontal className="size-4" aria-hidden />}>More</Button>} entries={menu} />}
+            {menu.length > 0 && (
+              <DropdownMenu
+                trigger={
+                  <Button aria-label="More actions" leftIcon={<MoreHorizontal className="size-4" aria-hidden />}>
+                    More
+                  </Button>
+                }
+                entries={menu}
+              />
+            )}
           </>
         }
       />
@@ -209,7 +233,9 @@ function Overview({ l }: { l: License }) {
             <Item label="Owner">{l.owner ? `${l.owner.name}${l.owner.employeeCode ? ` (${l.owner.employeeCode})` : ''}` : null}</Item>
             <Item label="Cost department">{l.costDepartment?.name}</Item>
             <Item label="Admin account">{l.adminAccount}</Item>
-            <Item label="Start date"><DateText value={l.startDate} /></Item>
+            <Item label="Start date">
+              <DateText value={l.startDate} />
+            </Item>
             <Item label="Auto-renew">{l.billingCycle === 'ONE_TIME' ? 'Not applicable' : l.autoRenew ? 'On' : 'Off'}</Item>
           </dl>
           {l.notes && <p className="mt-3 whitespace-pre-wrap text-[13px] text-fg-muted">{l.notes}</p>}
@@ -227,13 +253,21 @@ function Overview({ l }: { l: License }) {
               <Item label={l.licenseType === 'USAGE_BASED' ? 'Monthly usage amount' : 'Cost per seat'}>
                 <Money value={l.costPerSeat} currency={l.currency} /> <span className="text-xs text-fg-muted">{sentenceCase(l.billingCycle).toLowerCase()}</span>
               </Item>
-              <Item label="Annual cost (PKR)"><Money value={l.annualCostPkr} /></Item>
-              <Item label="Monthly cost (PKR)"><Money value={l.monthlyCostPkr} /></Item>
+              <Item label="Annual cost (PKR)">
+                <Money value={l.annualCostPkr} />
+              </Item>
+              <Item label="Monthly cost (PKR)">
+                <Money value={l.monthlyCostPkr} />
+              </Item>
               {l.currency === 'USD' && (
                 <Item label="USD to PKR rate">
                   <span className="tnum">{l.exchangeRateToPkr}</span> <span className="text-xs text-fg-muted">as of </span>
                   <DateText value={l.exchangeRateDate} />
-                  {l.rateDiffersFromDefault && <Badge tone="info" className="ml-1">Differs from company rate</Badge>}
+                  {l.rateDiffersFromDefault && (
+                    <Badge tone="info" className="ml-1">
+                      Differs from company rate
+                    </Badge>
+                  )}
                 </Item>
               )}
             </dl>
@@ -308,7 +342,11 @@ function SeatsTab({ license, canAssign, onRevoke, onUsed }: { license: License; 
                     </td>
                     <td className="px-4 py-2">
                       <DateText value={s.assignedAt} />
-                      {s.revokedAt && <span className="block text-xs text-fg-muted">Revoked <DateText value={s.revokedAt} /></span>}
+                      {s.revokedAt && (
+                        <span className="block text-xs text-fg-muted">
+                          Revoked <DateText value={s.revokedAt} />
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2">
                       {s.active ? (
@@ -322,16 +360,27 @@ function SeatsTab({ license, canAssign, onRevoke, onUsed }: { license: License; 
                     </td>
                     <td className="px-4 py-2">
                       <div className="flex flex-col gap-1">
-                        <Checkbox label="Access granted" checked={!!s.accessGrantedAt} disabled={!canAssign || !!s.accessGrantedAt || !s.active} onCheckedChange={(on) => on && void tick(s, 'GRANTED')} />
-                        {!s.active && <Checkbox label="Access removed" checked={!!s.accessRemovedAt} disabled={!canAssign || !!s.accessRemovedAt} onCheckedChange={(on) => on && void tick(s, 'REVOKED')} />}
+                        <Checkbox
+                          label="Access granted"
+                          checked={!!s.accessGrantedAt}
+                          disabled={!canAssign || !!s.accessGrantedAt || !s.active}
+                          onCheckedChange={(on) => on && void tick(s, 'GRANTED')}
+                        />
+                        {!s.active && (
+                          <Checkbox label="Access removed" checked={!!s.accessRemovedAt} disabled={!canAssign || !!s.accessRemovedAt} onCheckedChange={(on) => on && void tick(s, 'REVOKED')} />
+                        )}
                       </div>
                     </td>
                     <td className="px-4 py-2">{s.reclaim.status === 'NONE' ? '—' : <StatusBadge value={s.reclaim.status} />}</td>
                     <td className="px-4 py-2 text-right">
                       {canAssign && s.active && (
                         <span className="inline-flex gap-1">
-                          <Button size="sm" onClick={() => onUsed(s)}>Last used</Button>
-                          <Button size="sm" variant="danger" onClick={() => onRevoke(s)}>Revoke</Button>
+                          <Button size="sm" onClick={() => onUsed(s)}>
+                            Last used
+                          </Button>
+                          <Button size="sm" variant="danger" onClick={() => onRevoke(s)}>
+                            Revoke
+                          </Button>
                         </span>
                       )}
                     </td>
@@ -351,7 +400,12 @@ function RenewalsTab({ license, canRenew, onCancel }: { license: License; canRen
   const q = useQuery({ queryKey: ['licenses', 'renewals', license.id], queryFn: () => licensesApi.renewals(license.id) });
   if (q.isPending) return <Skeleton className="h-32" />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (q.data.items.length === 0) return <Card><EmptyState title="No renewals recorded" description="Renewals appear here with the terms they were made on." /></Card>;
+  if (q.data.items.length === 0)
+    return (
+      <Card>
+        <EmptyState title="No renewals recorded" description="Renewals appear here with the terms they were made on." />
+      </Card>
+    );
   return (
     <Card>
       <CardBody className="p-0">
@@ -379,10 +433,16 @@ function RenewalsTab({ license, canRenew, onCancel }: { license: License; canRen
                   {r.rejectionReason && <span className="block text-xs text-fg-muted">{r.rejectionReason}</span>}
                 </td>
                 <td className="px-4 py-2 text-right tnum">{r.seatsBought}</td>
-                <td className="px-4 py-2 text-right"><Money value={r.annualCostPkr} restricted={r.costMasked} /></td>
+                <td className="px-4 py-2 text-right">
+                  <Money value={r.annualCostPkr} restricted={r.costMasked} />
+                </td>
                 <td className="px-4 py-2">{r.requestedBy?.name ?? 'System'}</td>
                 <td className="px-4 py-2 text-right">
-                  {canRenew && r.status === 'PENDING_APPROVAL' && <Button size="sm" onClick={() => onCancel(r)}>Cancel</Button>}
+                  {canRenew && r.status === 'PENDING_APPROVAL' && (
+                    <Button size="sm" onClick={() => onCancel(r)}>
+                      Cancel
+                    </Button>
+                  )}
                   {canRenew && r.needsReview && (
                     <Button
                       size="sm"

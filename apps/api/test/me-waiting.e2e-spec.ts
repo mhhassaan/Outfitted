@@ -34,7 +34,12 @@ describe('GET /me/waiting: what needs my action (FR-NTF-021, UI-022)', () => {
     return res.body;
   };
   const raise = async (who: Person): Promise<Body> => {
-    const res = await who.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'Needed for the current project work', lines: [{ itemModelId: w.cat.headset.id, quantity: 1 }], submit: true });
+    const res = await who.c.post('/requests', {
+      requestTypeId: w.types.NEW_ITEM,
+      reason: 'Needed for the current project work',
+      lines: [{ itemModelId: w.cat.headset.id, quantity: 1 }],
+      submit: true,
+    });
     expect(res.status).toBe(201);
     return res.body;
   };

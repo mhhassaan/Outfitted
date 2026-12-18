@@ -43,7 +43,7 @@ describe('pool loans and reservations (integration)', () => {
   /** A pool asset of a model, IN_STOCK. */
   const poolAsset = async (itemModelId: string, extra: Json = {}) => {
     seq += 1;
-    return owner.asset.create({ data: { tag: `OFT-LAP-${String(seq).padStart(5, "0")}`, itemModelId, status: 'IN_STOCK', isLoanPool: true, serial: `SN-L-${seq}`, condition: 'GOOD', ...extra } });
+    return owner.asset.create({ data: { tag: `OFT-LAP-${String(seq).padStart(5, '0')}`, itemModelId, status: 'IN_STOCK', isLoanPool: true, serial: `SN-L-${seq}`, condition: 'GOOD', ...extra } });
   };
   const checkout = (assetId: string, borrowerId: string, extra: Json = {}) => itm.c.post('/loans/checkout', { assetId, borrowerId, conditionOut: 'GOOD', ...extra });
   let nextB = 8;

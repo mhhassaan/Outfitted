@@ -17,7 +17,12 @@ export class CreateLicenseBody {
   @ApiProperty({ minimum: 0 }) @IsInt() @Min(0) seatsBought!: number;
   @ApiProperty(MONEY_DOC) @Transform(asString) @IsString() @Matches(MONEY) costPerSeat!: string;
   @ApiProperty({ enum: ['PKR', 'USD'] }) @IsIn(['PKR', 'USD']) currency!: 'PKR' | 'USD';
-  @ApiPropertyOptional({ example: '280.000000', description: 'USD to PKR. Defaults to Setting fx.usdToPkr for a USD license.' }) @IsOptional() @Transform(asString) @IsString() @Matches(RATE) exchangeRateToPkr?: string;
+  @ApiPropertyOptional({ example: '280.000000', description: 'USD to PKR. Defaults to Setting fx.usdToPkr for a USD license.' })
+  @IsOptional()
+  @Transform(asString)
+  @IsString()
+  @Matches(RATE)
+  exchangeRateToPkr?: string;
   @ApiPropertyOptional({ example: '2026-12-01', description: 'Date of the rate. Defaults to today.' }) @IsOptional() @IsString() @Matches(DATE) exchangeRateDate?: string;
   @ApiProperty({ enum: BILLING_CYCLES }) @IsIn(BILLING_CYCLES) billingCycle!: (typeof BILLING_CYCLES)[number];
   @ApiProperty({ example: '2026-01-01' }) @IsString() @Matches(DATE) startDate!: string;

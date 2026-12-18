@@ -112,7 +112,13 @@ export interface RuleChangeResult {
 
 const resultOf = (raw: unknown): RuleChangeResult => {
   const r = rec(raw);
-  return { id: text(r.id), status: text(r.status, 'PENDING') === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING', ruleId: str(r.ruleId), expiresAt: text(r.expiresAt), twoPersonSkipped: bool(r.twoPersonSkipped) };
+  return {
+    id: text(r.id),
+    status: text(r.status, 'PENDING') === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING',
+    ruleId: str(r.ruleId),
+    expiresAt: text(r.expiresAt),
+    twoPersonSkipped: bool(r.twoPersonSkipped),
+  };
 };
 
 export interface SimulateBody {
@@ -123,7 +129,17 @@ export interface SimulateBody {
   departmentId?: string;
   requesterId?: string;
   draftRuleId?: string;
-  draft?: { name: string; isAdditive: boolean; priority: number; minAmount: string | null; maxAmount: string | null; requestTypeId?: string | null; categoryId?: string | null; departmentId?: string | null; steps: RuleStepBody[] };
+  draft?: {
+    name: string;
+    isAdditive: boolean;
+    priority: number;
+    minAmount: string | null;
+    maxAmount: string | null;
+    requestTypeId?: string | null;
+    categoryId?: string | null;
+    departmentId?: string | null;
+    steps: RuleStepBody[];
+  };
 }
 
 export interface SimulatedStep {

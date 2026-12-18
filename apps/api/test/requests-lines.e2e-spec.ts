@@ -43,7 +43,9 @@ describe('request lines: licenses and returns (FR-REQ-001, FR-REQ-003)', () => {
     });
 
     it('hides archived and expired licenses and says when no seat is free', async () => {
-      const lic = await owner.softwareLicense.create({ data: { name: 'Small tool', categoryId: w.cat.licCat.id, seatsBought: 1, seatsAssigned: 1, costPerSeat: '100.00', startDate: new Date('2026-01-01') } });
+      const lic = await owner.softwareLicense.create({
+        data: { name: 'Small tool', categoryId: w.cat.licCat.id, seatsBought: 1, seatsAssigned: 1, costPerSeat: '100.00', startDate: new Date('2026-01-01') },
+      });
       expect((await w.emp.c.get('/licenses/catalogue?q=Small tool')).body.items[0]).toMatchObject({ id: lic.id, hasFreeSeats: false });
       await owner.softwareLicense.update({ where: { id: lic.id }, data: { status: 'EXPIRED' } });
       expect((await w.emp.c.get('/licenses/catalogue?q=Small tool')).body.items).toEqual([]);
@@ -64,10 +66,15 @@ describe('request lines: licenses and returns (FR-REQ-001, FR-REQ-003)', () => {
     it('refuses a catalogue item, a quantity above 1, two lines for one license and an expired license', async () => {
       expect((await draft(w.emp, 'SOFTWARE', [{ itemModelId: w.cat.headset.id, quantity: 1 }])).status).toBe(400);
       expect((await draft(w.emp, 'SOFTWARE', [{ softwareLicenseId: w.cat.claude.id, quantity: 2 }])).status).toBe(400);
-      const dup = await draft(w.emp, 'SOFTWARE', [{ softwareLicenseId: w.cat.claude.id, quantity: 1 }, { softwareLicenseId: w.cat.claude.id, quantity: 1 }]);
+      const dup = await draft(w.emp, 'SOFTWARE', [
+        { softwareLicenseId: w.cat.claude.id, quantity: 1 },
+        { softwareLicenseId: w.cat.claude.id, quantity: 1 },
+      ]);
       expect(dup.status).toBe(400);
       expect(fieldsOf(dup)).toContain('lines[1]');
-      const expired = await owner.softwareLicense.create({ data: { name: 'Old suite', categoryId: w.cat.licCat.id, seatsBought: 5, costPerSeat: '100.00', startDate: new Date('2025-01-01'), status: 'EXPIRED' } });
+      const expired = await owner.softwareLicense.create({
+        data: { name: 'Old suite', categoryId: w.cat.licCat.id, seatsBought: 5, costPerSeat: '100.00', startDate: new Date('2025-01-01'), status: 'EXPIRED' },
+      });
       const res = await draft(w.emp, 'SOFTWARE', [{ softwareLicenseId: expired.id, quantity: 1 }]);
       expect(res.status).toBe(400);
       expect(fieldsOf(res)).toContain('lines[0].softwareLicenseId');
@@ -105,13 +112,16 @@ describe('request lines: licenses and returns (FR-REQ-001, FR-REQ-003)', () => {
       const a = await giveAsset(owner, { tag: 'OFT-TST-93003', modelId: w.cat.laptop.id, userId: w.emp.user.id, byId: w.it.user.id });
       const lic = await owner.softwareLicense.create({ data: { name: 'Second tool', categoryId: w.cat.licCat.id, seatsBought: 3, costPerSeat: '100.00', startDate: new Date('2026-01-01') } });
       const seat = await giveSeat(owner, lic.id, w.emp.user.id, w.it.user.id);
-      const both = await draft(w.emp, 'RETURN', [{ assetId: a.asset.id, quantity: 1 }, { softwareLicenseId: lic.id, quantity: 1 }]);
+      const both = await draft(w.emp, 'RETURN', [
+        { assetId: a.asset.id, quantity: 1 },
+        { softwareLicenseId: lic.id, quantity: 1 },
+      ]);
       expect(both.status).toBe(201);
       await owner.licenseSeat.update({ where: { id: seat.id }, data: { revokedAt: new Date(), revokedById: w.it.user.id } });
       expect((await draft(w.emp, 'RETURN', [{ softwareLicenseId: lic.id, quantity: 1 }])).status).toBe(400);
     });
 
-    it('IT logging a walk-up return names the requester\'s own things', async () => {
+    it("IT logging a walk-up return names the requester's own things", async () => {
       const a = await giveAsset(owner, { tag: 'OFT-TST-94004', modelId: w.cat.laptop.id, userId: w.emp.user.id, byId: w.it.user.id });
       const res = await draft(w.it, 'RETURN', [{ assetId: a.asset.id, quantity: 1 }], { requesterId: w.emp.user.id });
       expect(res.status).toBe(201);

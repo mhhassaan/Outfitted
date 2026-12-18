@@ -39,16 +39,148 @@ interface Def {
 
 /** SRS 4.9.7. Claude Code and VPS are created with the kit catalogue; here they only get an owner and their seats. */
 const DEFS: readonly Def[] = [
-  { name: 'Claude Code', type: 'PER_SEAT', billing: 'MONTHLY', cost: '100', seats: { small: 20, full: 105 }, assigned: { small: 19, full: 103 }, renewal: 'monthly', autoRenew: true, pool: 'product', dept: 'ENG', vendor: 'Direct Software Vendors', admin: 'it-admin@outfitted.demo', existing: true },
-  { name: 'VPS', type: 'SERVER', billing: 'MONTHLY', cost: '12', seats: { small: 20, full: 105 }, assigned: { small: 19, full: 103 }, renewal: 'monthly', autoRenew: true, pool: 'product', dept: 'ENG', vendor: 'Direct Software Vendors', admin: 'infra@outfitted.demo', existing: true },
-  { name: 'Jira', type: 'PER_SEAT', billing: 'YEARLY', cost: '85', seats: { small: 18, full: 100 }, assigned: { small: 17, full: 98 }, renewal: 25, autoRenew: true, pool: 'product-it', dept: 'ENG', vendor: 'CloudLicense Resellers', admin: 'jira-admin@outfitted.demo' },
-  { name: 'Confluence', type: 'PER_SEAT', billing: 'YEARLY', cost: '60', seats: { small: 18, full: 100 }, assigned: { small: 18, full: 96 }, renewal: 25, autoRenew: true, pool: 'product-it', dept: 'ENG', vendor: 'CloudLicense Resellers', admin: 'jira-admin@outfitted.demo' },
-  { name: 'Slack', type: 'PER_SEAT', billing: 'MONTHLY', cost: '8.75', seats: { small: 30, full: 150 }, assigned: { small: 30, full: 150 }, renewal: 'monthly', autoRenew: true, pool: 'all', dept: 'IT', vendor: 'Direct Software Vendors', admin: 'it-admin@outfitted.demo' },
-  { name: 'Stripe', type: 'USAGE_BASED', billing: 'MONTHLY', cost: '0', seats: { small: 3, full: 3 }, assigned: { small: 3, full: 3 }, renewal: 'monthly', autoRenew: true, pool: 'finance-tech', dept: 'FIN', vendor: 'Direct Software Vendors', admin: 'finance@outfitted.demo' },
-  { name: 'GitHub', type: 'PER_SEAT', billing: 'YEARLY', cost: '48', seats: { small: 14, full: 80 }, assigned: { small: 13, full: 78 }, renewal: 6, autoRenew: false, pool: 'eng-qa', dept: 'ENG', vendor: 'Direct Software Vendors', admin: 'github-owner@outfitted.demo' },
-  { name: 'Figma', type: 'PER_SEAT', billing: 'MONTHLY', cost: '15', seats: { small: 4, full: 15 }, assigned: { small: 4, full: 15 }, renewal: 'monthly', autoRenew: true, pool: 'design', dept: 'DSN', vendor: 'CloudLicense Resellers', admin: 'design-admin@outfitted.demo' },
-  { name: 'Google Workspace', type: 'PER_SEAT', billing: 'MONTHLY', cost: '7.20', seats: { small: 30, full: 150 }, assigned: { small: 30, full: 150 }, renewal: 'monthly', autoRenew: true, pool: 'all', dept: 'IT', vendor: 'CloudLicense Resellers', admin: 'workspace-admin@outfitted.demo' },
-  { name: '1Password', type: 'PER_SEAT', billing: 'YEARLY', cost: '36', seats: { small: 30, full: 150 }, assigned: { small: 29, full: 146 }, renewal: 55, autoRenew: true, pool: 'all', dept: 'IT', vendor: 'CloudLicense Resellers', admin: 'it-admin@outfitted.demo' },
+  {
+    name: 'Claude Code',
+    type: 'PER_SEAT',
+    billing: 'MONTHLY',
+    cost: '100',
+    seats: { small: 20, full: 105 },
+    assigned: { small: 19, full: 103 },
+    renewal: 'monthly',
+    autoRenew: true,
+    pool: 'product',
+    dept: 'ENG',
+    vendor: 'Direct Software Vendors',
+    admin: 'it-admin@outfitted.demo',
+    existing: true,
+  },
+  {
+    name: 'VPS',
+    type: 'SERVER',
+    billing: 'MONTHLY',
+    cost: '12',
+    seats: { small: 20, full: 105 },
+    assigned: { small: 19, full: 103 },
+    renewal: 'monthly',
+    autoRenew: true,
+    pool: 'product',
+    dept: 'ENG',
+    vendor: 'Direct Software Vendors',
+    admin: 'infra@outfitted.demo',
+    existing: true,
+  },
+  {
+    name: 'Jira',
+    type: 'PER_SEAT',
+    billing: 'YEARLY',
+    cost: '85',
+    seats: { small: 18, full: 100 },
+    assigned: { small: 17, full: 98 },
+    renewal: 25,
+    autoRenew: true,
+    pool: 'product-it',
+    dept: 'ENG',
+    vendor: 'CloudLicense Resellers',
+    admin: 'jira-admin@outfitted.demo',
+  },
+  {
+    name: 'Confluence',
+    type: 'PER_SEAT',
+    billing: 'YEARLY',
+    cost: '60',
+    seats: { small: 18, full: 100 },
+    assigned: { small: 18, full: 96 },
+    renewal: 25,
+    autoRenew: true,
+    pool: 'product-it',
+    dept: 'ENG',
+    vendor: 'CloudLicense Resellers',
+    admin: 'jira-admin@outfitted.demo',
+  },
+  {
+    name: 'Slack',
+    type: 'PER_SEAT',
+    billing: 'MONTHLY',
+    cost: '8.75',
+    seats: { small: 30, full: 150 },
+    assigned: { small: 30, full: 150 },
+    renewal: 'monthly',
+    autoRenew: true,
+    pool: 'all',
+    dept: 'IT',
+    vendor: 'Direct Software Vendors',
+    admin: 'it-admin@outfitted.demo',
+  },
+  {
+    name: 'Stripe',
+    type: 'USAGE_BASED',
+    billing: 'MONTHLY',
+    cost: '0',
+    seats: { small: 3, full: 3 },
+    assigned: { small: 3, full: 3 },
+    renewal: 'monthly',
+    autoRenew: true,
+    pool: 'finance-tech',
+    dept: 'FIN',
+    vendor: 'Direct Software Vendors',
+    admin: 'finance@outfitted.demo',
+  },
+  {
+    name: 'GitHub',
+    type: 'PER_SEAT',
+    billing: 'YEARLY',
+    cost: '48',
+    seats: { small: 14, full: 80 },
+    assigned: { small: 13, full: 78 },
+    renewal: 6,
+    autoRenew: false,
+    pool: 'eng-qa',
+    dept: 'ENG',
+    vendor: 'Direct Software Vendors',
+    admin: 'github-owner@outfitted.demo',
+  },
+  {
+    name: 'Figma',
+    type: 'PER_SEAT',
+    billing: 'MONTHLY',
+    cost: '15',
+    seats: { small: 4, full: 15 },
+    assigned: { small: 4, full: 15 },
+    renewal: 'monthly',
+    autoRenew: true,
+    pool: 'design',
+    dept: 'DSN',
+    vendor: 'CloudLicense Resellers',
+    admin: 'design-admin@outfitted.demo',
+  },
+  {
+    name: 'Google Workspace',
+    type: 'PER_SEAT',
+    billing: 'MONTHLY',
+    cost: '7.20',
+    seats: { small: 30, full: 150 },
+    assigned: { small: 30, full: 150 },
+    renewal: 'monthly',
+    autoRenew: true,
+    pool: 'all',
+    dept: 'IT',
+    vendor: 'CloudLicense Resellers',
+    admin: 'workspace-admin@outfitted.demo',
+  },
+  {
+    name: '1Password',
+    type: 'PER_SEAT',
+    billing: 'YEARLY',
+    cost: '36',
+    seats: { small: 30, full: 150 },
+    assigned: { small: 29, full: 146 },
+    renewal: 55,
+    autoRenew: true,
+    pool: 'all',
+    dept: 'IT',
+    vendor: 'CloudLicense Resellers',
+    admin: 'it-admin@outfitted.demo',
+  },
 ];
 
 /**
@@ -184,7 +316,11 @@ export class SeedLicensesService {
 
   /** Last used dates from a CSV (source CSV): most seats within the last 20 days. */
   private async seedUsage(licenseId: string, name: string, byId: string, today: string): Promise<void> {
-    const rows = await this.db.licenseSeat.findMany({ where: { licenseId, revokedAt: null, lastUsedAt: null, userId: { not: null } }, select: { user: { select: { email: true } } }, orderBy: { assignedAt: 'asc' } });
+    const rows = await this.db.licenseSeat.findMany({
+      where: { licenseId, revokedAt: null, lastUsedAt: null, userId: { not: null } },
+      select: { user: { select: { email: true } } },
+      orderBy: { assignedAt: 'asc' },
+    });
     if (rows.length === 0) return;
     const rand = rng(SEED_FAKER_SEED + name.length * 31 + rows.length);
     const principal = await this.principalOf(byId);
@@ -207,7 +343,11 @@ export class SeedLicensesService {
     const idleCount = (await this.db.softwareLicense.findFirstOrThrow({ where: { id: jira.id }, select: { seatsBought: true } })).seatsBought >= 100 ? 4 : 2;
     const cutoff = new Date(this.clock.now().getTime() - settingDays * DAY);
     const alreadyIdle = await this.db.licenseSeat.count({ where: { licenseId: jira.id, revokedAt: null, lastUsedAt: { lt: cutoff } } });
-    const demo = new Set(users.filter((u) => u.email.startsWith('employee@') || u.email.startsWith('lead@') || u.email.startsWith('designer@') || u.email.startsWith('leaver@') || u.email.startsWith('cto@')).map((u) => u.id));
+    const demo = new Set(
+      users
+        .filter((u) => u.email.startsWith('employee@') || u.email.startsWith('lead@') || u.email.startsWith('designer@') || u.email.startsWith('leaver@') || u.email.startsWith('cto@'))
+        .map((u) => u.id),
+    );
     if (alreadyIdle < idleCount) {
       const pick = await this.db.licenseSeat.findMany({
         where: { licenseId: jira.id, revokedAt: null, userId: { notIn: [...demo] }, reclaimNoticeAt: null },
@@ -219,7 +359,11 @@ export class SeedLicensesService {
       // forward), so IT's manual "last used" is the path here, which also writes its audit row.
       for (const s of pick) await this.seats.setLastUsed(s.id, iso(addDays(old, -75)), it);
     }
-    const candidates = await this.db.licenseSeat.findMany({ where: { licenseId: jira.id, revokedAt: null, lastUsedAt: { lt: cutoff } }, orderBy: [{ assignedAt: 'desc' }, { id: 'asc' }], select: { id: true, reclaimNoticeAt: true } });
+    const candidates = await this.db.licenseSeat.findMany({
+      where: { licenseId: jira.id, revokedAt: null, lastUsedAt: { lt: cutoff } },
+      orderBy: [{ assignedAt: 'desc' }, { id: 'asc' }],
+      select: { id: true, reclaimNoticeAt: true },
+    });
     const [first, second] = candidates;
     if (first && !first.reclaimNoticeAt) await this.clock.runAt(addDays(this.clock.now(), -3), () => this.reclaim.sendNotice(first.id, 'Not used for over two months', it));
     if (second && !second.reclaimNoticeAt) {
@@ -230,7 +374,11 @@ export class SeedLicensesService {
     const conf = await this.db.softwareLicense.findFirst({ where: { name: 'Confluence', archivedAt: null }, select: { id: true } });
     if (!conf) return;
     if ((await this.db.licenseSeat.count({ where: { licenseId: conf.id, reclaimRepliedAt: { not: null } } })) > 0) return;
-    const seat = await this.db.licenseSeat.findFirst({ where: { licenseId: conf.id, revokedAt: null, userId: { notIn: [...demo] } }, orderBy: [{ assignedAt: 'desc' }, { id: 'asc' }], select: { id: true, userId: true } });
+    const seat = await this.db.licenseSeat.findFirst({
+      where: { licenseId: conf.id, revokedAt: null, userId: { notIn: [...demo] } },
+      orderBy: [{ assignedAt: 'desc' }, { id: 'asc' }],
+      select: { id: true, userId: true },
+    });
     if (!seat?.userId) return;
     await this.seats.setLastUsed(seat.id, iso(addDays(old, -85)), it);
     await this.clock.runAt(addDays(this.clock.now(), -20), () => this.reclaim.sendNotice(seat.id, 'Not used for months', it));
@@ -246,7 +394,16 @@ export class SeedLicensesService {
     const next = iso(addDays(jira.renewalDate, 365));
     const at = addDays(this.clock.now(), -2);
     await this.clock.runAt(at, () =>
-      this.renewals.renew(jira.id, { newRenewalDate: next, seatsBought: jira.seatsBought + 5, costPerSeat: (Number(jira.costPerSeat) + 5).toFixed(2), note: `Vendor price rise of USD 5 a seat and five more seats for the new hires (${today})` }, it),
+      this.renewals.renew(
+        jira.id,
+        {
+          newRenewalDate: next,
+          seatsBought: jira.seatsBought + 5,
+          costPerSeat: (Number(jira.costPerSeat) + 5).toFixed(2),
+          note: `Vendor price rise of USD 5 a seat and five more seats for the new hires (${today})`,
+        },
+        it,
+      ),
     );
   }
 }

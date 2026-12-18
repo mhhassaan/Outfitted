@@ -78,7 +78,11 @@ export class LicensesController {
   @ApiOperation({ summary: 'CSV export of the current list filter and sort, inside the caller scope (POST, UTF-8 BOM, formula safe, at most 50,000 rows)' })
   @ApiErrorResponses(400, 401, 403)
   async export(@Body() body: ExportLicensesBody, @CurrentPrincipal() p: Principal, @Res() res: Response) {
-    const { rows, cost } = await this.licenses.exportRows(flatQuery({ ...(body.q !== undefined && { q: body.q }), ...(body.sort !== undefined && { sort: body.sort }), ...(body.filter && { filter: body.filter }) }), p, MAX_EXPORT_ROWS);
+    const { rows, cost } = await this.licenses.exportRows(
+      flatQuery({ ...(body.q !== undefined && { q: body.q }), ...(body.sort !== undefined && { sort: body.sort }), ...(body.filter && { filter: body.filter }) }),
+      p,
+      MAX_EXPORT_ROWS,
+    );
     if (rows.length > MAX_EXPORT_ROWS) throw ApiError.validation([{ field: 'filter', message: `export is limited to ${MAX_EXPORT_ROWS} rows; narrow the filters` }]);
     await this.csv.respond(res, { entity: 'licenses', fileName: 'licenses', columns: licenseCsvColumns(cost), rows, filters: body });
   }
@@ -200,7 +204,13 @@ export class LicensesController {
   async renew(@Param('id', ParseUUIDPipe) id: string, @Body() body: RenewBody, @CurrentPrincipal() p: Principal, @Res({ passthrough: true }) res: Response) {
     const r = await this.renewals.renew(id, body, p);
     if (r.pending) res.status(202);
-    const approvals = r.pending ? await this.prisma.client.approval.findMany({ where: { subjectType: 'LICENSE_RENEWAL', subjectId: r.renewal.id }, orderBy: [{ stepOrder: 'asc' }, { attempt: 'asc' }], select: { id: true, stepOrder: true, status: true, approver: { select: { id: true, name: true } } } }) : [];
+    const approvals = r.pending
+      ? await this.prisma.client.approval.findMany({
+          where: { subjectType: 'LICENSE_RENEWAL', subjectId: r.renewal.id },
+          orderBy: [{ stepOrder: 'asc' }, { attempt: 'asc' }],
+          select: { id: true, stepOrder: true, status: true, approver: { select: { id: true, name: true } } },
+        })
+      : [];
     return { license: await this.licenses.get(id, p), renewal: r.renewal, approvals };
   }
 

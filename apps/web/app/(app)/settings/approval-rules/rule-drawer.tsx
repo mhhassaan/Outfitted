@@ -43,8 +43,14 @@ const schema = z
     requestTypeId: z.string(),
     categoryId: z.string(),
     departmentId: z.string(),
-    minAmount: z.string().trim().refine((v) => v === '' || MONEY.test(v), 'Digits with up to two decimals'),
-    maxAmount: z.string().trim().refine((v) => v === '' || MONEY.test(v), 'Digits with up to two decimals'),
+    minAmount: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || MONEY.test(v), 'Digits with up to two decimals'),
+    maxAmount: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || MONEY.test(v), 'Digits with up to two decimals'),
     priority: z.coerce.number({ message: 'Enter a number' }).int('Use a whole number').min(0, 'At least 0').max(1000, 'At most 1,000'),
     isAdditive: z.boolean(),
     active: z.boolean(),
@@ -89,7 +95,8 @@ function StepsEditor({ userNames }: { userNames: Record<string, string> }) {
   const steps = useWatch({ control, name: 'steps' });
   const lookups = useRuleLookups();
   const { formState } = useFormContext<Values>();
-  const rootErr = (formState.errors.steps as { message?: string; root?: { message?: string } } | undefined)?.message ?? (formState.errors.steps as { root?: { message?: string } } | undefined)?.root?.message;
+  const rootErr =
+    (formState.errors.steps as { message?: string; root?: { message?: string } } | undefined)?.message ?? (formState.errors.steps as { root?: { message?: string } } | undefined)?.root?.message;
   return (
     <fieldset className="flex flex-col gap-2" data-testid="steps-editor">
       <legend className="mb-1 text-[13px] font-medium">Approval steps, in order</legend>
@@ -111,10 +118,33 @@ function StepsEditor({ userNames }: { userNames: Record<string, string> }) {
               </IconButton>
             </div>
             <SelectField<Values> name={`steps.${i}.approverType`} label="Who approves" options={APPROVER_TYPES.map((t) => ({ value: t, label: APPROVER_TYPE_LABEL[t] }))} />
-            {type === 'ROLE' && <SelectField<Values> name={`steps.${i}.roleId`} label="Role" required placeholder="Choose a role" options={lookups.roles} hint="The first active holder decides; any other holder may too." />}
-            {type === 'USER' && <UserField<Values> name={`steps.${i}.userId`} label="Person" required selected={steps?.[i]?.userId && userNames[steps[i].userId] ? { value: steps[i].userId, label: userNames[steps[i].userId] } : undefined} />}
+            {type === 'ROLE' && (
+              <SelectField<Values>
+                name={`steps.${i}.roleId`}
+                label="Role"
+                required
+                placeholder="Choose a role"
+                options={lookups.roles}
+                hint="The first active holder decides; any other holder may too."
+              />
+            )}
+            {type === 'USER' && (
+              <UserField<Values>
+                name={`steps.${i}.userId`}
+                label="Person"
+                required
+                selected={steps?.[i]?.userId && userNames[steps[i].userId] ? { value: steps[i].userId, label: userNames[steps[i].userId] } : undefined}
+              />
+            )}
             {type === 'POSITION' && (
-              <SelectField<Values> name={`steps.${i}.positionKey`} label="Position" required placeholder="Choose a position" options={POSITION_KEYS.map((k) => ({ value: k, label: POSITION_LABEL[k] }))} hint="Resolved from the approver positions under Limits and approvers." />
+              <SelectField<Values>
+                name={`steps.${i}.positionKey`}
+                label="Position"
+                required
+                placeholder="Choose a position"
+                options={POSITION_KEYS.map((k) => ({ value: k, label: POSITION_LABEL[k] }))}
+                hint="Resolved from the approver positions under Limits and approvers."
+              />
             )}
             {type === 'LINE_MANAGER' && <p className="text-xs text-fg-muted">The requester&apos;s line manager. Skipped when that is the requester.</p>}
             {type === 'DEPT_HEAD' && <p className="text-xs text-fg-muted">The head of the department of the request.</p>}
@@ -127,7 +157,12 @@ function StepsEditor({ userNames }: { userNames: Record<string, string> }) {
         </p>
       )}
       <div>
-        <Button size="sm" leftIcon={<Plus className="size-4" aria-hidden />} disabled={fields.length >= 8} onClick={() => append({ approverType: 'LINE_MANAGER', roleId: '', userId: '', positionKey: '' })}>
+        <Button
+          size="sm"
+          leftIcon={<Plus className="size-4" aria-hidden />}
+          disabled={fields.length >= 8}
+          onClick={() => append({ approverType: 'LINE_MANAGER', roleId: '', userId: '', positionKey: '' })}
+        >
           Add step
         </Button>
       </div>
@@ -193,7 +228,17 @@ export function RuleDrawer({ editing, onClose }: { editing: ApprovalRule | null;
     const parsed = schema.safeParse({ ...v, reason: v.reason || 'simulation only' });
     if (!parsed.success) return null;
     const b = toBody(parsed.data);
-    return { name: b.name, isAdditive: b.isAdditive, priority: b.priority, minAmount: b.minAmount, maxAmount: b.maxAmount, requestTypeId: b.requestTypeId, categoryId: b.categoryId, departmentId: b.departmentId, steps: b.steps };
+    return {
+      name: b.name,
+      isAdditive: b.isAdditive,
+      priority: b.priority,
+      minAmount: b.minAmount,
+      maxAmount: b.maxAmount,
+      requestTypeId: b.requestTypeId,
+      categoryId: b.categoryId,
+      departmentId: b.departmentId,
+      steps: b.steps,
+    };
   };
 
   if (done) {
@@ -202,9 +247,7 @@ export function RuleDrawer({ editing, onClose }: { editing: ApprovalRule | null;
         <div className="flex flex-col gap-3 text-[13px]" data-testid="rule-sent">
           {done.pending ? (
             <>
-              <p>
-                The change is waiting for a second administrator. It is applied when they confirm it, within 48 hours. Until then the current rules stay in force.
-              </p>
+              <p>The change is waiting for a second administrator. It is applied when they confirm it, within 48 hours. Until then the current rules stay in force.</p>
               <p>
                 <Link href="/settings/admin-changes" className="text-accent hover:underline">
                   Open Admin changes
@@ -253,7 +296,13 @@ export function RuleDrawer({ editing, onClose }: { editing: ApprovalRule | null;
         <details className="rounded-card border border-border p-3" data-testid="simulate-details">
           <summary className="cursor-pointer text-[13px] font-medium">Try this rule with a sample amount</summary>
           <div className="mt-3">
-            <SimulatePanel key={subject} initial={{ subject, requestTypeId: form.getValues('requestTypeId'), categoryId: form.getValues('categoryId'), departmentId: form.getValues('departmentId') }} draft={draft} draftRuleId={editing?.id} lockSubject />
+            <SimulatePanel
+              key={subject}
+              initial={{ subject, requestTypeId: form.getValues('requestTypeId'), categoryId: form.getValues('categoryId'), departmentId: form.getValues('departmentId') }}
+              draft={draft}
+              draftRuleId={editing?.id}
+              lockSubject
+            />
           </div>
         </details>
       </Form>

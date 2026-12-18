@@ -7,7 +7,11 @@ const MONEY = /^\d{1,12}(\.\d{1,2})?$/;
 const asString = ({ value }: { value: unknown }) => (typeof value === 'number' ? String(value) : value);
 
 export class RuleStepBody {
-  @ApiPropertyOptional({ minimum: 1, description: 'Position of the step. Steps may omit it (array order is used); when given they must run 1, 2, 3 without a gap.' }) @IsOptional() @IsInt() @Min(1) stepOrder?: number;
+  @ApiPropertyOptional({ minimum: 1, description: 'Position of the step. Steps may omit it (array order is used); when given they must run 1, 2, 3 without a gap.' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  stepOrder?: number;
   @ApiProperty({ enum: APPROVER_TYPES }) @IsIn(APPROVER_TYPES) approverType!: (typeof APPROVER_TYPES)[number];
   @ApiPropertyOptional({ nullable: true, description: 'ROLE steps: the role whose holders may decide.' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() roleId?: string | null;
   @ApiPropertyOptional({ nullable: true, description: 'USER steps: the person.' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() userId?: string | null;
@@ -51,7 +55,11 @@ export class CreateApprovalRuleBody extends RuleConditions {
   @ValidateNested({ each: true })
   @Type(() => RuleStepBody)
   steps!: RuleStepBody[];
-  @ApiPropertyOptional({ minLength: 10, maxLength: 1000, description: 'Why the rule changes. Stored on the pending change and the audit rows. Default: a sentence naming the rule.' }) @IsOptional() @IsString() @Length(10, 1000) reason?: string;
+  @ApiPropertyOptional({ minLength: 10, maxLength: 1000, description: 'Why the rule changes. Stored on the pending change and the audit rows. Default: a sentence naming the rule.' })
+  @IsOptional()
+  @IsString()
+  @Length(10, 1000)
+  reason?: string;
 }
 
 export class UpdateApprovalRuleBody extends RuleConditions {
@@ -102,7 +110,7 @@ export class SimulateApprovalRuleBody {
   @ApiProperty({ enum: APPROVAL_SUBJECTS }) @IsIn(APPROVAL_SUBJECTS) subject!: (typeof APPROVAL_SUBJECTS)[number];
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsUUID() requestTypeId?: string;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsUUID() categoryId?: string;
-  @ApiPropertyOptional({ nullable: true, description: 'Default: the requester\'s department.' }) @IsOptional() @IsUUID() departmentId?: string;
+  @ApiPropertyOptional({ nullable: true, description: "Default: the requester's department." }) @IsOptional() @IsUUID() departmentId?: string;
   @ApiProperty({ example: '250000', description: 'Sample amount in PKR.' }) @Transform(asString) @IsString() @Matches(MONEY) amount!: string;
   @ApiPropertyOptional({ description: 'Whose chain to resolve (line manager, department). Default: the caller.' }) @IsOptional() @IsUUID() requesterId?: string;
   @ApiPropertyOptional({ description: 'An unsaved rule to try next to the live rules. With draftRuleId it replaces that rule.', type: () => SimulateDraftBody })

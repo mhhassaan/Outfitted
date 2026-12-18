@@ -15,7 +15,12 @@ import { RuleDrawer } from './rule-drawer';
 import { SimulatePanel } from './simulate-panel';
 
 function conditionsOf(r: ApprovalRule): string {
-  const parts = [r.requestType?.name, r.category?.name && `Category ${r.category.name}`, r.department?.name && `Department ${r.department.name}`, r.conditions !== 'any amount' ? r.conditions : null].filter(Boolean);
+  const parts = [
+    r.requestType?.name,
+    r.category?.name && `Category ${r.category.name}`,
+    r.department?.name && `Department ${r.department.name}`,
+    r.conditions !== 'any amount' ? r.conditions : null,
+  ].filter(Boolean);
   return parts.length ? parts.join(', ') : 'Everything';
 }
 
@@ -83,7 +88,8 @@ export default function ApprovalRulesPage() {
         <ol className="flex flex-col gap-0.5 text-[13px]">
           {r.steps.map((s) => (
             <li key={s.stepOrder}>
-              <span className="tnum text-fg-muted">{s.stepOrder}.</span> {s.approverType === 'ROLE' || s.approverType === 'USER' || s.approverType === 'POSITION' ? s.label : (APPROVER_TYPE_LABEL[s.approverType] ?? s.label)}
+              <span className="tnum text-fg-muted">{s.stepOrder}.</span>{' '}
+              {s.approverType === 'ROLE' || s.approverType === 'USER' || s.approverType === 'POSITION' ? s.label : (APPROVER_TYPE_LABEL[s.approverType] ?? s.label)}
             </li>
           ))}
         </ol>

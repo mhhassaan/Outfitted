@@ -83,7 +83,13 @@ export class LicenseSeatsService {
     const where = { AND: and };
     const [total, rows] = await Promise.all([
       this.db.licenseSeat.count({ where }),
-      this.db.licenseSeat.findMany({ where, include: SEAT_INCLUDE, orderBy: [{ revokedAt: { sort: 'asc', nulls: 'first' } }, { assignedAt: 'asc' }, { id: 'asc' }], skip: paging.skip, take: paging.take }),
+      this.db.licenseSeat.findMany({
+        where,
+        include: SEAT_INCLUDE,
+        orderBy: [{ revokedAt: { sort: 'asc', nulls: 'first' } }, { assignedAt: 'asc' }, { id: 'asc' }],
+        skip: paging.skip,
+        take: paging.take,
+      }),
     ]);
     const now = this.clock.now();
     return toPage(
@@ -115,7 +121,21 @@ export class LicenseSeatsService {
 
   /** HTTP entry: POST /licenses/{id}/seats. */
   async assignSeat(licenseId: string, body: AssignSeatBody, principal: Principal) {
-    const seatId = await this.prisma.runInTx(async () => (await this.assign({ licenseId, userId: body.userId, departmentId: body.departmentId, requestId: body.requestId, note: body.note, accessGranted: body.accessGranted, performedById: principal.userId, source: 'api' })).seatId);
+    const seatId = await this.prisma.runInTx(
+      async () =>
+        (
+          await this.assign({
+            licenseId,
+            userId: body.userId,
+            departmentId: body.departmentId,
+            requestId: body.requestId,
+            note: body.note,
+            accessGranted: body.accessGranted,
+            performedById: principal.userId,
+            source: 'api',
+          })
+        ).seatId,
+    );
     return this.view(seatId);
   }
 
@@ -127,7 +147,12 @@ export class LicenseSeatsService {
     return this.prisma.runInTx(async () => {
       const lic = await this.licenses.lock(i.licenseId);
       const denied = (code: 'NO_FREE_SEAT' | 'CONFLICT', message: string, details: Record<string, unknown>) =>
-        new ApiError(code, message, details).withDenied({ action: AuditAction.LICENSE_SEAT_ASSIGN, entityType: 'software_license', entityId: i.licenseId, input: { userId: i.userId ?? null, departmentId: i.departmentId ?? null } });
+        new ApiError(code, message, details).withDenied({
+          action: AuditAction.LICENSE_SEAT_ASSIGN,
+          entityType: 'software_license',
+          entityId: i.licenseId,
+          input: { userId: i.userId ?? null, departmentId: i.departmentId ?? null },
+        });
       if (!!i.userId === !!i.departmentId) throw ApiError.validation([{ field: i.userId ? 'departmentId' : 'userId', message: 'give a person or a team, not both and not neither' }]);
       if (lic.archivedAt) throw ApiError.conflict(`${lic.name} is archived and has no seats to give`, { licenseId: lic.id });
       if (effectiveStatus(lic, this.licenses.today()) === 'EXPIRED') {
@@ -140,7 +165,8 @@ export class LicenseSeatsService {
         if (lic.licenseType !== 'SERVER' && lic.licenseType !== 'PER_ACCOUNT') {
           throw ApiError.businessRule('BR-097', 'A seat goes to a team only for a SERVER or PER_ACCOUNT license', { field: 'departmentId', licenseType: lic.licenseType });
         }
-        if (!(await this.db.department.findUnique({ where: { id: i.departmentId as string }, select: { id: true } }))) throw ApiError.validation([{ field: 'departmentId', message: 'department not found' }]);
+        if (!(await this.db.department.findUnique({ where: { id: i.departmentId as string }, select: { id: true } })))
+          throw ApiError.validation([{ field: 'departmentId', message: 'department not found' }]);
       }
       if (i.requestId && !(await this.db.request.findUnique({ where: { id: i.requestId }, select: { id: true } }))) throw ApiError.validation([{ field: 'requestId', message: 'request not found' }]);
       const held = await this.db.licenseSeat.findFirst({
@@ -229,12 +255,28 @@ export class LicenseSeatsService {
       const cur = await this.db.licenseSeat.findUniqueOrThrow({ where: { id: seatId } });
       if (cur.revokedAt) {
         if (o.accessRemoved && !cur.accessRemovedAt) await this.db.licenseSeat.update({ where: { id: seatId }, data: { accessRemovedAt: o.now } });
-        return { licenseId: cur.licenseId, changed: false, revokedAt: cur.revokedAt.toISOString(), userId: cur.userId, departmentId: cur.departmentId, accessRemovedAt: (cur.accessRemovedAt ?? (o.accessRemoved ? o.now : null))?.toISOString() ?? null, seatsAssigned: lic.seatsAssigned };
+        return {
+          licenseId: cur.licenseId,
+          changed: false,
+          revokedAt: cur.revokedAt.toISOString(),
+          userId: cur.userId,
+          departmentId: cur.departmentId,
+          accessRemovedAt: (cur.accessRemovedAt ?? (o.accessRemoved ? o.now : null))?.toISOString() ?? null,
+          seatsAssigned: lic.seatsAssigned,
+        };
       }
       const accessRemovedAt = o.accessRemoved ? (cur.accessRemovedAt ?? o.now) : cur.accessRemovedAt;
       await this.db.licenseSeat.update({ where: { id: seatId }, data: { revokedAt: o.now, revokedById: o.byUserId, accessRemovedAt } });
       const next = await this.db.softwareLicense.update({ where: { id: cur.licenseId }, data: { seatsAssigned: { decrement: 1 }, version: { increment: 1 } }, select: { seatsAssigned: true } });
-      return { licenseId: cur.licenseId, changed: true, revokedAt: o.now.toISOString(), userId: cur.userId, departmentId: cur.departmentId, accessRemovedAt: accessRemovedAt?.toISOString() ?? null, seatsAssigned: next.seatsAssigned };
+      return {
+        licenseId: cur.licenseId,
+        changed: true,
+        revokedAt: o.now.toISOString(),
+        userId: cur.userId,
+        departmentId: cur.departmentId,
+        accessRemovedAt: accessRemovedAt?.toISOString() ?? null,
+        seatsAssigned: next.seatsAssigned,
+      };
     });
   }
 
@@ -399,7 +441,11 @@ export class LicenseSeatsService {
         if (!dryRun) await this.applyLastUsed(seat.id, day, 'CSV', principal.userId);
       }
       result.applied = !dryRun && result.invalid.length === 0;
-      if (!dryRun && result.invalid.length > 0) throw ApiError.validation(result.invalid.map((r) => ({ field: `row ${r.row}`, message: r.message })), 'The file has rows with errors; nothing was saved');
+      if (!dryRun && result.invalid.length > 0)
+        throw ApiError.validation(
+          result.invalid.map((r) => ({ field: `row ${r.row}`, message: r.message })),
+          'The file has rows with errors; nothing was saved',
+        );
       return result;
     };
     return dryRun ? run() : this.prisma.runInTx(run, { timeoutMs: 60_000 });

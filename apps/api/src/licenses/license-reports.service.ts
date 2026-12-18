@@ -44,7 +44,15 @@ export class LicenseReportsService {
       include: {
         category: { select: { id: true, name: true } },
         costDepartment: { select: { id: true, name: true } },
-        licenseSeatsByLicense: { where: { revokedAt: null }, select: { userId: true, departmentId: true, user: { select: { id: true, name: true, employeeCode: true, department: { select: { id: true, name: true } } } }, department: { select: { id: true, name: true } } } },
+        licenseSeatsByLicense: {
+          where: { revokedAt: null },
+          select: {
+            userId: true,
+            departmentId: true,
+            user: { select: { id: true, name: true, employeeCode: true, department: { select: { id: true, name: true } } } },
+            department: { select: { id: true, name: true } },
+          },
+        },
       },
       orderBy: { name: 'asc' },
     });
@@ -67,7 +75,14 @@ export class LicenseReportsService {
       acc.set(key, cur);
     };
     for (const l of lics) {
-      const c = licenseCost({ licenseType: l.licenseType, billingCycle: l.billingCycle, seatsBought: l.seatsBought, costPerSeat: l.costPerSeat.toString(), currency: l.currency, exchangeRateToPkr: l.exchangeRateToPkr.toString() });
+      const c = licenseCost({
+        licenseType: l.licenseType,
+        billingCycle: l.billingCycle,
+        seatsBought: l.seatsBought,
+        costPerSeat: l.costPerSeat.toString(),
+        currency: l.currency,
+        exchangeRateToPkr: l.exchangeRateToPkr.toString(),
+      });
       const rate = l.currency === 'PKR' ? 1 : Number(l.exchangeRateToPkr);
       const seatMonthly = Number(c.monthlySeatCost) * rate;
       const monthly = Number(c.monthlyCostPkr);
@@ -89,7 +104,15 @@ export class LicenseReportsService {
       }
     }
     const items = [...acc.values()]
-      .map((r) => ({ key: r.key, label: r.label, seats: r.seats, licenses: r.licenses.size, monthlyCostPkr: money(r.monthlyPkr), annualCostPkr: money(r.monthlyPkr * 12), oneOffCostPkr: money(r.oneOffPkr) }))
+      .map((r) => ({
+        key: r.key,
+        label: r.label,
+        seats: r.seats,
+        licenses: r.licenses.size,
+        monthlyCostPkr: money(r.monthlyPkr),
+        annualCostPkr: money(r.monthlyPkr * 12),
+        oneOffCostPkr: money(r.oneOffPkr),
+      }))
       .sort((a, b) => Number(b.monthlyCostPkr) - Number(a.monthlyCostPkr) || a.label.localeCompare(b.label));
     const total = [...acc.values()].reduce((s, r) => s + r.monthlyPkr, 0);
     const oneOff = [...acc.values()].reduce((s, r) => s + r.oneOffPkr, 0);
@@ -112,7 +135,14 @@ export class LicenseReportsService {
     const items = lics
       .filter((l) => l.licenseType !== 'USAGE_BASED')
       .map((l) => {
-        const input = { licenseType: l.licenseType, billingCycle: l.billingCycle, seatsBought: l.seatsBought, costPerSeat: l.costPerSeat.toString(), currency: l.currency, exchangeRateToPkr: l.exchangeRateToPkr.toString() };
+        const input = {
+          licenseType: l.licenseType,
+          billingCycle: l.billingCycle,
+          seatsBought: l.seatsBought,
+          costPerSeat: l.costPerSeat.toString(),
+          currency: l.currency,
+          exchangeRateToPkr: l.exchangeRateToPkr.toString(),
+        };
         const c = licenseCost(input);
         const rate = l.currency === 'PKR' ? 1 : Number(l.exchangeRateToPkr);
         const unused = Math.max(l.seatsBought - l.seatsAssigned, 0);
@@ -136,7 +166,13 @@ export class LicenseReportsService {
       currency: 'PKR',
       reclaimDays: days,
       items,
-      totals: { seatsBought: bought, unusedSeats: unused, unusedPercent: bought > 0 ? Math.round((unused / bought) * 1000) / 10 : 0, wastedCostPkr: money(items.reduce((s, r) => s + Number(r.wastedCostPkr), 0)), idleSeats: items.reduce((s, r) => s + r.idleSeats, 0) },
+      totals: {
+        seatsBought: bought,
+        unusedSeats: unused,
+        unusedPercent: bought > 0 ? Math.round((unused / bought) * 1000) / 10 : 0,
+        wastedCostPkr: money(items.reduce((s, r) => s + Number(r.wastedCostPkr), 0)),
+        idleSeats: items.reduce((s, r) => s + r.idleSeats, 0),
+      },
     };
   }
 
@@ -153,9 +189,27 @@ export class LicenseReportsService {
       orderBy: [{ renewalDate: 'asc' }, { name: 'asc' }],
     });
     const items = lics.map((l) => {
-      const c = licenseCost({ licenseType: l.licenseType, billingCycle: l.billingCycle, seatsBought: l.seatsBought, costPerSeat: l.costPerSeat.toString(), currency: l.currency, exchangeRateToPkr: l.exchangeRateToPkr.toString() });
+      const c = licenseCost({
+        licenseType: l.licenseType,
+        billingCycle: l.billingCycle,
+        seatsBought: l.seatsBought,
+        costPerSeat: l.costPerSeat.toString(),
+        currency: l.currency,
+        exchangeRateToPkr: l.exchangeRateToPkr.toString(),
+      });
       const day = dateOnly(l.renewalDate) as string;
-      return { licenseId: l.id, product: l.name, renewalDate: day, daysToRenewal: daysBetween(today, day), autoRenew: l.autoRenew, status: l.status, owner: l.owner, seatsBought: l.seatsBought, annualCostPkr: c.annualCostPkr, expected: l.autoRenew ? 'RENEWS' : 'EXPIRES' };
+      return {
+        licenseId: l.id,
+        product: l.name,
+        renewalDate: day,
+        daysToRenewal: daysBetween(today, day),
+        autoRenew: l.autoRenew,
+        status: l.status,
+        owner: l.owner,
+        seatsBought: l.seatsBought,
+        annualCostPkr: c.annualCostPkr,
+        expected: l.autoRenew ? 'RENEWS' : 'EXPIRES',
+      };
     });
     return { days, items, totals: { count: items.length, annualCostPkr: money(items.reduce((s, r) => s + Number(r.annualCostPkr), 0)) } };
   }

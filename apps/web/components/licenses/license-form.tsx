@@ -29,7 +29,11 @@ const schema = z
     seatsBought: z.string().regex(/^\d{1,6}$/, 'Whole seats, 0 or more'),
     costPerSeat: money,
     currency: z.enum(['PKR', 'USD']),
-    exchangeRateToPkr: z.string().regex(/^\d{1,6}(\.\d{1,6})?$/, 'Digits with up to six decimals').or(z.literal('')).optional(),
+    exchangeRateToPkr: z
+      .string()
+      .regex(/^\d{1,6}(\.\d{1,6})?$/, 'Digits with up to six decimals')
+      .or(z.literal(''))
+      .optional(),
     billingCycle: z.enum(BILLING_CYCLES),
     startDate: z.string().regex(DATE_RE, 'Use a date'),
     renewalDate: z.string().regex(DATE_RE, 'Use a date').or(z.literal('')).optional(),
@@ -89,7 +93,9 @@ export function LicenseForm({ mode, license }: { mode: 'create' | 'edit'; licens
   const defs = useEffectiveFields(w.categoryId, 'LICENSE').data ?? [];
   const usd = w.currency === 'USD';
   const needReason =
-    mode === 'edit' && !!license && (w.seatsBought !== String(license.seatsBought) || w.costPerSeat !== license.costPerSeat || w.currency !== license.currency || (usd && w.exchangeRateToPkr !== license.exchangeRateToPkr));
+    mode === 'edit' &&
+    !!license &&
+    (w.seatsBought !== String(license.seatsBought) || w.costPerSeat !== license.costPerSeat || w.currency !== license.currency || (usd && w.exchangeRateToPkr !== license.exchangeRateToPkr));
 
   const submit = async (v: z.output<typeof schema>) => {
     const errs = validateCustomFields(defs, custom);
@@ -152,7 +158,15 @@ export function LicenseForm({ mode, license }: { mode: 'create' | 'edit'; licens
           {showCost && (
             <>
               <TextField name="costPerSeat" label={w.licenseType === 'USAGE_BASED' ? 'Monthly usage amount' : 'Cost per seat'} required inputMode="decimal" />
-              <SelectField name="currency" label="Currency" required options={[{ value: 'PKR', label: 'PKR' }, { value: 'USD', label: 'USD' }]} />
+              <SelectField
+                name="currency"
+                label="Currency"
+                required
+                options={[
+                  { value: 'PKR', label: 'PKR' },
+                  { value: 'USD', label: 'USD' },
+                ]}
+              />
               {usd && (
                 <TextField
                   name="exchangeRateToPkr"
@@ -174,7 +188,11 @@ export function LicenseForm({ mode, license }: { mode: 'create' | 'edit'; licens
           <CardTitle>Ownership</CardTitle>
         </CardHeader>
         <CardBody className="grid gap-3 sm:grid-cols-2">
-          <UserField name="ownerId" label="Owner" selected={license?.owner ? { value: license.owner.id, label: license.owner.name, description: license.owner.employeeCode ?? undefined } : undefined} />
+          <UserField
+            name="ownerId"
+            label="Owner"
+            selected={license?.owner ? { value: license.owner.id, label: license.owner.name, description: license.owner.employeeCode ?? undefined } : undefined}
+          />
           <SelectField name="costDepartmentId" label="Cost department" placeholder="Department of the owner" options={(depts.data?.items ?? []).map((d) => ({ value: d.id, label: d.name }))} />
           <TextareaField name="notes" label="Notes" rows={3} maxLength={2000} className="sm:col-span-2" />
         </CardBody>

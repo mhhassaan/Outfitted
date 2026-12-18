@@ -38,7 +38,14 @@ function Steps({ step }: { step: number }) {
     <ol className="mb-4 flex flex-wrap items-center gap-2 text-[13px]" aria-label="Steps">
       {STEPS.map((s, i) => (
         <li key={s} className="flex items-center gap-2" aria-current={i === step ? 'step' : undefined}>
-          <span className={cn('flex size-5 items-center justify-center rounded-full border text-xs tnum', i === step ? 'border-accent bg-accent text-white' : i < step ? 'border-accent text-accent' : 'border-border text-fg-subtle')}>{i + 1}</span>
+          <span
+            className={cn(
+              'flex size-5 items-center justify-center rounded-full border text-xs tnum',
+              i === step ? 'border-accent bg-accent text-white' : i < step ? 'border-accent text-accent' : 'border-border text-fg-subtle',
+            )}
+          >
+            {i + 1}
+          </span>
           <span className={cn(i === step ? 'font-medium' : 'text-fg-muted')}>{s}</span>
           {i < STEPS.length - 1 && <span aria-hidden className="mx-1 h-px w-6 bg-border" />}
         </li>
@@ -64,8 +71,18 @@ function LineAdder({ kind, holderId, self, existing, onAdd }: { kind: string; ho
     catalogueOption,
     active === 'item',
   );
-  const licenses = useLookup('req-licenses', (q) => requestsApi.licenseCatalogue(q), (l) => ({ value: l.id, label: l.name, description: [l.vendor, l.hasFreeSeats ? null : 'No free seats yet'].filter(Boolean).join(' - ') || undefined }), active === 'license' && kind === 'LICENSE');
-  const held = useQuery({ queryKey: ['request-holdings', holderId], queryFn: () => requestsApi.holdings(holderId, self), staleTime: 15_000, enabled: active === 'asset' || (active === 'license' && kind !== 'LICENSE') });
+  const licenses = useLookup(
+    'req-licenses',
+    (q) => requestsApi.licenseCatalogue(q),
+    (l) => ({ value: l.id, label: l.name, description: [l.vendor, l.hasFreeSeats ? null : 'No free seats yet'].filter(Boolean).join(' - ') || undefined }),
+    active === 'license' && kind === 'LICENSE',
+  );
+  const held = useQuery({
+    queryKey: ['request-holdings', holderId],
+    queryFn: () => requestsApi.holdings(holderId, self),
+    staleTime: 15_000,
+    enabled: active === 'asset' || (active === 'license' && kind !== 'LICENSE'),
+  });
 
   const taken = new Set(existing.map((l) => l.refId));
   const heldAssets = (held.data?.assets ?? []).filter((a) => !taken.has(a.id)).map((a) => ({ value: a.id, label: a.tag, description: a.model }));
@@ -78,7 +95,12 @@ function LineAdder({ kind, holderId, self, existing, onAdd }: { kind: string; ho
         ? { options: licenses.options, onSearch: licenses.onSearch, loading: licenses.loading, placeholder: 'Search licenses' }
         : active === 'license'
           ? { options: heldSeats, loading: held.isLoading, placeholder: 'Choose a seat you hold', emptyText: 'No software seats to return' }
-          : { options: heldAssets, loading: held.isLoading, placeholder: 'Choose something you hold', emptyText: self ? 'You hold nothing that is not already on the request' : 'This person holds nothing that is not already on the request' };
+          : {
+              options: heldAssets,
+              loading: held.isLoading,
+              placeholder: 'Choose something you hold',
+              emptyText: self ? 'You hold nothing that is not already on the request' : 'This person holds nothing that is not already on the request',
+            };
 
   function add() {
     if (!picked) return;
@@ -100,7 +122,19 @@ function LineAdder({ kind, holderId, self, existing, onAdd }: { kind: string; ho
                 setTarget((v as LineTarget) ?? targets[0]);
                 setPicked(null);
               }}
-              options={targets.map((t) => ({ value: t, label: kind === 'RETURN' ? (t === 'asset' ? 'Equipment I hold' : 'A software seat I hold') : kind === 'REPLACEMENT' ? (t === 'asset' ? 'Something I hold, to replace' : 'A catalogue model') : TARGET_LABEL[t] }))}
+              options={targets.map((t) => ({
+                value: t,
+                label:
+                  kind === 'RETURN'
+                    ? t === 'asset'
+                      ? 'Equipment I hold'
+                      : 'A software seat I hold'
+                    : kind === 'REPLACEMENT'
+                      ? t === 'asset'
+                        ? 'Something I hold, to replace'
+                        : 'A catalogue model'
+                      : TARGET_LABEL[t],
+              }))}
             />
           )}
         </Field>
@@ -246,12 +280,35 @@ export function NewRequestScreen() {
                 </dl>
                 {onBehalf && (
                   <Field label="On behalf of" hint="Leave empty to raise it for yourself.">
-                    {(ids) => <Combobox id={ids.id} value={requester} onValueChange={(o) => { setRequester(o); setLines([]); }} {...users} placeholder="Search by name or code" />}
+                    {(ids) => (
+                      <Combobox
+                        id={ids.id}
+                        value={requester}
+                        onValueChange={(o) => {
+                          setRequester(o);
+                          setLines([]);
+                        }}
+                        {...users}
+                        placeholder="Search by name or code"
+                      />
+                    )}
                   </Field>
                 )}
                 <Field label="Type" required error={errors.type}>
                   {(ids) =>
-                    types.isLoading ? <Skeleton className="h-8 w-full" /> : <Select id={ids.id} value={type?.id ?? null} onValueChange={chooseType} options={typeOptions} placeholder="Choose a type" invalid={ids.invalid} aria-describedby={ids.describedBy} />
+                    types.isLoading ? (
+                      <Skeleton className="h-8 w-full" />
+                    ) : (
+                      <Select
+                        id={ids.id}
+                        value={type?.id ?? null}
+                        onValueChange={chooseType}
+                        options={typeOptions}
+                        placeholder="Choose a type"
+                        invalid={ids.invalid}
+                        aria-describedby={ids.describedBy}
+                      />
+                    )
                   }
                 </Field>
                 {type && (
@@ -303,7 +360,16 @@ export function NewRequestScreen() {
                     ))}
                   </ul>
                 )}
-                <LineAdder kind={kind} holderId={holderId} self={!requester || requester.value === me?.user.id} existing={lines} onAdd={(l) => { setLines((cur) => [...cur, l]); setErrors({}); }} />
+                <LineAdder
+                  kind={kind}
+                  holderId={holderId}
+                  self={!requester || requester.value === me?.user.id}
+                  existing={lines}
+                  onAdd={(l) => {
+                    setLines((cur) => [...cur, l]);
+                    setErrors({});
+                  }}
+                />
                 {errors.lines && (
                   <p role="alert" className="text-xs text-danger-fg">
                     {errors.lines}
@@ -315,12 +381,32 @@ export function NewRequestScreen() {
             {step === 2 && (
               <div className="flex flex-col gap-3">
                 <Field label="Reason" required hint="What is it for? Approvers read this first." error={errors.reason}>
-                  {(ids) => <Textarea id={ids.id} rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={ids.invalid || undefined} aria-describedby={ids.describedBy} />}
+                  {(ids) => (
+                    <Textarea
+                      id={ids.id}
+                      rows={3}
+                      maxLength={1000}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      aria-invalid={ids.invalid || undefined}
+                      aria-describedby={ids.describedBy}
+                    />
+                  )}
                 </Field>
                 <Switch checked={urgent} onCheckedChange={setUrgent} disabled={type ? !type.allowUrgent : false} label="This is urgent" />
                 {urgent && (
                   <Field label="Why is it urgent?" required error={errors.urgentReason}>
-                    {(ids) => <Textarea id={ids.id} rows={2} maxLength={500} value={urgentReason} onChange={(e) => setUrgentReason(e.target.value)} aria-invalid={ids.invalid || undefined} aria-describedby={ids.describedBy} />}
+                    {(ids) => (
+                      <Textarea
+                        id={ids.id}
+                        rows={2}
+                        maxLength={500}
+                        value={urgentReason}
+                        onChange={(e) => setUrgentReason(e.target.value)}
+                        aria-invalid={ids.invalid || undefined}
+                        aria-describedby={ids.describedBy}
+                      />
+                    )}
                   </Field>
                 )}
               </div>

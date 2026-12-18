@@ -6,7 +6,17 @@ import { WaitingService } from './waiting.service';
 import { WAITING_KEYS, WaitingContext, WaitingItem, WaitingKey, WaitingSource } from './waiting.types';
 
 const principal = (over: Partial<Principal> = {}): Principal => ({ userId: 'me', name: 'Me', sessionId: null, permissions: new Set(), ...over });
-const item = (kind: WaitingKey, id: string, since: string | null, overdue = false): WaitingItem => ({ id, kind, label: id, detail: null, href: null, since, ageDays: since ? 1 : null, overdue, escalated: false });
+const item = (kind: WaitingKey, id: string, since: string | null, overdue = false): WaitingItem => ({
+  id,
+  kind,
+  label: id,
+  detail: null,
+  href: null,
+  since,
+  ageDays: since ? 1 : null,
+  overdue,
+  escalated: false,
+});
 const fake = (key: WaitingKey, items: WaitingItem[]): WaitingSource => ({ key, collect: async () => items });
 
 const settings = {
@@ -20,7 +30,18 @@ describe('WaitingService', () => {
     const sources = Object.fromEntries(WAITING_KEYS.map((k) => [k, fake(k, [])])) as Record<WaitingKey, WaitingSource>;
     sources.approvals = fake('approvals', [item('approvals', 'b', '2026-01-05T00:00:00Z'), item('approvals', 'a', '2026-01-02T00:00:00Z', true)]);
     sources.contractsEnding = fake('contractsEnding', [item('contractsEnding', 'c', null, true)]);
-    const svc = new WaitingService(clock, settings, sources.approvals as never, sources.fulfilments as never, sources.acknowledgements as never, sources.clearances as never, sources.reservationOffers as never, sources.reclaimNotices as never, sources.vendorReturns as never, sources.contractsEnding as never);
+    const svc = new WaitingService(
+      clock,
+      settings,
+      sources.approvals as never,
+      sources.fulfilments as never,
+      sources.acknowledgements as never,
+      sources.clearances as never,
+      sources.reservationOffers as never,
+      sources.reclaimNotices as never,
+      sources.vendorReturns as never,
+      sources.contractsEnding as never,
+    );
     const r = await svc.forCaller(principal());
     expect(r.approvals.map((i) => i.id)).toEqual(['a', 'b']);
     expect(r.counts).toMatchObject({ approvals: 2, contractsEnding: 1, fulfilments: 0 });

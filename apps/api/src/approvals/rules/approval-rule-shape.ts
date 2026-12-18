@@ -52,7 +52,10 @@ export function ruleProblems(r: RuleInput): Problem[] {
   if (name.length < 1 || name.length > 120) out.push({ field: 'name', message: 'name is required (1 to 120 characters)' });
   if (!APPROVAL_SUBJECTS.includes(r.subject)) out.push({ field: 'subject', message: 'unknown subject' });
   if (r.requestTypeId && r.subject !== 'REQUEST') out.push({ field: 'requestTypeId', message: 'a request type applies to REQUEST rules only' });
-  for (const [field, v] of [['minAmount', r.minAmount], ['maxAmount', r.maxAmount]] as const) {
+  for (const [field, v] of [
+    ['minAmount', r.minAmount],
+    ['maxAmount', r.maxAmount],
+  ] as const) {
     if (v !== null && !MONEY.test(v)) out.push({ field, message: 'an amount is a decimal with up to two places' });
   }
   if (r.minAmount !== null && r.maxAmount !== null && MONEY.test(r.minAmount) && MONEY.test(r.maxAmount) && moneyToCents(r.minAmount) >= moneyToCents(r.maxAmount)) {

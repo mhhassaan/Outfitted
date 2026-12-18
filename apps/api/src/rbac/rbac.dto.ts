@@ -139,7 +139,10 @@ export class AdminChangeResponse {
   @ApiProperty() expiresAt!: string;
   @ApiProperty() createdAt!: string;
   @ApiProperty({ type: TwoPersonInfo }) twoPerson!: TwoPersonInfo;
-  @ApiProperty({ nullable: true, description: 'SETTING: key and proposed value. APPROVAL_RULE: operation, ruleId, the proposed rule and the rule before. Never a password.' }) detail!: Record<string, unknown> | null;
+  @ApiProperty({ nullable: true, description: 'SETTING: key and proposed value. APPROVAL_RULE: operation, ruleId, the proposed rule and the rule before. Never a password.' }) detail!: Record<
+    string,
+    unknown
+  > | null;
 }
 
 export class AdminChangePage {

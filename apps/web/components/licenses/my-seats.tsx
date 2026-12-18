@@ -45,14 +45,26 @@ export function MySeats({ seats }: { seats: Record<string, unknown>[] }) {
               <dl className="grid grid-cols-2 gap-2 text-[13px]">
                 <div>
                   <dt className="text-xs text-fg-muted">Assigned</dt>
-                  <dd><DateText value={s.assignedAt} /></dd>
+                  <dd>
+                    <DateText value={s.assignedAt} />
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-fg-muted">Last used</dt>
-                  <dd><DateText value={s.lastUsedAt} /></dd>
+                  <dd>
+                    <DateText value={s.lastUsedAt} />
+                  </dd>
                 </div>
               </dl>
-              {s.accessGrantedAt ? <Badge tone="success" className="self-start">Access ready</Badge> : <Badge tone="warning" className="self-start">Access being set up</Badge>}
+              {s.accessGrantedAt ? (
+                <Badge tone="success" className="self-start">
+                  Access ready
+                </Badge>
+              ) : (
+                <Badge tone="warning" className="self-start">
+                  Access being set up
+                </Badge>
+              )}
               {(s.reclaim === 'NOTICE_OPEN' || s.reclaim === 'TASK_OPEN') && (
                 <div className="mt-auto flex flex-col gap-2 rounded-control border border-warning-border bg-warning-bg p-2.5 text-[13px]">
                   <p>

@@ -18,7 +18,12 @@ import { LicenseRow, dateOnly, toDate } from './license-view';
 import { RenewBody } from './licenses.dto';
 import { LicensesService } from './licenses.service';
 
-const RENEWAL_INCLUDE = { license: { select: { id: true, name: true } }, requestedBy: { select: { id: true, name: true } }, decidedBy: { select: { id: true, name: true } }, reviewedBy: { select: { id: true, name: true } } } as const;
+const RENEWAL_INCLUDE = {
+  license: { select: { id: true, name: true } },
+  requestedBy: { select: { id: true, name: true } },
+  decidedBy: { select: { id: true, name: true } },
+  reviewedBy: { select: { id: true, name: true } },
+} as const;
 type RenewalRow = Prisma.LicenseRenewalGetPayload<{ include: typeof RENEWAL_INCLUDE }>;
 
 export function toRenewalView(r: RenewalRow, cost: boolean) {
@@ -157,7 +162,16 @@ export class LicenseRenewalsService implements ApprovalSubjectHandler, OnModuleI
           entityType: 'license_renewal',
           entityId: row.id,
           reason: body.note && body.note.trim().length >= 10 ? body.note : `Renewal of ${lic.name} at PKR ${annual} a year is at or above the approval amount of PKR ${limit}`,
-          after: { licenseId, status: 'PENDING_APPROVAL', newRenewalDate: body.newRenewalDate, seatsBought: seats, costPerSeat: cost, exchangeRateToPkr: rate, annualCostPkr: annual, approvalAmount: limit },
+          after: {
+            licenseId,
+            status: 'PENDING_APPROVAL',
+            newRenewalDate: body.newRenewalDate,
+            seatsBought: seats,
+            costPerSeat: cost,
+            exchangeRateToPkr: rate,
+            annualCostPkr: annual,
+            approvalAmount: limit,
+          },
         });
       } else {
         await this.apply(row.id, lic, { action: AuditAction.LICENSE_RENEW, now, source: 'renew' });
@@ -175,7 +189,10 @@ export class LicenseRenewalsService implements ApprovalSubjectHandler, OnModuleI
   ): Promise<void> {
     const r = await this.db.licenseRenewal.findUniqueOrThrow({ where: { id: renewalId } });
     if (r.seatsBought < lic.seatsAssigned) {
-      throw ApiError.conflict(`${lic.name} now has ${lic.seatsAssigned} seats assigned, more than the ${r.seatsBought} of this renewal; revoke seats or record a new renewal`, { seatsAssigned: lic.seatsAssigned, seatsBought: r.seatsBought });
+      throw ApiError.conflict(`${lic.name} now has ${lic.seatsAssigned} seats assigned, more than the ${r.seatsBought} of this renewal; revoke seats or record a new renewal`, {
+        seatsAssigned: lic.seatsAssigned,
+        seatsBought: r.seatsBought,
+      });
     }
     await this.db.softwareLicense.update({
       where: { id: lic.id },
@@ -195,7 +212,13 @@ export class LicenseRenewalsService implements ApprovalSubjectHandler, OnModuleI
       entityType: 'software_license',
       entityId: lic.id,
       ...(o.reason ? { reason: o.reason } : {}),
-      before: { renewalDate: dateOnly(lic.renewalDate), seatsBought: lic.seatsBought, costPerSeat: lic.costPerSeat.toFixed(2), exchangeRateToPkr: lic.exchangeRateToPkr.toString(), status: lic.status },
+      before: {
+        renewalDate: dateOnly(lic.renewalDate),
+        seatsBought: lic.seatsBought,
+        costPerSeat: lic.costPerSeat.toFixed(2),
+        exchangeRateToPkr: lic.exchangeRateToPkr.toString(),
+        status: lic.status,
+      },
       after: {
         renewalId,
         renewalDate: dateOnly(r.newRenewalDate),
@@ -281,7 +304,14 @@ export class LicenseRenewalsService implements ApprovalSubjectHandler, OnModuleI
         cycles += 1;
       } while (next <= today && cycles < 120);
       const rate = lic.currency === 'PKR' ? '1' : await this.licenses.defaultRate();
-      const annual = annualCostPkr({ licenseType: lic.licenseType, billingCycle: lic.billingCycle, seatsBought: lic.seatsBought, costPerSeat: lic.costPerSeat.toString(), currency: lic.currency, exchangeRateToPkr: rate });
+      const annual = annualCostPkr({
+        licenseType: lic.licenseType,
+        billingCycle: lic.billingCycle,
+        seatsBought: lic.seatsBought,
+        costPerSeat: lic.costPerSeat.toString(),
+        currency: lic.currency,
+        exchangeRateToPkr: rate,
+      });
       const now = this.clock.now();
       const row = await this.db.licenseRenewal.create({
         data: {
@@ -389,7 +419,13 @@ export class LicenseRenewalsService implements ApprovalSubjectHandler, OnModuleI
     const lic = await this.licenses.lock(r.licenseId);
     await this.db.licenseRenewal.update({ where: { id: info.id }, data: { status: 'APPROVED', decidedById: ctx.decidedById, decidedAt: ctx.now } });
     await this.apply(info.id, lic, { action: AuditAction.LICENSE_RENEW_APPROVE, now: ctx.now, source: ctx.override ? 'approval-override' : 'approval' });
-    await this.notifyDecision(lic, r.requestedById, `${lic.name} renewal approved`, `The renewal of ${lic.name} was approved and applied: next renewal ${dateOnly(r.newRenewalDate)}.`, `approved:${info.id}`);
+    await this.notifyDecision(
+      lic,
+      r.requestedById,
+      `${lic.name} renewal approved`,
+      `The renewal of ${lic.name} was approved and applied: next renewal ${dateOnly(r.newRenewalDate)}.`,
+      `approved:${info.id}`,
+    );
   }
 
   async onRejected(info: ApprovalSubjectInfo, ctx: DecisionContext): Promise<void> {
@@ -411,8 +447,16 @@ export class LicenseRenewalsService implements ApprovalSubjectHandler, OnModuleI
   private async notifyDecision(lic: LicenseRow, requesterId: string, title: string, message: string, key: string): Promise<void> {
     const to = new Set([requesterId, ...(lic.ownerId ? [lic.ownerId] : [])]);
     await this.notifier.send(
-      [...to].map((userId) => ({ userId, type: 'LICENSE_RENEWAL' as const, title, message, dedupeKey: `LICENSE_RENEWAL:${key}`, link: `/licenses/${lic.id}`, entityType: 'software_license', entityId: lic.id })),
+      [...to].map((userId) => ({
+        userId,
+        type: 'LICENSE_RENEWAL' as const,
+        title,
+        message,
+        dedupeKey: `LICENSE_RENEWAL:${key}`,
+        link: `/licenses/${lic.id}`,
+        entityType: 'software_license',
+        entityId: lic.id,
+      })),
     );
   }
 }
-
