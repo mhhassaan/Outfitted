@@ -31,6 +31,7 @@ export const envSchema = z
     LOG_LEVEL: z.enum(['error', 'warn', 'log', 'debug', 'verbose']).default('log'),
     TRUST_PROXY: optionalString, // 'true', a hop count or a subnet list, passed to express "trust proxy"
     API_PUBLIC_ORIGIN: optionalString, // the API's own origin, added to the Origin allowlist outside production
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(600), // per client IP across the whole API, 0 = off; sign-in has its own stricter throttle
     DEMO_MODE: bool.default(false),
     SEED_MODE: z.enum(['small', 'full', 'none']).optional(),
 
@@ -113,6 +114,7 @@ export interface AppConfig {
   port: number;
   logLevel: Env['LOG_LEVEL'];
   trustProxy: string | undefined;
+  rateLimitPerMinute: number;
   apiPublicOrigin: string | undefined;
   databaseUrl: string;
   databaseOwnerUrl: string | undefined;
@@ -140,6 +142,7 @@ export function buildConfig(env: Env): AppConfig {
     port: env.API_PORT,
     logLevel: env.LOG_LEVEL,
     trustProxy: env.TRUST_PROXY,
+    rateLimitPerMinute: env.NODE_ENV === 'test' ? 0 : env.RATE_LIMIT_PER_MINUTE,
     apiPublicOrigin: env.API_PUBLIC_ORIGIN?.replace(/\/+$/, ''),
     databaseUrl: env.DATABASE_URL,
     databaseOwnerUrl: env.DATABASE_OWNER_URL,
