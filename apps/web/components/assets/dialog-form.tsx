@@ -52,7 +52,7 @@ export function DialogForm<S extends z.ZodType<FieldValues, FieldValues>>({
   defaults.current = defaultValues;
   useEffect(() => {
     if (open) form.reset(defaults.current);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const submit = form.handleSubmit(async (values) => {
     try {

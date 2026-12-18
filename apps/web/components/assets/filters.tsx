@@ -30,7 +30,7 @@ function EntityFilter({
   const q = useDebounced(text, 250);
   const results = useQuery({ queryKey: ['lookup', 'filter', name, q], queryFn: () => search(q), staleTime: 30_000 });
   const current = useQuery({ queryKey: ['lookup', 'filter-current', name, id], queryFn: () => resolve(id as string), enabled: !!id, staleTime: 5 * 60_000 });
-  const options = useMemo(() => (results.data?.items ?? []).map(toOption), [results.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const options = useMemo(() => (results.data?.items ?? []).map(toOption), [results.data]);
   const value = id ? (options.find((o) => o.value === id) ?? (current.data ? toOption(current.data as never) : { value: id, label: id })) : null;
   return (
     <Combobox
@@ -48,14 +48,7 @@ function EntityFilter({
 
 export function LocationFilter({ list }: { list: ListState }) {
   return (
-    <EntityFilter
-      list={list}
-      name="locationId"
-      label="Location"
-      search={(q) => lookupsApi.locations(q) as never}
-      resolve={(id) => api.get(`/locations/${id}`)}
-      toOption={locationOption as never}
-    />
+    <EntityFilter list={list} name="locationId" label="Location" search={(q) => lookupsApi.locations(q) as never} resolve={(id) => api.get(`/locations/${id}`)} toOption={locationOption as never} />
   );
 }
 

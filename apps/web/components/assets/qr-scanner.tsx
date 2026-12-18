@@ -70,7 +70,7 @@ export function QrScanner({ onResult, cooldownMs = 2500, autoStart = false }: { 
   useEffect(() => {
     if (autoStart) void start();
     return stop;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="overflow-hidden rounded-card border border-border bg-black">

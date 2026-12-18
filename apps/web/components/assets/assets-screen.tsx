@@ -180,7 +180,12 @@ export function AssetsScreen() {
         actions={
           <>
             {canLabel && (
-              <Button variant={needsLabel ? 'primary' : 'secondary'} leftIcon={<Tag className="size-3.5" aria-hidden />} onClick={() => list.setFilter('needsLabel', needsLabel ? null : 'true')} aria-pressed={needsLabel}>
+              <Button
+                variant={needsLabel ? 'primary' : 'secondary'}
+                leftIcon={<Tag className="size-3.5" aria-hidden />}
+                onClick={() => list.setFilter('needsLabel', needsLabel ? null : 'true')}
+                aria-pressed={needsLabel}
+              >
                 Needs label
               </Button>
             )}
@@ -245,12 +250,7 @@ export function AssetsScreen() {
             <SearchFilter list={list} placeholder="Search tag, serial or model" />
             <MultiFilter list={list} name="status" label="Status" options={ASSET_STATUSES.map((s) => ({ value: s, label: sentenceCase(s) }))} />
             <MultiFilter list={list} name="condition" label="Condition" options={ASSET_CONDITIONS.map((s) => ({ value: s, label: sentenceCase(s) }))} />
-            <MultiFilter
-              list={list}
-              name="categoryId"
-              label="Category"
-              options={(categories.data?.items ?? []).map((c) => ({ value: c.id, label: c.parentId ? `— ${c.name}` : c.name }))}
-            />
+            <MultiFilter list={list} name="categoryId" label="Category" options={(categories.data?.items ?? []).map((c) => ({ value: c.id, label: c.parentId ? `— ${c.name}` : c.name }))} />
             <LocationFilter list={list} />
             <HolderFilter list={list} />
             <WarrantyFilter list={list} />

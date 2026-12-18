@@ -5,8 +5,25 @@ import { AlertTriangle, ArrowRightLeft, Ban, FileWarning, KeyRound, ListChecks, 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, DateText, DropdownMenu, EmptyState, ErrorState, Money, PageHeader, Skeleton, StatusBadge, Tabs, type MenuEntryDef } from '@/components/ui';
-import { assetsApi, lookupsApi, type Asset, type Assignment } from '@/lib/api/assets';
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  CardTitle,
+  DateText,
+  DropdownMenu,
+  EmptyState,
+  ErrorState,
+  Money,
+  PageHeader,
+  Skeleton,
+  StatusBadge,
+  Tabs,
+  type MenuEntryDef,
+} from '@/components/ui';
+import { assetsApi, type Asset, type Assignment } from '@/lib/api/assets';
 import { ApiError } from '@/lib/api/errors';
 import { useCan } from '@/lib/session';
 import { cn, sentenceCase } from '@/lib/utils';
@@ -61,7 +78,15 @@ export function AssetDetail({ id }: { id: string }) {
   if (query.isError || !a) {
     const notFound = query.error instanceof ApiError && query.error.status === 404;
     return notFound ? (
-      <EmptyState title="Asset not found" description="It may have been removed, or it is outside what you may see." action={<Link href="/assets" className="text-accent hover:underline">Back to assets</Link>} />
+      <EmptyState
+        title="Asset not found"
+        description="It may have been removed, or it is outside what you may see."
+        action={
+          <Link href="/assets" className="text-accent hover:underline">
+            Back to assets
+          </Link>
+        }
+      />
     ) : (
       <ErrorState error={query.error} onRetry={() => void query.refetch()} />
     );
@@ -103,7 +128,13 @@ export function AssetDetail({ id }: { id: string }) {
             )}
           </CardHeader>
           <CardBody>
-            {defs.isPending ? <Skeleton className="h-16 w-full" /> : defs.data?.length || Object.keys(a.customFields).length ? <CustomFieldsView defs={defs.data ?? []} values={a.customFields} /> : <p className="text-[13px] text-fg-muted">This category has no custom fields.</p>}
+            {defs.isPending ? (
+              <Skeleton className="h-16 w-full" />
+            ) : defs.data?.length || Object.keys(a.customFields).length ? (
+              <CustomFieldsView defs={defs.data ?? []} values={a.customFields} />
+            ) : (
+              <p className="text-[13px] text-fg-muted">This category has no custom fields.</p>
+            )}
           </CardBody>
         </Card>
       ),
@@ -153,7 +184,10 @@ export function AssetDetail({ id }: { id: string }) {
               </Button>
             )}
             {canUpdate && (
-              <Link href={`/assets/${a.id}/edit`} className="press inline-flex h-8 items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium hover:bg-surface-2">
+              <Link
+                href={`/assets/${a.id}/edit`}
+                className="press inline-flex h-8 items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium hover:bg-surface-2"
+              >
                 <Pencil className="size-3.5" aria-hidden /> Edit
               </Link>
             )}
@@ -172,7 +206,6 @@ export function AssetDetail({ id }: { id: string }) {
       <Card className="mb-4">
         <CardBody className="flex items-center gap-4">
           {qr.data ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={qr.data.qrDataUrl} alt={`QR code of ${a.tag}`} width={88} height={88} className="size-[88px] shrink-0 rounded-control border border-border bg-white p-1" />
           ) : canLabel ? (
             <Skeleton className="size-[88px] shrink-0" />
@@ -280,16 +313,16 @@ function Overview({ a, canCost }: { a: Asset; canCost: boolean }) {
           </dl>
         </CardBody>
       </Card>
-      {r && (
+      {r?.recommend && (
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Repair or replace</CardTitle>
-            <Badge tone={r.recommend === 'REPLACE' ? 'warning' : 'success'}>{sentenceCase(r.recommend)}</Badge>
+            <Badge tone="warning">Consider replacing</Badge>
           </CardHeader>
           <CardBody>
             <ul className="list-disc pl-5 text-[13px]">
               {r.reasons.map((x) => (
-                <li key={x}>{x}</li>
+                <li key={x}>{sentenceCase(x)}</li>
               ))}
               {r.reasons.length === 0 && <li className="list-none text-fg-muted">No repair history yet.</li>}
             </ul>

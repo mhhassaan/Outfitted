@@ -8,16 +8,7 @@ import { z } from 'zod';
 import { SelectField, TextField, TextareaField } from '@/components/forms/form';
 import { Button, Dialog } from '@/components/ui';
 import { ApiError } from '@/lib/api/errors';
-import {
-  ASSET_CONDITIONS,
-  RETURN_LINE_STATUSES,
-  WIPE_METHODS,
-  assetsApi,
-  lookupsApi,
-  type Asset,
-  type Assignment,
-  type WipeMethod,
-} from '@/lib/api/assets';
+import { ASSET_CONDITIONS, RETURN_LINE_STATUSES, WIPE_METHODS, assetsApi, lookupsApi, type Asset, type Assignment, type WipeMethod } from '@/lib/api/assets';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { sentenceCase } from '@/lib/utils';
 import { DialogForm, optionsOf } from './dialog-form';
@@ -288,9 +279,7 @@ export function ReturnReceiptDialog({ asset, assignment, onOpenChange }: { asset
         </dl>
       )}
       {assignment?.conditionIn && ['DAMAGED', 'MISSING_PARTS'].includes(assignment.conditionIn) && (
-        <p className="mt-3 rounded-control border border-warning-border bg-warning-bg px-3 py-2 text-[13px] text-warning-fg">
-          The asset is now in repair and a corrective ticket was opened.
-        </p>
+        <p className="mt-3 rounded-control border border-warning-border bg-warning-bg px-3 py-2 text-[13px] text-warning-fg">The asset is now in repair and a corrective ticket was opened.</p>
       )}
     </Dialog>
   );

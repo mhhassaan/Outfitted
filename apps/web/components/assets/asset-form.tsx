@@ -52,7 +52,8 @@ const schema = z
     if (v.warrantyEnd && v.purchaseDate && v.warrantyEnd < v.purchaseDate) bad('warrantyEnd', 'Warranty end must be on or after the purchase date');
     if (v.inServiceDate && v.purchaseDate && v.inServiceDate < v.purchaseDate) bad('inServiceDate', 'In-service date must be on or after the purchase date');
     if (v.inServiceDate && v.status === 'ORDERED') bad('inServiceDate', 'An ordered asset is not in service yet');
-    if (v.salvageValue && v.purchaseCost && MONEY_RE.test(v.salvageValue) && MONEY_RE.test(v.purchaseCost) && Number(v.salvageValue) > Number(v.purchaseCost)) bad('salvageValue', 'Salvage value cannot be above the purchase cost');
+    if (v.salvageValue && v.purchaseCost && MONEY_RE.test(v.salvageValue) && MONEY_RE.test(v.purchaseCost) && Number(v.salvageValue) > Number(v.purchaseCost))
+      bad('salvageValue', 'Salvage value cannot be above the purchase cost');
   });
 
 type Values = z.input<typeof schema>;
@@ -88,8 +89,9 @@ function defaults(a?: Asset): Values {
 
 /** Tag preview (read-only): the prefix of the category and the next number when settings.read lets us see it. */
 function TagPreview({ categoryId }: { categoryId?: string }) {
+  const canSeq = useCan(['settings.read', 'settings.manage']);
   const cats = useQuery({ queryKey: ['lookup', 'categories'], queryFn: lookupsApi.categories, staleTime: 5 * 60_000 });
-  const seqs = useQuery({ queryKey: ['lookup', 'tag-sequences'], queryFn: lookupsApi.tagSequences, staleTime: 30_000, retry: false });
+  const seqs = useQuery({ queryKey: ['lookup', 'tag-sequences'], queryFn: lookupsApi.tagSequences, staleTime: 30_000, retry: false, enabled: canSeq });
   const cat = cats.data?.items.find((c) => c.id === categoryId);
   const prefix = cat?.tagPrefix;
   const next = prefix ? seqs.data?.find((s) => s.prefix.toUpperCase() === prefix.toUpperCase())?.nextValue : undefined;
@@ -124,7 +126,7 @@ export function AssetForm({ mode, asset }: { mode: 'create' | 'edit'; asset?: As
   // Values of the custom fields follow the category: set them once the definitions arrive.
   useEffect(() => {
     if (defs.data) form.setValue('customFields', customFieldDefaults(defs.data, asset?.customFields), { shouldDirty: false });
-  }, [defs.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [defs.data]);
 
   const watch = useWatch({ control: form.control });
   const reasonNeeded =
@@ -244,7 +246,13 @@ export function AssetForm({ mode, asset }: { mode: 'create' | 'edit'; asset?: As
         </CardHeader>
         <CardBody className="grid gap-3 sm:grid-cols-2">
           {mode === 'create' ? (
-            <ModelField name="itemModelId" label="Item model" required selected={asset ? modelOption({ ...asset.itemModel, categoryKind: 'ASSET', isLoanPoolModel: false }) : undefined} className="sm:col-span-2" />
+            <ModelField
+              name="itemModelId"
+              label="Item model"
+              required
+              selected={asset ? modelOption({ ...asset.itemModel, categoryKind: 'ASSET', isLoanPoolModel: false }) : undefined}
+              className="sm:col-span-2"
+            />
           ) : (
             <div className="sm:col-span-2">
               <p className="text-[13px] font-medium">Item model</p>
@@ -255,7 +263,13 @@ export function AssetForm({ mode, asset }: { mode: 'create' | 'edit'; asset?: As
           )}
           <TagPreview categoryId={categoryId} />
           <div className="flex flex-col gap-1">
-            <TextField name="serial" label="Serial" required={!!model.data?.isSerialised} maxLength={80} hint={model.data?.isSerialised ? 'Required for this item model.' : 'Letters, digits, hyphen and slash.'} />
+            <TextField
+              name="serial"
+              label="Serial"
+              required={!!model.data?.isSerialised}
+              maxLength={80}
+              hint={model.data?.isSerialised ? 'Required for this item model.' : 'Letters, digits, hyphen and slash.'}
+            />
             {dupe && (
               <p role="alert" className="text-xs text-danger-fg">
                 That serial belongs to{' '}
@@ -304,7 +318,13 @@ export function AssetForm({ mode, asset }: { mode: 'create' | 'edit'; asset?: As
         <CardHeader>
           <CardTitle>Custom fields</CardTitle>
         </CardHeader>
-        <CardBody>{!categoryId ? <p className="text-[13px] text-fg-muted">Choose an item model to see the fields of its category.</p> : <CustomFieldsBlock defs={defs.data} loading={!customReady && defs.isPending} />}</CardBody>
+        <CardBody>
+          {!categoryId ? (
+            <p className="text-[13px] text-fg-muted">Choose an item model to see the fields of its category.</p>
+          ) : (
+            <CustomFieldsBlock defs={defs.data} loading={!customReady && defs.isPending} />
+          )}
+        </CardBody>
       </Card>
 
       <Card>
@@ -314,7 +334,16 @@ export function AssetForm({ mode, asset }: { mode: 'create' | 'edit'; asset?: As
         <CardBody className="flex flex-col gap-3">
           <TextareaField name="notes" label="Notes" rows={3} maxLength={2000} />
           {(mode === 'create' ? canPool : canPool) && <CheckboxField name="isLoanPool" label="Shared loan pool asset" hint="Loaned out, never assigned. Only for eligible categories." />}
-          {reasonNeeded && <TextareaField name="reason" label="Reason for the change" required rows={2} maxLength={1000} hint="At least 10 characters. Needed when the condition, cost, loan pool flag or useful life changes." />}
+          {reasonNeeded && (
+            <TextareaField
+              name="reason"
+              label="Reason for the change"
+              required
+              rows={2}
+              maxLength={1000}
+              hint="At least 10 characters. Needed when the condition, cost, loan pool flag or useful life changes."
+            />
+          )}
         </CardBody>
       </Card>
 

@@ -83,8 +83,7 @@ export function ScanScreen() {
       try {
         const asset = await assetsApi.byTag(tag);
         if (m === 'look') setResult({ tag, asset });
-        else
-          setItems((cur) => (cur.some((x) => x.tag === tag) ? cur : [{ tag, asset, skip: skipReason(asset) }, ...cur]));
+        else setItems((cur) => (cur.some((x) => x.tag === tag) ? cur : [{ tag, asset, skip: skipReason(asset) }, ...cur]));
       } catch (e) {
         const msg = e instanceof ApiError && e.status === 404 ? `No asset ${tag} in the register, or it is outside your access.` : e instanceof Error ? e.message : 'Lookup failed';
         if (m === 'look') setResult({ tag, error: msg });
@@ -97,7 +96,7 @@ export function ScanScreen() {
   const fromUrl = sp.get('tag');
   useEffect(() => {
     if (fromUrl) void lookup(fromUrl, 'look');
-  }, [fromUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fromUrl]);
 
   const movable = items.filter((i) => i.asset && !i.skip);
   const doMove = async () => {
@@ -131,7 +130,15 @@ export function ScanScreen() {
     <div className="flex flex-col gap-3">
       <QrScanner onResult={(t) => void lookup(t)} />
       <form onSubmit={submitManual} className="flex gap-2" aria-label="Enter a tag by hand">
-        <Input aria-label="Asset tag" placeholder="OFT-LAP-00012" value={manual} onChange={(e) => setManual(e.target.value)} className="h-10 flex-1 font-mono text-sm" autoCapitalize="characters" autoComplete="off" />
+        <Input
+          aria-label="Asset tag"
+          placeholder="OFT-LAP-00012"
+          value={manual}
+          onChange={(e) => setManual(e.target.value)}
+          className="h-10 flex-1 font-mono text-sm"
+          autoCapitalize="characters"
+          autoComplete="off"
+        />
         <Button type="submit" variant="primary" size="lg" leftIcon={<ScanLine className="size-4" aria-hidden />}>
           Find
         </Button>
@@ -183,7 +190,10 @@ export function ScanScreen() {
                             <Link href={`/assets/${a.id}`} className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-control bg-accent px-3 text-sm font-medium text-accent-fg">
                               <Eye className="size-4" aria-hidden /> View
                             </Link>
-                            <Link href={`/tickets/new?assetId=${a.id}`} className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-sm font-medium">
+                            <Link
+                              href={`/tickets/new?assetId=${a.id}`}
+                              className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-sm font-medium"
+                            >
                               <Wrench className="size-4" aria-hidden /> Report fault
                             </Link>
                             {canAssign && !a.currentHolder && (
@@ -253,7 +263,15 @@ export function ScanScreen() {
                             ))}
                           </ul>
                           <div className="border-t border-border p-3">
-                            <Button variant="primary" size="lg" className="w-full" leftIcon={<Move className="size-4" aria-hidden />} loading={moving} disabled={!dest || reason.trim().length < 10 || movable.length === 0} onClick={() => void doMove()}>
+                            <Button
+                              variant="primary"
+                              size="lg"
+                              className="w-full"
+                              leftIcon={<Move className="size-4" aria-hidden />}
+                              loading={moving}
+                              disabled={!dest || reason.trim().length < 10 || movable.length === 0}
+                              onClick={() => void doMove()}
+                            >
                               Move {plural(movable.length, 'asset')}
                             </Button>
                           </div>
@@ -282,7 +300,15 @@ export function ScanScreen() {
                           />
                         )}
                       </Field>
-                      {auditId ? scanPanel : <EmptyState icon={<ClipboardCheck aria-hidden />} title="Choose an audit session" description="Each scan is sent at once and the result is shown here. There is no offline queue." />}
+                      {auditId ? (
+                        scanPanel
+                      ) : (
+                        <EmptyState
+                          icon={<ClipboardCheck aria-hidden />}
+                          title="Choose an audit session"
+                          description="Each scan is sent at once and the result is shown here. There is no offline queue."
+                        />
+                      )}
                       {auditLog.length > 0 && (
                         <ul className="divide-y divide-border rounded-card border border-border bg-surface" aria-live="polite">
                           {auditLog.map((l, i) => (

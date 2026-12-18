@@ -14,7 +14,7 @@ function useLookup<T>(key: string, fetcher: (q: string) => Promise<Page<T>>, toO
   const [text, setText] = useState('');
   const q = useDebounced(text, 250);
   const query = useQuery({ queryKey: ['lookup', key, q], queryFn: () => fetcher(q), staleTime: 30_000, enabled });
-  const options = useMemo(() => (query.data?.items ?? []).map(toOption), [query.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const options = useMemo(() => (query.data?.items ?? []).map(toOption), [query.data]);
   return { options, onSearch: setText, loading: query.isFetching };
 }
 

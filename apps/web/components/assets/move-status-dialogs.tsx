@@ -175,7 +175,11 @@ export function StatusDialog({ assets, open, onOpenChange, onDone }: { assets: A
         setFailures([]);
         try {
           if (single) {
-            await assetsApi.status(assets[0].id, { toStatus: v.toStatus as AssetStatus, reason: v.reason, ...(v.toStatus === 'LOST' && v.theft ? { theft: true, ref: v.ref } : clean({ ref: v.ref })) }, assets[0].version);
+            await assetsApi.status(
+              assets[0].id,
+              { toStatus: v.toStatus as AssetStatus, reason: v.reason, ...(v.toStatus === 'LOST' && v.theft ? { theft: true, ref: v.ref } : clean({ ref: v.ref })) },
+              assets[0].version,
+            );
           } else {
             await assetsApi.bulkStatus({ ids: assets.map((a) => a.id), toStatus: v.toStatus as AssetStatus, reason: v.reason });
           }

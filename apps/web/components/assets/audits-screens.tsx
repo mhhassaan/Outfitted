@@ -61,8 +61,26 @@ export function AuditsScreen() {
         list={list}
         rowKey={(a) => a.id}
         onRowClick={(a) => router.push(`/assets/audits/${a.id}`)}
-        toolbar={<MultiFilter list={list} name="status" label="Status" options={[{ value: 'OPEN', label: 'Open' }, { value: 'CLOSED', label: 'Closed' }]} />}
-        empty={{ title: 'No audits yet', description: 'Open one for a floor or room, then scan every label you find.', action: <Button variant="primary" onClick={() => setCreating(true)}>Open an audit</Button> }}
+        toolbar={
+          <MultiFilter
+            list={list}
+            name="status"
+            label="Status"
+            options={[
+              { value: 'OPEN', label: 'Open' },
+              { value: 'CLOSED', label: 'Closed' },
+            ]}
+          />
+        }
+        empty={{
+          title: 'No audits yet',
+          description: 'Open one for a floor or room, then scan every label you find.',
+          action: (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              Open an audit
+            </Button>
+          ),
+        }}
       />
       <DialogForm
         open={creating}
@@ -205,7 +223,15 @@ export function AuditDetailScreen({ id }: { id: string }) {
             if (tag.trim()) scan.mutate(tag.trim().toUpperCase());
           }}
         >
-          <Input aria-label="Asset tag" placeholder="Type or scan a tag, OFT-LAP-00012" className="h-10 flex-1 font-mono text-sm" value={tag} onChange={(e) => setTag(e.target.value)} autoComplete="off" autoCapitalize="characters" />
+          <Input
+            aria-label="Asset tag"
+            placeholder="Type or scan a tag, OFT-LAP-00012"
+            className="h-10 flex-1 font-mono text-sm"
+            value={tag}
+            onChange={(e) => setTag(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="characters"
+          />
           <Button type="submit" variant="primary" size="lg" loading={scan.isPending} leftIcon={<ScanLine className="size-4" aria-hidden />}>
             Scan
           </Button>
@@ -217,10 +243,45 @@ export function AuditDetailScreen({ id }: { id: string }) {
         </p>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Missing" rows={(a.missing ?? []) as Row[]} empty={open ? 'Everything expected is scanned so far.' : 'Nothing is missing.'} cols={[{ key: 'tag', label: 'Tag', render: tagCell }, { key: 'model', label: 'Model' }, { key: 'status', label: 'Status', render: (r) => <StatusBadge value={String(r.status)} /> }]} />
-        <Section title="Wrong place" rows={(a.wrongPlace ?? []) as Row[]} empty="No asset was found in the wrong place." cols={[{ key: 'tag', label: 'Tag', render: tagCell }, { key: 'model', label: 'Model' }, { key: 'registeredLocation', label: 'Registered in' }]} />
-        <Section title="Not in the register" rows={(a.unregistered ?? []) as Row[]} empty="Every scanned tag is registered." cols={[{ key: 'tag', label: 'Tag', render: tagCell }, { key: 'scannedAt', label: 'Scanned', render: (r) => <DateText value={String(r.scannedAt)} withTime /> }]} />
-        <Section title="All scans" rows={[...((a.scans ?? []) as Row[])].reverse()} empty="Nothing scanned yet." cols={[{ key: 'tag', label: 'Tag', render: tagCell }, { key: 'result', label: 'Result', render: (r) => <StatusBadge value={String(r.result)} /> }, { key: 'scannedAt', label: 'Time', render: (r) => <DateText value={String(r.scannedAt)} withTime /> }]} />
+        <Section
+          title="Missing"
+          rows={(a.missing ?? []) as Row[]}
+          empty={open ? 'Everything expected is scanned so far.' : 'Nothing is missing.'}
+          cols={[
+            { key: 'tag', label: 'Tag', render: tagCell },
+            { key: 'model', label: 'Model' },
+            { key: 'status', label: 'Status', render: (r) => <StatusBadge value={String(r.status)} /> },
+          ]}
+        />
+        <Section
+          title="Wrong place"
+          rows={(a.wrongPlace ?? []) as Row[]}
+          empty="No asset was found in the wrong place."
+          cols={[
+            { key: 'tag', label: 'Tag', render: tagCell },
+            { key: 'model', label: 'Model' },
+            { key: 'registeredLocation', label: 'Registered in' },
+          ]}
+        />
+        <Section
+          title="Not in the register"
+          rows={(a.unregistered ?? []) as Row[]}
+          empty="Every scanned tag is registered."
+          cols={[
+            { key: 'tag', label: 'Tag', render: tagCell },
+            { key: 'scannedAt', label: 'Scanned', render: (r) => <DateText value={String(r.scannedAt)} withTime /> },
+          ]}
+        />
+        <Section
+          title="All scans"
+          rows={[...((a.scans ?? []) as Row[])].reverse()}
+          empty="Nothing scanned yet."
+          cols={[
+            { key: 'tag', label: 'Tag', render: tagCell },
+            { key: 'result', label: 'Result', render: (r) => <StatusBadge value={String(r.result)} /> },
+            { key: 'scannedAt', label: 'Time', render: (r) => <DateText value={String(r.scannedAt)} withTime /> },
+          ]}
+        />
       </div>
       <ConfirmDialog
         open={confirm}
@@ -234,4 +295,3 @@ export function AuditDetailScreen({ id }: { id: string }) {
     </>
   );
 }
-

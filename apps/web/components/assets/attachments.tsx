@@ -97,7 +97,10 @@ export function AssetAttachments({ assetId, canWrite }: { assetId: string; canWr
               <IconButton
                 label={`Download ${a.name}`}
                 onClick={() =>
-                  void download(`/attachments/${a.id}/download`).then((b) => saveBlob(b, a.name), (e) => notify.error(e, 'Download failed'))
+                  void download(`/attachments/${a.id}/download`).then(
+                    (b) => saveBlob(b, a.name),
+                    (e) => notify.error(e, 'Download failed'),
+                  )
                 }
               >
                 <DownloadIcon className="size-4" aria-hidden />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Printer, Tag, X } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -20,11 +20,19 @@ const LAYOUTS: { value: LabelLayout; title: string; text: string; cols: number }
 export function LabelsScreen() {
   const sp = useSearchParams();
   const canLabel = useCan('assets.label');
-  const initial = useMemo(() => (sp.get('ids') ?? '').split(',').filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, MAX_BULK), [sp]);
+  const initial = useMemo(
+    () =>
+      (sp.get('ids') ?? '')
+        .split(',')
+        .filter((x) => /^[0-9a-f-]{36}$/i.test(x))
+        .slice(0, MAX_BULK),
+    [sp],
+  );
   const [ids, setIds] = useState<string[]>(initial);
   const [layout, setLayout] = useState<LabelLayout>('A4-3x8');
   const [reprintReason, setReason] = useState('');
   const [busy, setBusy] = useState<'print' | 'download' | null>(null);
+  const qc = useQueryClient();
 
   const rows = useQueries({ queries: ids.map((id) => ({ queryKey: ['assets', 'detail', id], queryFn: () => assetsApi.get(id), staleTime: 30_000 })) });
   const assets = rows.map((r) => r.data).filter((a): a is Asset => !!a);
@@ -48,6 +56,8 @@ export function LabelsScreen() {
         if (!w) saveBlob(blob, 'asset-labels.pdf');
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
+      setReason('');
+      void qc.invalidateQueries({ queryKey: ['assets'] });
       notify.success(`${plural(ids.length, 'label')} ${mode === 'print' ? 'ready to print' : 'downloaded'}`);
     } catch (e) {
       notify.error(e, 'Could not make the labels');
@@ -87,7 +97,9 @@ export function LabelsScreen() {
                             <span className="w-32 shrink-0 font-mono">{a.tag}</span>
                             <span className="min-w-0 flex-1 truncate">{a.itemModel.name}</span>
                             <span className="shrink-0 text-xs text-fg-muted tnum">
-                              {a.labelPrintCount === 0 ? 'Never printed' : (
+                              {a.labelPrintCount === 0 ? (
+                                'Never printed'
+                              ) : (
                                 <>
                                   Printed {a.labelPrintCount}× · <DateText value={a.labelPrintedAt} />
                                 </>
@@ -112,7 +124,11 @@ export function LabelsScreen() {
               <CardTitle>Preview</CardTitle>
             </CardHeader>
             <CardBody>
-              {assets.length === 0 ? <p className="text-[13px] text-fg-muted">The labels appear here.</p> : <Preview assets={assets.slice(0, layout === 'A4-3x8' ? 24 : 3)} cols={cols} roll={layout === 'ROLL-50x25'} more={assets.length - (layout === 'A4-3x8' ? 24 : 3)} />}
+              {assets.length === 0 ? (
+                <p className="text-[13px] text-fg-muted">The labels appear here.</p>
+              ) : (
+                <Preview assets={assets.slice(0, layout === 'A4-3x8' ? 24 : 3)} cols={cols} roll={layout === 'ROLL-50x25'} more={assets.length - (layout === 'A4-3x8' ? 24 : 3)} />
+              )}
             </CardBody>
           </Card>
         </div>
@@ -123,7 +139,13 @@ export function LabelsScreen() {
           <CardBody className="flex flex-col gap-3">
             <div role="radiogroup" aria-label="Label layout" className="flex flex-col gap-2">
               {LAYOUTS.map((l) => (
-                <label key={l.value} className={cn('flex cursor-pointer items-start gap-2 rounded-control border p-3 text-[13px]', layout === l.value ? 'border-accent bg-accent-soft' : 'border-border hover:bg-surface-2')}>
+                <label
+                  key={l.value}
+                  className={cn(
+                    'flex cursor-pointer items-start gap-2 rounded-control border p-3 text-[13px]',
+                    layout === l.value ? 'border-accent bg-accent-soft' : 'border-border hover:bg-surface-2',
+                  )}
+                >
                   <input type="radio" name="layout" className="mt-0.5 accent-[var(--accent)]" checked={layout === l.value} onChange={() => setLayout(l.value)} />
                   <span>
                     <span className="block font-medium">{l.title}</span>
@@ -138,10 +160,23 @@ export function LabelsScreen() {
               </Field>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button variant="primary" className="flex-1" leftIcon={<Printer className="size-3.5" aria-hidden />} loading={busy === 'print'} disabled={ids.length === 0 || loading || !reasonOk || busy !== null} onClick={() => void run('print')}>
+              <Button
+                variant="primary"
+                className="flex-1"
+                leftIcon={<Printer className="size-3.5" aria-hidden />}
+                loading={busy === 'print'}
+                disabled={ids.length === 0 || loading || !reasonOk || busy !== null}
+                onClick={() => void run('print')}
+              >
                 Print
               </Button>
-              <Button className="flex-1" leftIcon={<Download className="size-3.5" aria-hidden />} loading={busy === 'download'} disabled={ids.length === 0 || loading || !reasonOk || busy !== null} onClick={() => void run('download')}>
+              <Button
+                className="flex-1"
+                leftIcon={<Download className="size-3.5" aria-hidden />}
+                loading={busy === 'download'}
+                disabled={ids.length === 0 || loading || !reasonOk || busy !== null}
+                onClick={() => void run('download')}
+              >
                 Download PDF
               </Button>
             </div>
@@ -159,12 +194,7 @@ function Preview({ assets, cols, roll, more }: { assets: Asset[]; cols: number; 
       <div className={cn('grid gap-2', roll ? 'max-w-xs' : 'max-w-2xl')} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {assets.map((a, i) => (
           <div key={a.id} className="flex items-center gap-2 rounded-[4px] border border-dashed border-border-strong bg-white p-1.5 text-black" style={{ aspectRatio: '2 / 1' }}>
-            {qrs[i].data ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={qrs[i].data.qrDataUrl} alt="" className="h-full shrink-0" />
-            ) : (
-              <Skeleton className="size-full max-w-[40%]" />
-            )}
+            {qrs[i].data ? <img src={qrs[i].data.qrDataUrl} alt="" className="h-full shrink-0" /> : <Skeleton className="size-full max-w-[40%]" />}
             <div className="min-w-0 text-[10px] leading-tight">
               <p className="truncate font-mono font-semibold">{a.tag}</p>
               <p className="line-clamp-2 break-words">{a.itemModel.name}</p>

@@ -67,7 +67,7 @@ export interface Asset {
   salvageValue: string | null;
   bookValue: string | null;
   accumulatedDepreciation: string | null;
-  repairOrReplace?: { recommend: string; reasons: string[]; totalRepairCost?: string; ratio?: number };
+  repairOrReplace?: { recommend: boolean; reasons: string[]; totalRepairCost?: string; ratio?: number };
 }
 
 export interface Assignment {

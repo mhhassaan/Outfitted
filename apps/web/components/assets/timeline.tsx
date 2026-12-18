@@ -40,30 +40,30 @@ export function AssetTimeline({ assetId, lockedTypes }: { assetId: string; locke
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {!lockedTypes && (
-        <Popover
-          className="w-64"
-          trigger={
-            <Button size="md">
-              Event types
-              {types.length > 0 && <span className="tnum rounded-full bg-accent px-1.5 text-[11px] text-accent-fg">{types.length}</span>}
-            </Button>
-          }
-        >
-          <fieldset className="flex flex-col gap-2">
-            <legend className="sr-only">Event types</legend>
-            {TYPES.map((t) => (
-              <Checkbox
-                key={t.value}
-                label={t.label}
-                checked={types.includes(t.value)}
-                onCheckedChange={(on) => {
-                  setPage(1);
-                  setTypes(on ? [...types, t.value] : types.filter((x) => x !== t.value));
-                }}
-              />
-            ))}
-          </fieldset>
-        </Popover>
+          <Popover
+            className="w-64"
+            trigger={
+              <Button size="md">
+                Event types
+                {types.length > 0 && <span className="tnum rounded-full bg-accent px-1.5 text-[11px] text-accent-fg">{types.length}</span>}
+              </Button>
+            }
+          >
+            <fieldset className="flex flex-col gap-2">
+              <legend className="sr-only">Event types</legend>
+              {TYPES.map((t) => (
+                <Checkbox
+                  key={t.value}
+                  label={t.label}
+                  checked={types.includes(t.value)}
+                  onCheckedChange={(on) => {
+                    setPage(1);
+                    setTypes(on ? [...types, t.value] : types.filter((x) => x !== t.value));
+                  }}
+                />
+              ))}
+            </fieldset>
+          </Popover>
         )}
         {canAudit && (
           <Link href={`/audit/entities/ASSET/${assetId}`} className="inline-flex items-center gap-1 text-[13px] text-accent hover:underline">
@@ -80,7 +80,10 @@ export function AssetTimeline({ assetId, lockedTypes }: { assetId: string; locke
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : q.data.items.length === 0 ? (
-        <EmptyState title={lockedTypes ? 'No tickets' : 'No events'} description={lockedTypes ? 'No fault or repair tickets were opened for this asset.' : types.length ? 'Nothing of that type happened yet.' : 'Nothing has happened to this asset yet.'} />
+        <EmptyState
+          title={lockedTypes ? 'No tickets' : 'No events'}
+          description={lockedTypes ? 'No fault or repair tickets were opened for this asset.' : types.length ? 'Nothing of that type happened yet.' : 'Nothing has happened to this asset yet.'}
+        />
       ) : (
         <ol className={q.isPlaceholderData ? 'opacity-60' : undefined} aria-label="History, newest first">
           {q.data.items.map((it, i) => {
