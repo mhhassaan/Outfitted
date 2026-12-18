@@ -10,6 +10,7 @@ import { ORIGIN } from './helpers';
 import { Person, auditActions, countAudit } from './rbac-helpers';
 import { World, buildWorld, setSetting } from './requests-helpers';
 
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const DAY = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
