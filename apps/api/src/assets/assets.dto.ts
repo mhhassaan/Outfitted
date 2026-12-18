@@ -145,6 +145,14 @@ export class ListAssetsQuery {
   >;
 }
 
+/** Body of `POST /assets/export`: the same q, sort and filters as the list (FR-MDS-025, UI-004). */
+export class ExportAssetsBody {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() sort?: string;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true }) @IsOptional() @IsObject() filter?: Record<string, unknown>;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true }) @IsOptional() @IsObject() customFields?: Record<string, unknown>;
+}
+
 export class TimelineQuery {
   @ApiPropertyOptional() @IsOptional() @IsString() page?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() pageSize?: string;

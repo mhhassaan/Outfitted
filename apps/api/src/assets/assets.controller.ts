@@ -22,6 +22,7 @@ import {
   BulkStatusBody,
   CreateAssetBody,
   DepreciationQuery,
+  ExportAssetsBody,
   DepreciationResponse,
   LabelDataResponse,
   LabelQuery,
@@ -40,6 +41,10 @@ import {
 } from './assets.dto';
 import { AssetsService } from './assets.service';
 import { LABEL_SIZES, LabelsService } from './labels.service';
+import { assetCsvColumns } from './asset-export';
+import { CsvExportService } from '../master/csv/csv-export.service';
+
+const MAX_EXPORT_ROWS = 50_000;
 
 /** `If-Match: 3` or `If-Match: "3"` carry the asset `version` (SRS 5.2.1 Concurrency). */
 export function parseIfMatch(raw: string | undefined): number | undefined {
@@ -57,6 +62,7 @@ export class AssetsController {
     private readonly assets: AssetsService,
     private readonly assignments: AssignmentsService,
     private readonly labels: LabelsService,
+    private readonly csv: CsvExportService,
   ) {}
 
   @Get()
@@ -81,6 +87,27 @@ export class AssetsController {
   @ApiErrorResponses(400, 401, 403, 409)
   create(@Body() body: CreateAssetBody, @CurrentPrincipal() principal: Principal) {
     return this.assets.create(body, principal);
+  }
+
+  @Post('export')
+  @HttpCode(200)
+  @RequirePermission(AssetPerm.READ)
+  @Audited(AuditAction.EXPORT_CSV)
+  @ApiOperation({ summary: 'CSV export of the current list filter and sort, inside the caller scope (POST, UTF-8 BOM, formula safe); cost columns only with assets.cost.read; at most 50,000 rows' })
+  @ApiErrorResponses(400, 401, 403)
+  async export(@Body() body: ExportAssetsBody, @CurrentPrincipal() principal: Principal, @Res() res: Response) {
+    const { rows, cost } = await this.assets.exportRows(
+      flatQuery({
+        ...(body.q !== undefined && { q: body.q }),
+        ...(body.sort !== undefined && { sort: body.sort }),
+        ...(body.filter && { filter: body.filter }),
+        ...Object.fromEntries(Object.entries(body.customFields ?? {}).map(([k, v]) => [`customFields[${k}]`, v])),
+      }),
+      principal,
+      MAX_EXPORT_ROWS,
+    );
+    if (rows.length > MAX_EXPORT_ROWS) throw ApiError.validation([{ field: 'filter', message: `export is limited to ${MAX_EXPORT_ROWS} rows; narrow the filters` }]);
+    await this.csv.respond(res, { entity: 'assets', fileName: 'assets', columns: assetCsvColumns(cost), rows, filters: body });
   }
 
   @Post('labels')
