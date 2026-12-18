@@ -8,10 +8,11 @@ The requirements live in [`docs/Outfitted-IMS-SRS-v1.3.md`](docs/Outfitted-IMS-S
 
 The system is built in phases, each on its own branch and merged through a pull request.
 
-| Phase                             | Scope                                                                                                                                                                                                                                                                         | Status                                              |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| 1. Foundation, audit, auth, roles | Prisma schema and integrity migration, three database roles, hash-chained audit log, auth (login, refresh, logout, first login, unlock, sessions), permission guard, users, roles and permission editor, two-person admin changes, settings, health, Swagger, seed runner, CI | Built on `feature/phase-1-foundation-audit-auth`    |
-| 2 and later                       | Assets, assignments, stock, requests and approvals, loans, licenses, purchasing, maintenance, disposal, reports, web screens                                                                                                                                                  | Not started. The web app is still the skeleton page |
+| Phase                               | Scope                                                                                                                                                                                                                                                                                                                                                                                                                    | Status                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| 1. Foundation, audit, auth, roles   | Prisma schema and integrity migration, three database roles, hash-chained audit log, auth (login, refresh, logout, first login, unlock, sessions), permission guard, users, roles and permission editor, two-person admin changes, settings, health, Swagger, seed runner, CI                                                                                                                                            | Merged (PR #1)                                               |
+| 2. Master data, assets, assignments | Departments, locations, categories, custom fields, item models, vendors, attachments, CSV import, asset register with tags and QR labels, assign, transfer, return, void, scan and move, physical audits, employee directory, joiner, leaver and mover flows with clearance, audit log, user activity, record history, custody lookup, chain check, and the web screens for all of it (design in `docs/ui-direction.md`) | Built on `feature/phase-2-master-data-assets-assignments-ui` |
+| 3 and later                         | Requests and approvals, stock, loans, licenses, maintenance, purchasing, disposal, reports, dashboards, jobs                                                                                                                                                                                                                                                                                                             | Not started. Their menu entries show the 404 page            |
 
 ## Prerequisites
 
@@ -100,6 +101,10 @@ curl -s -c jar -H 'Origin: http://localhost:3000' -H 'content-type: application/
   -d '{"email":"ceo@outfitted.demo","password":"Demo#2026!"}' http://localhost:3001/api/v1/auth/login
 curl -s -b jar http://localhost:3001/api/v1/auth/me
 ```
+
+## Web app
+
+`apps/web` is Next.js 15 (App Router), Tailwind 4, Base UI, TanStack Query. `npm run dev:web` serves http://localhost:3000 and talks to `NEXT_PUBLIC_API_URL` (default `http://localhost:3001/api/v1`, see `apps/web/.env.example`); the API's `CORS_ORIGIN`/`WEB_ORIGIN` must include `http://localhost:3000` (the default). Sign in with a demo account below. `/design` shows every component (development only). Conventions for new screens: `docs/web-conventions.md`; look and feel: `docs/ui-direction.md`.
 
 ## Demo accounts
 

@@ -1,3 +1,4 @@
+import { join, resolve } from 'node:path';
 import { z } from 'zod';
 
 /**
@@ -63,6 +64,12 @@ export const envSchema = z
     DOCS_BASIC_AUTH_USER: optionalString,
     DOCS_BASIC_AUTH_PASSWORD: optionalString,
 
+    // Attachments (FR-MDS-018): files live on a local volume outside any served path; ATTACH_SCAN=on sends each upload to ClamAV.
+    ATTACHMENT_DIR: optionalString,
+    ATTACH_SCAN: bool.default(false),
+    CLAMAV_HOST: optionalString,
+    CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+
     // Mail (module comes later).
     MAIL_DRIVER: z.enum(['log', 'smtp']).default('log'),
     MAIL_FROM: optionalString,
@@ -115,6 +122,9 @@ export interface AppConfig {
   cookie: { secret: string | undefined; domain: string | undefined; secure: boolean; sameSite: 'lax' | 'strict' };
   /** Configured Origin allowlist (CORS and the state-changing Origin check). */
   allowedOrigins: string[];
+  /** Absolute directory of the attachment volume (ATTACHMENT_DIR; default `<cwd>/storage/attachments`). */
+  attachmentDir: string;
+  attachScan: { enabled: boolean; host: string; port: number };
   docs: { basicAuth: { user: string; password: string } | undefined };
   mail: { driver: 'log' | 'smtp'; from: string | undefined; host: string | undefined; port: number | undefined; user: string | undefined; password: string | undefined; secure: boolean };
 }
@@ -143,6 +153,8 @@ export function buildConfig(env: Env): AppConfig {
       sameSite: env.COOKIE_SAMESITE,
     },
     allowedOrigins: origins.length ? origins : ['http://localhost:3000'],
+    attachmentDir: resolve(env.ATTACHMENT_DIR ?? join(process.cwd(), 'storage', 'attachments')),
+    attachScan: { enabled: env.ATTACH_SCAN, host: env.CLAMAV_HOST ?? 'localhost', port: env.CLAMAV_PORT },
     docs: {
       basicAuth: env.DOCS_BASIC_AUTH_USER && env.DOCS_BASIC_AUTH_PASSWORD ? { user: env.DOCS_BASIC_AUTH_USER, password: env.DOCS_BASIC_AUTH_PASSWORD } : undefined,
     },

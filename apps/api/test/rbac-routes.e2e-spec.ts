@@ -52,7 +52,16 @@ function collectRoutes(app: INestApplication): RouteInfo[] {
   return routes;
 }
 
-const PUBLIC_ROUTES = ['POST /auth/login', 'POST /auth/refresh', 'POST /auth/forgot-password', 'POST /auth/reset-password', 'GET /settings/public', 'GET /health', 'GET /health/ready'];
+const PUBLIC_ROUTES = [
+  'POST /auth/login',
+  'POST /auth/refresh',
+  'POST /auth/forgot-password',
+  'POST /auth/reset-password',
+  'GET /settings/public',
+  'GET /auth/demo-accounts',
+  'GET /health',
+  'GET /health/ready',
+];
 
 describe('route inventory and permission matrix (T-07, NFR-SEC-10, FR-AUTH-011)', () => {
   let app: INestApplication;
@@ -174,6 +183,7 @@ describe('route inventory and permission matrix (T-07, NFR-SEC-10, FR-AUTH-011)'
     { route: 'GET /settings', call: (c) => c.get('/settings'), expect: { SYSTEM_ADMIN: 200, SUPER_ADMIN: 200, EMPLOYEE: 403, HR: 403, FINANCE: 403 } },
     { route: 'PUT /settings/:key', call: (c) => c.put('/settings/asset.threshold', { value: 20000, reason: 'a long enough reason' }), expect: { SUPER_ADMIN: 403, HR: 403, FINANCE: 403 } },
     { route: 'GET /audit/logs', call: (c) => c.get('/audit/logs'), expect: { SYSTEM_ADMIN: 200, SUPER_ADMIN: 200, FINANCE: 200, EMPLOYEE: 403, HR: 403, MANAGER: 403 } },
+    { route: 'POST /audit/logs/export', call: (c) => c.post('/audit/logs/export', {}), expect: { SYSTEM_ADMIN: 400, SUPER_ADMIN: 400, HR: 403, FINANCE: 403, EMPLOYEE: 403 } },
     { route: 'GET /users', call: (c) => c.get('/users'), expect: { SYSTEM_ADMIN: 200, SUPER_ADMIN: 200, HR: 200, EMPLOYEE: 200, FINANCE: 200 } },
     {
       route: 'POST /users/:id/reset-password',

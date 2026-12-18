@@ -10,6 +10,7 @@ import { APP_CONFIG, AppConfig } from '../config';
 import { REFRESH_COOKIE } from './auth.constants';
 import { ChangePasswordBody, ForgotPasswordBody, LoginBody, LoginResponse, MeResponse, MessageResponse, ResetPasswordBody, SessionDto } from './auth.dto';
 import { AuthService } from './auth.service';
+import { DemoAccountsService } from './demo-accounts.service';
 import { clearAuthCookies, setAccessCookie, setAuthCookies } from './auth-cookies';
 import { CurrentPrincipal } from './current-principal.decorator';
 
@@ -20,6 +21,7 @@ const NEUTRAL = 'If that email belongs to an account, a reset link has been sent
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly demo: DemoAccountsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -34,6 +36,14 @@ export class AuthController {
     const { pair, body: out } = await this.auth.login(body);
     setAuthCookies(res, this.config, pair);
     return out;
+  }
+
+  @Get('demo-accounts')
+  @Public()
+  @ApiOperation({ summary: 'Seeded demo users and the shared demo password for the login picker. 404 unless DEMO_MODE is on and NODE_ENV is not production (UI-023, R-31).' })
+  @ApiErrorResponses(404)
+  demoAccounts() {
+    return this.demo.list();
   }
 
   @Post('refresh')

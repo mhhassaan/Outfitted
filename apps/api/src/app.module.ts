@@ -1,11 +1,14 @@
 import { Module } from '@nestjs/common';
 import { ClsModule } from 'nestjs-cls';
+import { AssetsModule } from './assets/assets.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
+import { EmployeesModule } from './employees/employees.module';
 import { requestMetaFromHttp } from './common/request-context.service';
 import { ConfigModule } from './config/config.module';
 import { HealthModule } from './health/health.module';
+import { MasterModule } from './master/master.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RbacModule } from './rbac/rbac.module';
 import { SettingsModule } from './settings/settings.module';
@@ -32,9 +35,12 @@ import { UsersModule } from './users/users.module';
     AuditModule,
     SettingsModule,
     AuthModule,
+    EmployeesModule,
     UsersModule,
     RbacModule,
     HealthModule,
+    MasterModule,
+    AssetsModule,
   ],
 })
 export class AppModule {}

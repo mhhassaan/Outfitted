@@ -61,10 +61,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   /**
    * Runs `fn` in one transaction with maxWait/timeout 15 s and lock_timeout 10 s (FR-AUD-038, FR-AUD-039).
    * Joins the transaction already open in this context. Works outside an HTTP request too (jobs, CLI,
-   * seed): a CLS context is opened on demand.
+   * seed): a CLS context is opened on demand. `timeoutMs` raises the 15 s timeout for bulk work (CSV imports).
    */
-  async runInTx<T>(fn: () => Promise<T>): Promise<T> {
-    if (!this.cls.isActive()) return this.cls.run(() => this.runInTx(fn));
+  async runInTx<T>(fn: () => Promise<T>, opts: { timeoutMs?: number } = {}): Promise<T> {
+    if (!this.cls.isActive()) return this.cls.run(() => this.runInTx(fn, opts));
     if (this.cls.get(TX_KEY)) return fn();
     return this.$transaction(
       async (tx) => {
@@ -76,7 +76,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           this.cls.set(TX_KEY, undefined);
         }
       },
-      { maxWait: TX_MAX_WAIT_MS, timeout: TX_TIMEOUT_MS },
+      { maxWait: TX_MAX_WAIT_MS, timeout: opts.timeoutMs ?? TX_TIMEOUT_MS },
     );
   }
 

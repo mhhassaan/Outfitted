@@ -51,8 +51,7 @@ export interface AuditLogView {
 export class AuditQueryService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(q: ListAuditLogsQuery, scope: { all: boolean }): Promise<Page<AuditLogView>> {
-    const p = parsePagination(q);
+  private conditions(q: ListAuditLogsQuery, scope: { all: boolean }): Prisma.Sql[] {
     const where: Prisma.Sql[] = [];
     if (!scope.all) where.push(Prisma.sql`entity_type IN (${Prisma.join([...FINANCIAL_ENTITY_TYPES])})`);
     if (q.actorId) where.push(Prisma.sql`actor_id = ${q.actorId}::uuid`);
@@ -66,6 +65,29 @@ export class AuditQueryService {
     if (q.sessionId) where.push(Prisma.sql`session_id = ${q.sessionId}`);
     if (q.from) where.push(Prisma.sql`created_at >= ${q.from}::timestamptz`);
     if (q.to) where.push(Prisma.sql`created_at < ${q.to}::timestamptz`);
+    return where;
+  }
+
+  /** Every row of a filtered view for the CSV export (FR-AUD-011), newest first unless `order` says otherwise; `max + 1` rows at most so the caller can refuse a view that is too large. */
+  async exportRows(q: ListAuditLogsQuery, scope: { all: boolean }, max: number): Promise<AuditLogView[]> {
+    const where = this.conditions(q, scope);
+    const cond = where.length ? Prisma.sql`WHERE ${Prisma.join(where, ' AND ')}` : Prisma.empty;
+    const dir = q.order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    return this.prisma.client.$queryRaw<AuditLogView[]>`
+      SELECT id::text AS id, sequence::text AS sequence,
+             to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
+             actor_type::text AS "actorType", actor_id::text AS "actorId", actor_name AS "actorName",
+             job_name AS "jobName", on_behalf_of_id::text AS "onBehalfOfId", session_id AS "sessionId",
+             correlation_id::text AS "correlationId", action, outcome::text AS outcome,
+             entity_type AS "entityType", entity_id::text AS "entityId", reason, "before", "after",
+             abbrev(ip) AS ip, user_agent AS "userAgent", request_id AS "requestId",
+             prev_hash AS "prevHash", row_hash AS "rowHash"
+      FROM audit_logs ${cond} ORDER BY sequence ${dir} LIMIT ${max + 1}`;
+  }
+
+  async list(q: ListAuditLogsQuery, scope: { all: boolean }): Promise<Page<AuditLogView>> {
+    const p = parsePagination(q);
+    const where = this.conditions(q, scope);
     const cond = where.length ? Prisma.sql`WHERE ${Prisma.join(where, ' AND ')}` : Prisma.empty;
     const dir = q.order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const db = this.prisma.client;

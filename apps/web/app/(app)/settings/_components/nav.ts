@@ -1,0 +1,30 @@
+import { BookUser, Boxes, Building2, FileText, Gauge, Hash, Landmark, MapPin, ShieldCheck, Tags, Users, type LucideIcon } from 'lucide-react';
+
+export interface SettingsArea {
+  href: string;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+  /** Any one of these codes shows the area. */
+  perms: string[];
+}
+
+export const SETTINGS_AREAS: SettingsArea[] = [
+  { href: '/settings/categories', label: 'Categories', description: 'Category tree, useful life, depreciation and tag prefix.', icon: Tags, perms: ['settings.manage', 'settings.read'] },
+  { href: '/settings/custom-fields', label: 'Custom fields', description: 'Extra fields per category for assets, models and licenses.', icon: FileText, perms: ['settings.manage', 'settings.read'] },
+  { href: '/settings/item-models', label: 'Item models', description: 'The catalogue: manufacturer, model, pack size and reorder point.', icon: Boxes, perms: ['catalogue.manage'] },
+  { href: '/settings/vendors', label: 'Vendors', description: 'Suppliers and repair shops, with their documents.', icon: Landmark, perms: ['vendors.manage'] },
+  { href: '/settings/locations', label: 'Locations', description: 'Sites, buildings, floors, rooms and desks.', icon: MapPin, perms: ['settings.manage', 'settings.read'] },
+  { href: '/settings/departments', label: 'Departments', description: 'Department heads and default kits.', icon: Building2, perms: ['settings.manage', 'settings.read'] },
+  { href: '/settings/roles', label: 'Roles and permissions', description: 'What each role may do and at which scope.', icon: ShieldCheck, perms: ['roles.manage', 'settings.read'] },
+  { href: '/settings/users', label: 'Users', description: 'Accounts, lock state and temporary passwords.', icon: Users, perms: ['users.manage'] },
+  { href: '/settings/tag-prefixes', label: 'Tag prefixes', description: 'Asset tag prefix per category and the next number.', icon: Hash, perms: ['settings.manage', 'settings.read'] },
+  { href: '/settings/limits', label: 'Limits and approvers', description: 'Thresholds, reminder days, loan rules and approver positions.', icon: Gauge, perms: ['settings.manage', 'settings.read'] },
+  {
+    href: '/imports/new',
+    label: 'CSV import',
+    description: 'Load users, vendors, locations and more in bulk.',
+    icon: BookUser,
+    perms: ['users.manage', 'employees.manage', 'vendors.manage', 'settings.manage', 'licenses.manage', 'stock.issue', 'assets.import'],
+  },
+];
