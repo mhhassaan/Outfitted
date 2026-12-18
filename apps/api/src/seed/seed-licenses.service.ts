@@ -172,6 +172,7 @@ export class SeedLicensesService {
     for (const u of pool) {
       if (open >= target) break;
       if (held.has(u.id)) continue;
+      if (u.joinedAt.toISOString().slice(0, 10) > today) continue; // a future joiner gets no seat yet
       const at = new Date(Math.max(u.joinedAt.getTime(), lic.startDate.getTime()) + 9 * 3_600_000);
       await this.clock.runAt(at, () => this.seats.assign({ licenseId, userId: u.id, performedById: byId, accessGranted: true, note: 'Seed', source: 'seed' }));
       open += 1;

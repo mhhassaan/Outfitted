@@ -84,6 +84,20 @@ export class ListApprovalRulesQuery {
   @ApiPropertyOptional({ description: 'Part of the name.' }) @IsOptional() @IsString() q?: string;
 }
 
+/** The draft of a rule in a simulation: like a rule body, without the reason. */
+export class SimulateDraftBody extends RuleConditions {
+  @ApiProperty() @IsString() @Length(1, 120) name!: string;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isAdditive?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(MAX_PRIORITY) priority?: number;
+  @ApiProperty({ type: [RuleStepBody] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_RULE_STEPS)
+  @ValidateNested({ each: true })
+  @Type(() => RuleStepBody)
+  steps!: RuleStepBody[];
+}
+
 export class SimulateApprovalRuleBody {
   @ApiProperty({ enum: APPROVAL_SUBJECTS }) @IsIn(APPROVAL_SUBJECTS) subject!: (typeof APPROVAL_SUBJECTS)[number];
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsUUID() requestTypeId?: string;
@@ -97,18 +111,4 @@ export class SimulateApprovalRuleBody {
   @Type(() => SimulateDraftBody)
   draft?: SimulateDraftBody;
   @ApiPropertyOptional({ description: 'The live rule the draft replaces.' }) @IsOptional() @IsUUID() draftRuleId?: string;
-}
-
-/** The draft of a rule in a simulation: like a rule body, without the reason. */
-export class SimulateDraftBody extends RuleConditions {
-  @ApiProperty() @IsString() @Length(1, 120) name!: string;
-  @ApiPropertyOptional() @IsOptional() @IsBoolean() isAdditive?: boolean;
-  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(MAX_PRIORITY) priority?: number;
-  @ApiProperty({ type: [RuleStepBody] })
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(MAX_RULE_STEPS)
-  @ValidateNested({ each: true })
-  @Type(() => RuleStepBody)
-  steps!: RuleStepBody[];
 }

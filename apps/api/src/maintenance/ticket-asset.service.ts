@@ -36,7 +36,7 @@ export class TicketAssetService {
   }
 
   openAssignment(assetId: string) {
-    return this.db.assignment.findFirst({ where: { assetId, returnedAt: null, loanerForTicketId: null }, select: { id: true, userId: true, locationId: true, note: true } });
+    return this.db.assignment.findFirst({ where: { assetId, returnedAt: null, loanerForTicketId: null }, select: { id: true, userId: true, locationId: true, note: true, assignedAt: true } });
   }
 
   /** The loaner assignment of a ticket that is still out, if any. */
@@ -57,7 +57,8 @@ export class TicketAssetService {
   async releaseHolder(asset: AssetRow, ticket: TicketRef, actorId: string | null, wipe: DataWipeMethod | undefined, reason: string): Promise<string | null> {
     const a = await this.openAssignment(asset.id);
     if (!a) return null;
-    const now = this.clock.now();
+    // A seeded or back-dated clock must never close an assignment before it started (ck_assignments_return).
+    const now = new Date(Math.max(this.clock.now().getTime(), a.assignedAt.getTime()));
     await this.db.assignment.update({
       where: { id: a.id },
       data: {
