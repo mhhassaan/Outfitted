@@ -1414,6 +1414,7 @@ model StockLevel {
   stockLocationId                    String            @db.Uuid @map("stock_location_id")
   quantity                           Decimal           @default(0) @db.Decimal(12,3)
   reorderPoint                       Decimal?          @db.Decimal(12,3) @map("reorder_point")
+  avgUnitCost                        Decimal           @default(0) @db.Decimal(14,4) @map("avg_unit_cost")
   lowStockNotifiedAt                 DateTime?         @db.Timestamptz(6) @map("low_stock_notified_at")
   createdAt                          DateTime          @default(now()) @db.Timestamptz(6) @map("created_at")
   updatedAt                          DateTime          @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")

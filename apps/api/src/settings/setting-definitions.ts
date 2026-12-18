@@ -98,6 +98,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   d('loan.ackReminderDays', 'number', 'loans', 2, 'Working days before a handover acknowledgement reminder (BR-044, BR-048).', { schema: posInt }),
   d('stock.adjustApprovalAmount', 'money', 'stock', 5000, 'Adjustment value above which approval is needed (BR-086). PKR.'),
   d('stock.adjustApprovalPercent', 'number', 'stock', 10, 'Adjustment percent of stock above which approval is needed.', { schema: z.number().min(0).max(100) }),
+  d('stock.reverseWindowDays', 'number', 'stock', 30, 'Days after a receipt or issue within which it can be reversed (FR-STK-027).', { schema: posInt }),
   d('stock.expiryAlertDays', 'number', 'stock', 30, 'Days before expiry that expiring stock is listed (BR-094).', { schema: posInt }),
   d('alert.warrantyDays', 'number', 'alerts', 30, 'Days before warranty end for the alert (BR-116).', { categoryOverride: true, schema: posInt }),
   d('alert.renewalDays', 'json', 'alerts', [30, 7], 'Days before renewal for license alerts (BR-104).', { schema: dayList }),
