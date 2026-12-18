@@ -231,7 +231,7 @@ export class HoldingsPort {
   }
 
   /** Loan that will not come back (waived or escalated): LOST pending loss review, as the overdue ladder does. */
-  async markLoanLost(loanId: string, o: { now: Date }): Promise<{ assetId: string }> {
+  async markLoanLost(loanId: string, _o: { now: Date }): Promise<{ assetId: string }> {
     const l = await this.db.loan.findUniqueOrThrow({ where: { id: loanId }, select: { assetId: true, status: true } });
     if (l.status !== 'LOST') await this.loans.flagLost(loanId, 'Not returned at the leaver clearance', null, { skipAudit: true }, 'mark_lost');
     return { assetId: l.assetId };
