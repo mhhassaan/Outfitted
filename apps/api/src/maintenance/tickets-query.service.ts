@@ -123,7 +123,7 @@ export class TicketsQueryService {
     const mine = t.reportedById === p.userId;
     if (manage) {
       for (const to of TICKET_TRANSITIONS[status]) if (to !== 'OPEN' && to !== 'CLOSED') out.push(`status:${to}`);
-      if (status === 'RESOLVED' || status === 'IN_PROGRESS' || status === 'WAITING_VENDOR') out.push('close');
+      if (status === 'RESOLVED' || status === 'OPEN' || status === 'IN_PROGRESS' || status === 'WAITING_VENDOR') out.push('close');
       if (['OPEN', 'IN_PROGRESS', 'WAITING_VENDOR'].includes(status)) {
         out.push('edit');
         if (t.asset.currentHolderId && t.type === 'CORRECTIVE') out.push(loanerOut ? 'loaner:return' : 'loaner:issue');

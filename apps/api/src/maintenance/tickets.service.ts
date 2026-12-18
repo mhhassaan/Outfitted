@@ -227,7 +227,8 @@ export class TicketsService {
           set('cancelReason', reason, null);
         }
         set('status', next, from);
-      } else if (dto.assetInRepair !== undefined) {
+      }
+      if (dto.assetInRepair !== undefined) {
         if (t.type !== 'PREVENTIVE') throw ApiError.validation([{ field: 'assetInRepair', message: 'only a preventive ticket chooses this' }]);
         if (dto.assetInRepair && asset.status !== 'IN_REPAIR') {
           await this.assets.putInRepair(asset, this.refOf(t), p.userId, `Preventive work ${ticketNumber(t.number)}`);
@@ -384,7 +385,7 @@ export class TicketsService {
         if (t.reportedById !== p.userId) throw ApiError.notFound('Ticket');
         if (from !== 'RESOLVED') throw ApiError.forbidden('The reporter can only confirm a repaired ticket', { required: [MaintPerm.MANAGE] });
       } else await this.life.assertCategoryAllowed(p, asset);
-      if (from !== 'RESOLVED' && from !== 'IN_PROGRESS' && from !== 'WAITING_VENDOR') assertTicketTransition(from, 'CLOSED', id);
+      if (from !== 'RESOLVED' && from !== 'OPEN' && from !== 'IN_PROGRESS' && from !== 'WAITING_VENDOR') assertTicketTransition(from, 'CLOSED', id);
       const data: Prisma.MaintenanceTicketUncheckedUpdateInput = { status: 'CLOSED', closedAt: now };
       let verdict: { recommend: boolean; reasons: string[] } | null = null;
       let assetStatus: AssetStatus = asset.status;

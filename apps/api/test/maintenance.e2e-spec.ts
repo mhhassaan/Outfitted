@@ -8,7 +8,7 @@ import { Person, auditActions, createRbacApp, freshRbacWorld, person } from './r
 
 type Json = Record<string, any>;
 const DAY = 86_400_000;
-const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const ymd = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(d);
 
 describe('maintenance and repairs (integration, SRS 3.9, T-18, T-77)', () => {
   let app: INestApplication;
@@ -30,7 +30,7 @@ describe('maintenance and repairs (integration, SRS 3.9, T-18, T-77)', () => {
     const { asset } = await giveAsset(owner, { tag: `OFT-LAP-9${String(n).padStart(4, '0')}`, modelId: cat.laptop.id, userId: holder.user.id, byId: itm.user.id });
     await owner.asset.update({
       where: { id: asset.id },
-      data: { purchaseCost: cost, inServiceDate: new Date('2026-06-01'), purchaseDate: new Date('2026-06-01'), warrantyEnd: new Date('2027-06-01') },
+      data: { purchaseCost: cost, inServiceDate: new Date('2026-06-01'), purchaseDate: new Date('2026-06-01'), warrantyEnd: new Date('2099-06-01') },
     });
     return asset;
   };
@@ -72,7 +72,7 @@ describe('maintenance and repairs (integration, SRS 3.9, T-18, T-77)', () => {
       const asset = await held(emp);
       const r = await report(emp.c, asset.id);
       expect(r.status).toBe(201);
-      expect(r.body).toMatchObject({ type: 'CORRECTIVE', status: 'OPEN', priority: 'HIGH', warrantyActive: true, warrantyEnd: '2027-06-01' });
+      expect(r.body).toMatchObject({ type: 'CORRECTIVE', status: 'OPEN', priority: 'HIGH', warrantyActive: true, warrantyEnd: '2099-06-01' });
       expect(r.body.displayNumber).toMatch(/^TKT-\d{6}$/);
       expect(r.body.title).toBe('The screen flickers and then goes black after wake');
       expect(await status(asset.id)).toBe('IN_REPAIR');
@@ -379,7 +379,8 @@ describe('maintenance and repairs (integration, SRS 3.9, T-18, T-77)', () => {
       expect(early.itemsCreated).toBe(0);
       const first = await run(day(3));
       expect(first.status).toBe('SUCCESS');
-      expect(first.itemsCreated).toBe(1);
+      expect((first.details as { closed: string[] }).closed).toContain(t2.displayNumber);
+      expect((first.details as { closed: string[] }).closed).not.toContain(t3.displayNumber);
       const second = await run(day(3));
       expect(second.itemsCreated).toBe(0);
       expect((await itm.c.get(`/tickets/${t2.id}`)).body.status).toBe('CLOSED');
