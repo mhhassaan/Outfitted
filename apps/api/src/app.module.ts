@@ -14,6 +14,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { RbacModule } from './rbac/rbac.module';
 import { RequestsModule } from './requests/requests.module';
 import { SettingsModule } from './settings/settings.module';
+import { LoansModule } from './loans/loans.module';
 import { StockModule } from './stock/stock.module';
 import { UsersModule } from './users/users.module';
 
@@ -47,6 +48,7 @@ import { UsersModule } from './users/users.module';
     ApprovalsModule,
     RequestsModule,
     StockModule,
+    LoansModule,
   ],
 })
 export class AppModule {}

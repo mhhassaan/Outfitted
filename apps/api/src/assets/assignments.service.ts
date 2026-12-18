@@ -583,7 +583,30 @@ export class AssignmentsService {
     );
   }
 
-  /** My items: hardware the caller holds now. Loans and license seats are listed empty until their phases (SCR-09). */
+  /** The caller's pool loans in hand or on hold (SCR-09 Loans tab). */
+  private async myLoans(userId: string) {
+    const rows = await this.db.loan.findMany({
+      where: { borrowerId: userId, OR: [{ status: { in: ['RESERVED', 'ACTIVE', 'EXTENDED', 'OVERDUE'] } }, { status: 'LOST', lostConfirmedAt: null, asset: { lossReviewPending: true } }] },
+      include: { asset: { select: { id: true, tag: true, itemModel: { select: { name: true, manufacturer: true } } } }, reservation: { select: { expiresAt: true } } },
+      orderBy: { loanedAt: 'desc' },
+    });
+    const todayYmd = this.clock.now().toISOString().slice(0, 10);
+    return rows.map((l) => ({
+      loanId: l.id,
+      assetId: l.assetId,
+      tag: l.asset.tag,
+      model: l.asset.itemModel.name,
+      manufacturer: l.asset.itemModel.manufacturer,
+      status: l.status,
+      loanedAt: l.loanedAt.toISOString(),
+      dueAt: dateOnly(l.dueAt),
+      extensionCount: l.extensionCount,
+      overdue: l.status === 'OVERDUE' || (!!l.dueAt && ['ACTIVE', 'EXTENDED'].includes(l.status) && dateOnly(l.dueAt)! < todayYmd),
+      holdExpiresAt: l.status === 'RESERVED' ? (l.reservation?.expiresAt?.toISOString() ?? null) : null,
+    }));
+  }
+
+  /** My items: hardware and pool loans the caller holds now. License seats are listed empty until their phase (SCR-09). */
   async myItems(principal: Principal) {
     const rows = await this.db.assignment.findMany({
       where: { userId: principal.userId, returnedAt: null },
@@ -618,7 +641,7 @@ export class AssignmentsService {
         acknowledgedAt: r.acknowledgedAt?.toISOString() ?? null,
         needsAcknowledgement: r.acknowledgedAt === null,
       })),
-      loans: [],
+      loans: await this.myLoans(principal.userId),
       licenseSeats: [],
     };
   }
