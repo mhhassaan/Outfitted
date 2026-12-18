@@ -1,4 +1,4 @@
-import { BookUser, Boxes, Building2, FileText, Gauge, Hash, Landmark, MapPin, ShieldCheck, Tags, Users, type LucideIcon } from 'lucide-react';
+import { Archive, BookUser, Boxes, Building2, FileText, Gauge, Hash, Landmark, MapPin, ShieldCheck, Tags, Users, type LucideIcon } from 'lucide-react';
 
 export interface SettingsArea {
   href: string;
@@ -15,6 +15,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   { href: '/settings/item-models', label: 'Item models', description: 'The catalogue: manufacturer, model, pack size and reorder point.', icon: Boxes, perms: ['catalogue.manage'] },
   { href: '/settings/vendors', label: 'Vendors', description: 'Suppliers and repair shops, with their documents.', icon: Landmark, perms: ['vendors.manage'] },
   { href: '/settings/locations', label: 'Locations', description: 'Sites, buildings, floors, rooms and desks.', icon: MapPin, perms: ['settings.manage', 'settings.read'] },
+  { href: '/settings/stock-locations', label: 'Stock locations', description: 'Stores and floor pantries that hold consumables.', icon: Archive, perms: ['settings.manage'] },
   { href: '/settings/departments', label: 'Departments', description: 'Department heads and default kits.', icon: Building2, perms: ['settings.manage', 'settings.read'] },
   { href: '/settings/roles', label: 'Roles and permissions', description: 'What each role may do and at which scope.', icon: ShieldCheck, perms: ['roles.manage', 'settings.read'] },
   { href: '/settings/users', label: 'Users', description: 'Accounts, lock state and temporary passwords.', icon: Users, perms: ['users.manage'] },
