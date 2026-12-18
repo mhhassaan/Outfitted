@@ -24,6 +24,7 @@ describe('pool loans and reservations (integration)', () => {
   let modelA: string;
   let modelB: string;
   let plainModel: string;
+  let queueModel: string;
   let seq = 0;
 
   const clock = () => app.get(ClockService);
@@ -42,9 +43,12 @@ describe('pool loans and reservations (integration)', () => {
   /** A pool asset of a model, IN_STOCK. */
   const poolAsset = async (itemModelId: string, extra: Json = {}) => {
     seq += 1;
-    return owner.asset.create({ data: { tag: `LAP-${String(seq).padStart(4, '0')}`, itemModelId, status: 'IN_STOCK', isLoanPool: true, serial: `SN-L-${seq}`, condition: 'GOOD', ...extra } });
+    return owner.asset.create({ data: { tag: `OFT-LAP-${String(seq).padStart(5, "0")}`, itemModelId, status: 'IN_STOCK', isLoanPool: true, serial: `SN-L-${seq}`, condition: 'GOOD', ...extra } });
   };
   const checkout = (assetId: string, borrowerId: string, extra: Json = {}) => itm.c.post('/loans/checkout', { assetId, borrowerId, conditionOut: 'GOOD', ...extra });
+  let nextB = 8;
+  /** A person with no loan yet (BR-035 allows one active loan each). */
+  const fresh = () => emp[nextB++];
   const wipeBody = { conditionIn: 'GOOD', dataWipeMethod: 'CLEAR' };
 
   beforeAll(async () => {
@@ -54,13 +58,14 @@ describe('pool loans and reservations (integration)', () => {
     itm = await person(app, owner, roles, ['IT_ASSET_MANAGER'], 'Ivy IT');
     sa = await person(app, owner, roles, ['SYSTEM_ADMIN'], 'Sysadmin');
     boss = await person(app, owner, roles, ['MANAGER'], 'Mona Manager');
-    for (let i = 0; i < 8; i++) emp.push(await person(app, owner, roles, ['EMPLOYEE'], `Emp ${i}`));
+    for (let i = 0; i < 20; i++) emp.push(await person(app, owner, roles, ['EMPLOYEE'], `Emp ${i}`));
     await person(app, owner, roles, ['ADMIN_STORE'], 'Sam Store');
     await owner.user.update({ where: { id: emp[0].user.id }, data: { managerId: boss.user.id } });
     const lap = await owner.category.create({ data: { name: 'Laptop', kind: 'ASSET', tagPrefix: 'LAP', isLoanPoolEligible: true, requiresDataWipe: true } });
     const plain = await owner.category.create({ data: { name: 'Projector', kind: 'ASSET', tagPrefix: 'PRJ', isLoanPoolEligible: true } });
     modelA = (await owner.itemModel.create({ data: { categoryId: lap.id, name: 'ThinkPad T14', manufacturer: 'Lenovo', isLoanPoolModel: true } })).id;
     modelB = (await owner.itemModel.create({ data: { categoryId: lap.id, name: 'Latitude 5440', manufacturer: 'Dell', isLoanPoolModel: true } })).id;
+    queueModel = (await owner.itemModel.create({ data: { categoryId: plain.id, name: 'Projector P2', manufacturer: 'BenQ' } })).id;
     plainModel = (await owner.itemModel.create({ data: { categoryId: plain.id, name: 'Projector P1', manufacturer: 'Epson' } })).id;
   });
 
@@ -97,25 +102,27 @@ describe('pool loans and reservations (integration)', () => {
       expect(first.status).toBe(201);
       const again = await checkout(a.id, emp[3].user.id);
       expect(again.status).toBe(409);
-      expect(again.body.error.code).toBe('CONFLICT');
+      expect(again.body.code).toBe('CONFLICT');
       expect(await owner.loan.count({ where: { assetId: a.id } })).toBe(1);
     });
 
     it('refuses an asset that is not in the pool, and an assignment of a loaned asset', async () => {
-      const normal = await owner.asset.create({ data: { tag: 'NP-1', itemModelId: modelA, status: 'IN_STOCK', serial: 'SN-NP-1' } });
+      const normal = await owner.asset.create({ data: { tag: 'OFT-NPL-00001', itemModelId: modelA, status: 'IN_STOCK', serial: 'SN-NP-1' } });
       const r = await checkout(normal.id, emp[4].user.id);
       expect(r.status).toBe(422);
-      expect(r.body.error.code).toBe('BUSINESS_RULE');
+      expect(r.body.code).toBe('BUSINESS_RULE');
       const loaned = await owner.loan.findFirstOrThrow({ where: { status: 'ACTIVE' } });
       const asg = await itm.c.post(`/assets/${loaned.assetId}/assign`, { userId: emp[4].user.id, conditionOut: 'GOOD' });
       expect(asg.status).toBe(409);
     });
 
     it('refuses an asset with a pending disposal with DISPOSAL_PENDING and writes loan.checkout.denied', async () => {
-      const a = await poolAsset(modelA, { disposalPending: true });
+      const a = await poolAsset(modelA);
+      const disposal = await owner.disposal.create({ data: { assetId: a.id, method: 'SCRAP', reason: 'Test: end of life', proposedById: emp[0].user.id } });
+      await owner.asset.update({ where: { id: a.id }, data: { disposalPending: true, pendingDisposalId: disposal.id } });
       const r = await checkout(a.id, emp[4].user.id);
       expect(r.status).toBe(409);
-      expect(r.body.error.code).toBe('DISPOSAL_PENDING');
+      expect(r.body.code).toBe('DISPOSAL_PENDING');
       await app.get(AuditService).flushDenied();
       expect(await auditCount('loan.checkout.denied', a.id)).toBeGreaterThanOrEqual(1);
       expect((await asset(a.id)).status).toBe('IN_STOCK');
@@ -127,7 +134,7 @@ describe('pool loans and reservations (integration)', () => {
       expect((await checkout(a.id, emp[5].user.id)).status).toBe(201);
       const r = await checkout(b.id, emp[5].user.id);
       expect(r.status).toBe(422);
-      expect(r.body.error.details.rule ?? r.body.error.message).toBeTruthy();
+      expect(r.body.details.rule ?? r.body.message).toBeTruthy();
     });
 
     it('limits the due date to twice the loan period and refuses a past date', async () => {
@@ -169,11 +176,10 @@ describe('pool loans and reservations (integration)', () => {
   describe('return (FR-ASG-016, BR-042, BR-043, BR-216)', () => {
     it('needs the wipe record for a wipe category, then returns the asset to stock', async () => {
       const a = await poolAsset(modelA);
-      const loan = (await checkout(a.id, emp[2].user.id)).body;
-      // emp[2] already holds another loan from the checkout tests; the first loan of this asset is the one returned
+      const loan = (await checkout(a.id, fresh().user.id)).body;
       const no = await itm.c.post(`/loans/${loan.id}/return`, { conditionIn: 'GOOD' });
       expect(no.status).toBe(422);
-      expect(no.body.error.details.needsWipe).toBe(true);
+      expect(no.body.details.needsWipe).toBe(true);
       const ok = await itm.c.post(`/loans/${loan.id}/return`, { ...wipeBody, note: 'Re-imaged' });
       expect(ok.status).toBe(200);
       expect(ok.body.status).toBe('RETURNED');
@@ -213,32 +219,33 @@ describe('pool loans and reservations (integration)', () => {
   describe('reservation queue (FR-ASG-013 to 015, BR-032 to BR-034)', () => {
     let held: string;
     let loanOut: Json;
+    let q1: Person;
+    let q2: Person;
     const R: Json = {};
 
     it('queues first come first served only when no pool asset of the model is free', async () => {
-      const a = await poolAsset(plainModel);
+      const a = await poolAsset(queueModel);
       held = a.id;
       // a free asset: queuing is refused
-      const free = await emp[4].c.post('/loan-reservations', { itemModelId: plainModel });
+      const free = await fresh().c.post('/loan-reservations', { itemModelId: queueModel });
       expect(free.status).toBe(409);
-      loanOut = (await checkout(a.id, emp[5].user.id)).body;
-      // emp[5] has another loan, so use a fresh borrower: check out was refused? then use another asset
-      if (!loanOut.id) {
-        loanOut = (await checkout(a.id, emp[4].user.id)).body;
-      }
-      const r1 = await emp[6].c.post('/loan-reservations', { itemModelId: plainModel, note: 'Board meeting' });
+      loanOut = (await checkout(a.id, fresh().user.id)).body;
+      expect(loanOut.id).toBeTruthy();
+      q1 = fresh();
+      q2 = fresh();
+      const r1 = await q1.c.post('/loan-reservations', { itemModelId: queueModel, note: 'Board meeting' });
       expect(r1.status).toBe(201);
       expect(r1.body.status).toBe('WAITING');
       expect(r1.body.queuePosition).toBe(1);
       R.first = r1.body;
-      const r2 = await emp[7].c.post('/loan-reservations', { itemModelId: plainModel });
+      const r2 = await q2.c.post('/loan-reservations', { itemModelId: queueModel });
       expect(r2.body.queuePosition).toBe(2);
       R.second = r2.body;
-      expect((await emp[6].c.post('/loan-reservations', { itemModelId: plainModel })).status).toBe(409);
+      expect((await q1.c.post('/loan-reservations', { itemModelId: queueModel })).status).toBe(409);
       expect(await auditCount('loan.reservation.create')).toBeGreaterThanOrEqual(2);
-      const mine = await emp[6].c.get('/loan-reservations');
+      const mine = await q1.c.get('/loan-reservations');
       expect(mine.body.items.map((x: Json) => x.id)).toEqual([R.first.id]);
-      const all = await itm.c.get(`/loan-reservations?filter[itemModelId]=${plainModel}`);
+      const all = await itm.c.get(`/loan-reservations?filter[itemModelId]=${queueModel}`);
       expect(all.body.items).toHaveLength(2);
     });
 
@@ -252,14 +259,14 @@ describe('pool loans and reservations (integration)', () => {
       const hold = await owner.loan.findFirstOrThrow({ where: { reservationId: R.first.id } });
       expect(hold.status).toBe('RESERVED');
       expect(hold.dueAt).toBeNull();
-      expect(hold.borrowerId).toBe(emp[6].user.id);
+      expect(hold.borrowerId).toBe(q1.user.id);
       expect((await asset(held)).status).toBe('IN_STOCK');
-      expect((await notes(emp[6].user.id, 'RESERVATION_AVAILABLE')).length).toBe(1);
+      expect((await notes(q1.user.id, 'RESERVATION_AVAILABLE')).length).toBe(1);
       expect(await auditCount('loan.reservation.offer', R.first.id)).toBe(1);
       // somebody else cannot take the held asset
       const other = await checkout(held, emp[0].user.id);
       expect(other.status).toBe(409);
-      const queue = await emp[7].c.get('/loan-reservations');
+      const queue = await q2.c.get('/loan-reservations');
       expect(queue.body.items[0].queuePosition).toBe(1);
     });
 
@@ -294,14 +301,15 @@ describe('pool loans and reservations (integration)', () => {
 
     it('cancel: the owner or IT; 404 for someone else; a cancelled hold goes to the next person', async () => {
       const a = await poolAsset(modelB);
-      const loan = (await checkout(a.id, emp[0].user.id)).body;
-      const mine = await emp[1].c.post('/loan-reservations', { itemModelId: modelB });
+      const [borrower, owner1, owner2, stranger] = [fresh(), fresh(), fresh(), fresh()];
+      const loan = (await checkout(a.id, borrower.user.id)).body;
+      const mine = await owner1.c.post('/loan-reservations', { itemModelId: modelB });
       expect(mine.status).toBe(201);
-      const other = await emp[2].c.post('/loan-reservations', { itemModelId: modelB });
-      expect((await emp[3].c.del(`/loan-reservations/${mine.body.id}`)).status).toBe(404);
+      const other = await owner2.c.post('/loan-reservations', { itemModelId: modelB });
+      expect((await stranger.c.del(`/loan-reservations/${mine.body.id}`)).status).toBe(404);
       await itm.c.post(`/loans/${loan.id}/return`, wipeBody);
       expect((await owner.loanReservation.findUniqueOrThrow({ where: { id: mine.body.id } })).status).toBe('OFFERED');
-      const del = await emp[1].c.del(`/loan-reservations/${mine.body.id}`);
+      const del = await owner1.c.del(`/loan-reservations/${mine.body.id}`);
       expect(del.status).toBe(204);
       expect((await owner.loanReservation.findUniqueOrThrow({ where: { id: mine.body.id } })).status).toBe('CANCELLED');
       expect((await owner.loanReservation.findUniqueOrThrow({ where: { id: other.body.id } })).status).toBe('OFFERED');
@@ -449,7 +457,7 @@ describe('pool loans and reservations (integration)', () => {
       expect((await itm.c.post('/jobs/loan-ladder/run', {})).status).toBe(403);
       const withAsOf = await sa.c.post('/jobs/loan-ladder/run', { asOf: '2026-12-01' });
       expect(withAsOf.status).toBe(422);
-      expect(withAsOf.body.error.code).toBe('ENV_NOT_ALLOWED');
+      expect(withAsOf.body.code).toBe('ENV_NOT_ALLOWED');
       const ok = await sa.c.post('/jobs/loan-ladder/run', {});
       expect(ok.status).toBe(200);
       expect(ok.body.jobName).toBe('loan-ladder');
