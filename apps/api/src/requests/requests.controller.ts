@@ -8,7 +8,7 @@ import { Authenticated, Principal, RequirePermission } from '../common/permissio
 import { parseIfMatch } from '../assets/assets.controller';
 import { RequestFulfilment } from './request-fulfilment.service';
 import { CancelRequestBody, CommentBody, CreateRequestBody, FulfilBody, LineCostBody, UpdateRequestBody } from './requests.dto';
-import { REPORTS_FINANCE, REQ_CREATE, REQ_FULFIL, REQ_READ, RequestsService } from './requests.service';
+import { REPORTS_FINANCE, REQ_CREATE, REQ_FULFIL, REQ_ONBEHALF, REQ_READ, RequestsService } from './requests.service';
 
 @ApiTags('requests')
 @ApiCookieAuth()
@@ -55,7 +55,7 @@ export class RequestsController {
   }
 
   @Post()
-  @RequirePermission(REQ_CREATE)
+  @RequirePermission(REQ_CREATE, REQ_ONBEHALF)
   @Audited(AuditAction.REQUEST_CREATE)
   @ApiOperation({ summary: 'Create a request: DRAFT, or submitted at once with `submit` true (chain saved). Line costs are set by the server.' })
   @ApiCreatedResponse({ description: 'Request' })

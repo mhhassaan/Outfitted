@@ -53,10 +53,10 @@ export async function buildWorld(): Promise<World> {
   const dept = await owner.department.create({ data: { code: 'ENG', name: 'Engineering' } });
   await floorAndDesks(owner, 'Floor R', 2);
   const cat = await catalogue(owner);
-  const ceo = await person(app, owner, roles, ['SUPER_ADMIN', 'MANAGER'], 'Chief Executive');
+  const ceo = await person(app, owner, roles, ['SUPER_ADMIN', 'MANAGER', 'EMPLOYEE'], 'Chief Executive');
   const fin = await person(app, owner, roles, ['FINANCE', 'MANAGER'], 'Finance Head');
-  const cto = await person(app, owner, roles, ['MANAGER'], 'Chief Technology Officer');
-  const lead = await person(app, owner, roles, ['MANAGER'], 'Team Lead');
+  const cto = await person(app, owner, roles, ['MANAGER', 'EMPLOYEE'], 'Chief Technology Officer');
+  const lead = await person(app, owner, roles, ['MANAGER', 'EMPLOYEE'], 'Team Lead');
   const emp = await person(app, owner, roles, ['EMPLOYEE'], 'Product Developer');
   const it = await person(app, owner, roles, ['IT_ASSET_MANAGER'], 'IT Support');
   const store = await person(app, owner, roles, ['ADMIN_STORE'], 'Store Keeper');

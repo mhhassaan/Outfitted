@@ -226,6 +226,13 @@ export class RequestsService {
 
   private async resolveRequester(body: { requesterId?: string; beneficiaryId?: string | null }, principal: Principal): Promise<{ requesterId: string; beneficiaryId: string }> {
     const requesterId = body.requesterId ?? principal.userId;
+    if (requesterId === principal.userId && !principal.permissions.has(REQ_CREATE)) {
+      throw ApiError.forbidden('Raising a request for yourself needs requests.create', { required: [REQ_CREATE] }).withDenied({
+        action: 'request.create',
+        entityType: 'request',
+        input: { requesterId },
+      });
+    }
     if (requesterId !== principal.userId && !principal.permissions.has(REQ_ONBEHALF)) {
       throw ApiError.forbidden('Raising a request for another user needs requests.create.onbehalf', { required: [REQ_ONBEHALF] }).withDenied({
         action: 'request.create',
