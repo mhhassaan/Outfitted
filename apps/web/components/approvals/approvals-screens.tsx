@@ -126,7 +126,7 @@ function Inbox() {
         page,
         pageSize: 50,
         ...(tab === 'decided'
-          ? { 'filter[status]': 'APPROVED,REJECTED', 'filter[mine]': 'true' }
+          ? { 'filter[decided]': 'true' }
           : tab === 'delegated'
             ? { 'filter[status]': 'PENDING,ESCALATED', 'filter[delegatedToMe]': 'true' }
             : { 'filter[status]': 'PENDING,ESCALATED', 'filter[mine]': 'true' }),

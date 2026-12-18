@@ -155,7 +155,19 @@ export class RequestsService {
       this.db.request.findMany({ where, include: REQUEST_LIST_INCLUDE, orderBy: [...sort.map((s) => ({ [s.field]: s.direction })), { id: 'asc' as const }], skip: q.page.skip, take: q.page.take }),
       this.db.request.count({ where }),
     ]);
-    return toPage(rows.map(toRequestListView), total, q.page);
+    // Who the request waits on: the current live step of each pending request, in one query.
+    const waiting = await this.db.approval.findMany({
+      where: { subjectType: 'REQUEST', subjectId: { in: rows.filter((r) => r.status === 'PENDING_APPROVAL').map((r) => r.id) }, status: { in: ['PENDING', 'ESCALATED'] }, activatedAt: { not: null } },
+      select: { subjectId: true, stepOrder: true, approver: { select: { id: true, name: true } } },
+      orderBy: [{ stepOrder: 'asc' }, { attempt: 'desc' }],
+    });
+    const current = new Map<string, { id: string; name: string }>();
+    for (const w of waiting) if (!current.has(w.subjectId)) current.set(w.subjectId, w.approver);
+    return toPage(
+      rows.map((r) => ({ ...toRequestListView(r), currentApprover: current.get(r.id) ?? null })),
+      total,
+      q.page,
+    );
   }
 
   async get(id: string, principal: Principal): Promise<RequestDetailView> {

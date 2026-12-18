@@ -395,6 +395,21 @@ describe('approvals: chain, delegation, escalation, executive decision, override
     });
   });
 
+  describe('inbox history and list context', () => {
+    it('shows the steps a user decided under filter[decided] and who a pending request waits on', async () => {
+      const req = await raise(w.emp, { lines: [line(w.cat.monitor.id)] });
+      const list = await w.emp.c.get('/requests?pageSize=100');
+      expect(list.body.items.find((r: any) => r.id === req.id).currentApprover.id).toBe(w.lead.user.id);
+      expect((await w.lead.c.post(`/approvals/${req.approvals[0].id}/approve`, {})).status).toBe(200);
+      const done = await w.lead.c.get('/approvals?filter[decided]=true');
+      expect(done.status).toBe(200);
+      expect(done.body.items.map((a: any) => a.id)).toContain(req.approvals[0].id);
+      const waiting = await w.lead.c.get('/approvals?filter[mine]=true&filter[status]=PENDING,ESCALATED');
+      expect(waiting.status).toBe(200);
+      expect(waiting.body.items.map((a: any) => a.id)).not.toContain(req.approvals[0].id);
+    });
+  });
+
   describe('costs and fulfilment ports', () => {
     it('lets IT correct a line cost with an audit row and refuses the requester', async () => {
       const req = await raise(w.emp, { lines: [line(w.cat.monitor.id)] });

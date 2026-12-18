@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ApprovalSubject } from '@prisma/client';
+import type { ApprovalStatus, ApprovalSubject } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import { ApiError } from '../common/api-error';
 import { ClockService } from '../common/clock.service';
@@ -73,7 +73,7 @@ export class ApprovalQueries {
 
   /** GET /approvals: the caller's inbox (their own steps, delegated steps, role group steps), or every pending step with `all=true`. */
   async inbox(raw: Record<string, unknown>, principal: Principal): Promise<Page<ReturnType<typeof toApprovalView> & Record<string, unknown>>> {
-    const q = parseListQuery(raw, ['status', 'subject'], ['mine', 'delegatedToMe', 'all']);
+    const q = parseListQuery(raw, ['status', 'subject', 'mine', 'delegatedToMe', 'all', 'decided']);
     const now = this.clock.now();
     const status = oneOf('status', q.filter.status, ['PENDING', 'ESCALATED'] as const);
     const subject = oneOf('subject', q.filter.subject, SUBJECTS);
@@ -86,6 +86,18 @@ export class ApprovalQueries {
     if (!(await this.hasInboxAccess(principal, now))) throw ApiError.forbidden('Missing permission', { required: [APPROVE_PERM] });
 
     const me = principal.userId;
+    if (bool('decided', q.filter.decided)) {
+      // History: the steps this user decided, newest first (their own decisions, as approver, delegate or Super Admin).
+      const where = { decidedById: me, status: { in: ['APPROVED', 'REJECTED', 'SKIPPED_BY_OVERRIDE'] as ApprovalStatus[] }, ...(subject ? { subjectType: { in: subject } } : {}) };
+      const [rows, total] = await Promise.all([
+        this.db.approval.findMany({ where, include: APPROVAL_INCLUDE, orderBy: [{ decidedAt: 'desc' }, { id: 'asc' }], skip: q.page.skip, take: q.page.take }),
+        this.db.approval.count({ where }),
+      ]);
+      const cal = await this.calendar();
+      const done = [];
+      for (const r of rows) done.push(await this.decorate(r, principal, now, cal));
+      return toPage(done, total, q.page);
+    }
     const own = Prisma.sql`a.approver_id = ${me}::uuid`;
     const viaDelegation = Prisma.sql`a.approver_id IN (SELECT d.delegator_id FROM delegations d WHERE d.delegate_id = ${me}::uuid AND d.revoked_at IS NULL AND d.starts_at <= ${now} AND d.ends_at > ${now})`;
     const viaRole = Prisma.sql`(a.approver_type = 'ROLE' AND a.rule_id IN (SELECT s.rule_id FROM approval_rule_steps s JOIN user_roles ur ON ur.role_id = s.role_id WHERE s.approver_type = 'ROLE' AND ur.user_id = ${me}::uuid))`;
