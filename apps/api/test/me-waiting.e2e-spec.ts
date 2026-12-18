@@ -108,9 +108,9 @@ describe('GET /me/waiting: what needs my action (FR-NTF-021, UI-022)', () => {
   });
 
   it('handover acknowledgements: own assignments that are not acknowledged', async () => {
-    const { assignment } = await giveAsset(owner, { tag: 'WAIT-1', modelId: w.cat.laptop.id, userId: w.emp.user.id, byId: w.it.user.id });
+    const { assignment } = await giveAsset(owner, { tag: 'OFT-TST-91001', modelId: w.cat.laptop.id, userId: w.emp.user.id, byId: w.it.user.id });
     const item = (await waiting(w.emp)).acknowledgements.find((i: Body) => i.id === assignment.id);
-    expect(item).toMatchObject({ kind: 'acknowledgements', label: 'Acknowledge WAIT-1', href: '/my-items' });
+    expect(item).toMatchObject({ kind: 'acknowledgements', label: 'Acknowledge OFT-TST-91001', href: '/my-items' });
     expect((await waiting(w.other)).acknowledgements).toEqual([]);
     await owner.assignment.update({ where: { id: assignment.id }, data: { acknowledgedAt: new Date() } });
     expect((await waiting(w.emp)).acknowledgements.find((i: Body) => i.id === assignment.id)).toBeUndefined();

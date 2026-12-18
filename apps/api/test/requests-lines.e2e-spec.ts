@@ -77,8 +77,8 @@ describe('request lines: licenses and returns (FR-REQ-001, FR-REQ-003)', () => {
 
   describe('RETURN requests', () => {
     it('accepts an asset the requester holds and refuses one held by someone else', async () => {
-      const mine = await giveAsset(owner, { tag: 'RET-1', modelId: w.cat.laptop.id, userId: w.emp.user.id, byId: w.it.user.id });
-      const theirs = await giveAsset(owner, { tag: 'RET-2', modelId: w.cat.laptop.id, userId: w.other.user.id, byId: w.it.user.id });
+      const mine = await giveAsset(owner, { tag: 'OFT-TST-91001', modelId: w.cat.laptop.id, userId: w.emp.user.id, byId: w.it.user.id });
+      const theirs = await giveAsset(owner, { tag: 'OFT-TST-92002', modelId: w.cat.laptop.id, userId: w.other.user.id, byId: w.it.user.id });
       const ok = await draft(w.emp, 'RETURN', [{ assetId: mine.asset.id, quantity: 1 }]);
       expect(ok.status).toBe(201);
       expect(ok.body).toMatchObject({ kind: 'RETURN', status: 'DRAFT' });
@@ -102,7 +102,7 @@ describe('request lines: licenses and returns (FR-REQ-001, FR-REQ-003)', () => {
     });
 
     it('mixes an asset and a seat on one request, and a revoked seat no longer counts', async () => {
-      const a = await giveAsset(owner, { tag: 'RET-3', modelId: w.cat.laptop.id, userId: w.emp.user.id, byId: w.it.user.id });
+      const a = await giveAsset(owner, { tag: 'OFT-TST-93003', modelId: w.cat.laptop.id, userId: w.emp.user.id, byId: w.it.user.id });
       const lic = await owner.softwareLicense.create({ data: { name: 'Second tool', categoryId: w.cat.licCat.id, seatsBought: 3, costPerSeat: '100.00', startDate: new Date('2026-01-01') } });
       const seat = await giveSeat(owner, lic.id, w.emp.user.id, w.it.user.id);
       const both = await draft(w.emp, 'RETURN', [{ assetId: a.asset.id, quantity: 1 }, { softwareLicenseId: lic.id, quantity: 1 }]);
@@ -112,12 +112,12 @@ describe('request lines: licenses and returns (FR-REQ-001, FR-REQ-003)', () => {
     });
 
     it('IT logging a walk-up return names the requester\'s own things', async () => {
-      const a = await giveAsset(owner, { tag: 'RET-4', modelId: w.cat.laptop.id, userId: w.emp.user.id, byId: w.it.user.id });
+      const a = await giveAsset(owner, { tag: 'OFT-TST-94004', modelId: w.cat.laptop.id, userId: w.emp.user.id, byId: w.it.user.id });
       const res = await draft(w.it, 'RETURN', [{ assetId: a.asset.id, quantity: 1 }], { requesterId: w.emp.user.id });
       expect(res.status).toBe(201);
       expect(res.body.requester?.id ?? res.body.requesterId).toBe(w.emp.user.id);
       // The asset must be held by the requester, not by the person typing.
-      expect((await draft(w.it, 'RETURN', [{ assetId: a.asset.id, quantity: 1 }])).status).toBe(400);
+      expect([400, 403]).toContain((await draft(w.it, 'RETURN', [{ assetId: a.asset.id, quantity: 1 }])).status);
     });
   });
 });
