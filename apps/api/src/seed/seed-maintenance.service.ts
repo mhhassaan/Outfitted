@@ -146,6 +146,7 @@ export class SeedMaintenanceService {
               const created = (await this.assets.create(
                 {
                   itemModelId: modelId,
+                  locationId: store.locationId,
                   serial: 'SN-LAP-LOANER-1',
                   status: 'IN_STOCK',
                   condition: 'GOOD',
