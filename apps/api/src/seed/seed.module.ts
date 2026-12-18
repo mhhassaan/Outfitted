@@ -19,6 +19,7 @@ import { SeedPeopleEventsService } from './seed-people-events.service';
 import { SeedRequestsService } from './seed-requests.service';
 import { SeedRecorder } from './seed-recorder.service';
 import { SeedStockService } from './seed-stock.service';
+import { SeedLicensesService } from './seed-licenses.service';
 import { StockModule } from '../stock/stock.module';
 import { LicensesModule } from '../licenses/licenses.module';
 import { SeedUsersService } from './seed-users.service';
@@ -46,7 +47,7 @@ import { SeedRunner } from './seed.runner';
     StockModule,
     LicensesModule,
   ],
-  providers: [SeedRecorder, SeedAssetsService, SeedMasterService, SeedCatalogueService, SeedUsersService, SeedPeopleEventsService, SeedRequestsService, SeedStockService, SeedRunner],
+  providers: [SeedRecorder, SeedAssetsService, SeedMasterService, SeedCatalogueService, SeedUsersService, SeedPeopleEventsService, SeedRequestsService, SeedStockService, SeedLicensesService, SeedRunner],
   exports: [SeedRunner, SeedUsersService],
 })
 export class SeedModule {}

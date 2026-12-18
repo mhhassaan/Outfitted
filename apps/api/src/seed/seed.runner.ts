@@ -16,6 +16,7 @@ import { headKeyOf, planUsers } from './seed-people';
 import { SeedRequestsService } from './seed-requests.service';
 import { SeedRecorder } from './seed-recorder.service';
 import { SeedStockService } from './seed-stock.service';
+import { SeedLicensesService } from './seed-licenses.service';
 import { SeedUsersService } from './seed-users.service';
 import { DEMO_PASSWORD, DEPARTMENTS, KITS } from './seed.data';
 import { SeedOptions, resolveSeedOptions } from './seed.options';
@@ -34,7 +35,6 @@ export interface SeedReport {
 
 export const DEFERRED = [
   'ON_LOAN, RETIRED and DISPOSED assets (loans and disposal phases); the register holds about a third of the 4.9.5 volumes',
-  'the other 8 software subscriptions and every license seat (licenses phase)',
   'loan, ticket, purchase request and quote data (their phases); the seeded requests cover item, license, consumable, return and executive cases but no transfer or laptop-loan request',
   'import batches (import phase)',
 ];
@@ -62,6 +62,7 @@ export class SeedRunner {
     private readonly peopleEvents: SeedPeopleEventsService,
     private readonly requestSeed: SeedRequestsService,
     private readonly stockSeed: SeedStockService,
+    private readonly licenseSeed: SeedLicensesService,
     private readonly rec: SeedRecorder,
     private readonly verifier: AuditVerifier,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -200,6 +201,8 @@ export class SeedRunner {
     await this.peopleEvents.seed(log);
     // Requests in every state, through the request and approval services with an explicit clock (4.9.12).
     await this.requestSeed.seed(options, log);
+    // Software subscriptions, seats, usage, reclaim and one pending renewal (4.9.7).
+    await this.licenseSeed.run(options.mode, log);
     return { created, total: plan.length };
   }
 }
