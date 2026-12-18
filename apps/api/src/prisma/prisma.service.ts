@@ -8,6 +8,15 @@ export const TX_KEY = 'prisma.tx';
 
 export const TX_MAX_WAIT_MS = 15_000;
 export const TX_TIMEOUT_MS = 15_000;
+
+/**
+ * Transaction limits in force. The defaults are the 15 s of FR-AUD-038. DB_TX_TIMEOUT_MS and DB_TX_MAX_WAIT_MS raise
+ * them for a database with a high round-trip time (the seed against a remote Neon project sets 10 minutes).
+ */
+export function txLimits(env: NodeJS.ProcessEnv = process.env): { maxWait: number; timeout: number } {
+  const num = (v: string | undefined, d: number) => (v && Number.isFinite(Number(v)) && Number(v) >= 1000 ? Math.floor(Number(v)) : d);
+  return { maxWait: num(env.DB_TX_MAX_WAIT_MS, TX_MAX_WAIT_MS), timeout: num(env.DB_TX_TIMEOUT_MS, TX_TIMEOUT_MS) };
+}
 export const LOCK_TIMEOUT_MS = 10_000;
 
 export type Db = Prisma.TransactionClient;
@@ -76,7 +85,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           this.cls.set(TX_KEY, undefined);
         }
       },
-      { maxWait: TX_MAX_WAIT_MS, timeout: opts.timeoutMs ?? TX_TIMEOUT_MS },
+      { maxWait: txLimits().maxWait, timeout: opts.timeoutMs ?? txLimits().timeout },
     );
   }
 
