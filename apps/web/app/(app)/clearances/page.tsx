@@ -13,7 +13,9 @@ import { Check, Minus } from 'lucide-react';
 
 function Sign({ done, label }: { done: boolean; label: string }) {
   return done ? (
-    <Badge tone="success" icon={<Check className="size-3" aria-hidden />}>{label} signed</Badge>
+    <Badge tone="success" icon={<Check className="size-3" aria-hidden />}>
+      {label} signed
+    </Badge>
   ) : (
     <Badge icon={<Minus className="size-3" aria-hidden />}>{label} waiting</Badge>
   );
@@ -35,9 +37,25 @@ function Screen() {
       key: 'due',
       header: 'Due',
       cell: (r) =>
-        r.status === 'COMPLETED' ? <StatusBadge value="COMPLETED" label="Cleared" /> : r.overdue ? <Badge tone="danger">{plural(Math.abs(r.daysLeft), 'day')} overdue</Badge> : r.daysLeft === 0 ? <Badge tone="warning">Today</Badge> : <span className="tnum">in {plural(r.daysLeft, 'day')}</span>,
+        r.status === 'COMPLETED' ? (
+          <StatusBadge value="COMPLETED" label="Cleared" />
+        ) : r.overdue ? (
+          <Badge tone="danger">{plural(Math.abs(r.daysLeft), 'day')} overdue</Badge>
+        ) : r.daysLeft === 0 ? (
+          <Badge tone="warning">Today</Badge>
+        ) : (
+          <span className="tnum">in {plural(r.daysLeft, 'day')}</span>
+        ),
     },
-    { key: 'lines', header: 'Lines open', cell: (r) => <span className="tnum">{r.linesOpen} of {r.linesTotal}</span> },
+    {
+      key: 'lines',
+      header: 'Lines open',
+      cell: (r) => (
+        <span className="tnum">
+          {r.linesOpen} of {r.linesTotal}
+        </span>
+      ),
+    },
     { key: 'it', header: 'IT', cell: (r) => <Sign done={r.itSigned} label="IT" /> },
     { key: 'admin', header: 'Admin', cell: (r) => <Sign done={r.adminSigned} label="Admin" /> },
   ];
@@ -55,7 +73,16 @@ function Screen() {
         empty={{ title: 'No open clearances', description: 'When someone is set to leave, their checklist shows up here.' }}
         toolbar={
           <>
-            <SelectFilter list={list} name="state" label="State" options={[{ value: 'open', label: 'Open' }, { value: 'cleared', label: 'Cleared' }, { value: 'all', label: 'All' }]} />
+            <SelectFilter
+              list={list}
+              name="state"
+              label="State"
+              options={[
+                { value: 'open', label: 'Open' },
+                { value: 'cleared', label: 'Cleared' },
+                { value: 'all', label: 'All' },
+              ]}
+            />
             <ClearFilters list={list} />
           </>
         }

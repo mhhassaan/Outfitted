@@ -11,7 +11,10 @@ export default function EditEmployeePage() {
   const q = useQuery({ queryKey: ['users', id], queryFn: () => usersApi.get(id) });
   return (
     <>
-      <PageHeader title={q.data ? `Edit ${q.data.name}` : 'Edit employee'} breadcrumbs={[{ label: 'Employees', href: '/employees' }, { label: q.data?.name ?? '…', href: `/employees/${id}` }, { label: 'Edit' }]} />
+      <PageHeader
+        title={q.data ? `Edit ${q.data.name}` : 'Edit employee'}
+        breadcrumbs={[{ label: 'Employees', href: '/employees' }, { label: q.data?.name ?? '…', href: `/employees/${id}` }, { label: 'Edit' }]}
+      />
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data ? <EmployeeForm existing={q.data} /> : <Skeleton className="h-96 max-w-3xl" />}
     </>
   );

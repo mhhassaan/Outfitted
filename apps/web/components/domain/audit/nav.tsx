@@ -25,7 +25,10 @@ export function AuditNav() {
             key={t.href}
             href={t.href}
             aria-current={active ? 'page' : undefined}
-            className={cn('-mb-px h-9 shrink-0 border-b-2 border-transparent px-3 text-[13px] leading-9 font-medium text-fg-muted hover:text-fg', 'aria-[current=page]:border-accent aria-[current=page]:text-fg')}
+            className={cn(
+              '-mb-px h-9 shrink-0 border-b-2 border-transparent px-3 text-[13px] leading-9 font-medium text-fg-muted hover:text-fg',
+              'aria-[current=page]:border-accent aria-[current=page]:text-fg',
+            )}
           >
             {t.label}
           </Link>

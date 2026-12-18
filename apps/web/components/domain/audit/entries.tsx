@@ -33,10 +33,22 @@ function CopyId({ value }: { value: string }) {
 }
 
 export function ActorText({ r }: { r: AuditRow }) {
-  if (r.actorType === 'SYSTEM_JOB') return <span>System job <span className="font-mono text-xs">{r.jobName}</span></span>;
-  if (r.actorType === 'IMPORT') return <span>Import <span className="font-mono text-xs">{r.jobName}</span></span>;
+  if (r.actorType === 'SYSTEM_JOB')
+    return (
+      <span>
+        System job <span className="font-mono text-xs">{r.jobName}</span>
+      </span>
+    );
+  if (r.actorType === 'IMPORT')
+    return (
+      <span>
+        Import <span className="font-mono text-xs">{r.jobName}</span>
+      </span>
+    );
   return r.actorId ? (
-    <Link href={`/audit/users/${r.actorId}`} className="font-medium hover:text-accent hover:underline">{r.actorName}</Link>
+    <Link href={`/audit/users/${r.actorId}`} className="font-medium hover:text-accent hover:underline">
+      {r.actorName}
+    </Link>
   ) : (
     <span className="font-medium">{r.actorName}</span>
   );
@@ -52,28 +64,48 @@ export function AuditEntry({ r, showRecord = true, defaultOpen = false }: { r: A
   return (
     <li className={cn('border-b border-border last:border-b-0', denied && 'bg-danger-bg/40')}>
       <div className="grid gap-x-4 gap-y-1 px-3 py-2.5 md:grid-cols-[10.5rem_minmax(0,1fr)_auto] md:items-start">
-        <time dateTime={r.createdAt} className="tnum text-xs whitespace-nowrap text-fg-muted md:pt-0.5">{formatAuditTime(r.createdAt)}</time>
+        <time dateTime={r.createdAt} className="tnum text-xs whitespace-nowrap text-fg-muted md:pt-0.5">
+          {formatAuditTime(r.createdAt)}
+        </time>
         <div className="min-w-0 text-[13px]">
           <p className="break-words">
             <ActorText r={r} /> <span className="text-fg-muted">·</span> <span className="font-medium">{actionLabel(r.action)}</span>
             {showRecord && r.entityId && (
               <>
-                {' '}<span className="text-fg-muted">on</span>{' '}
+                {' '}
+                <span className="text-fg-muted">on</span>{' '}
                 <Link href={`/audit/entities/${r.entityType}/${r.entityId}`} className="font-mono text-xs text-accent hover:underline" title={`History of ${r.entityType} ${r.entityId}`}>
                   {r.entityType} {shortId(r.entityId)}
                 </Link>
-                {href && <> <Link href={href} className="text-xs text-fg-muted underline">open</Link></>}
+                {href && (
+                  <>
+                    {' '}
+                    <Link href={href} className="text-xs text-fg-muted underline">
+                      open
+                    </Link>
+                  </>
+                )}
               </>
             )}
             {showRecord && !r.entityId && <span className="text-fg-muted"> on {r.entityType}</span>}
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
             <code className="font-mono">{r.action}</code>
-            {r.onBehalfOfId && <span>on behalf of <Link className="underline" href={`/audit/users/${r.onBehalfOfId}`}>{shortId(r.onBehalfOfId)}</Link></span>}
+            {r.onBehalfOfId && (
+              <span>
+                on behalf of{' '}
+                <Link className="underline" href={`/audit/users/${r.onBehalfOfId}`}>
+                  {shortId(r.onBehalfOfId)}
+                </Link>
+              </span>
+            )}
             {r.actorType !== 'USER' && <Badge>{sentenceCase(r.actorType)}</Badge>}
           </p>
           {r.reason && (
-            <p className="mt-1.5 max-w-[70ch] border-l-2 border-accent pl-2 text-[13px]"><span className="text-xs text-fg-muted">Reason </span>{r.reason}</p>
+            <p className="mt-1.5 max-w-[70ch] border-l-2 border-accent pl-2 text-[13px]">
+              <span className="text-xs text-fg-muted">Reason </span>
+              {r.reason}
+            </p>
           )}
         </div>
         <div className="flex items-center gap-2 md:justify-end">
@@ -97,14 +129,32 @@ export function AuditEntry({ r, showRecord = true, defaultOpen = false }: { r: A
             <Meta label="Sequence">{r.sequence}</Meta>
             <Meta label="Time (UTC)">{r.createdAt}</Meta>
             <Meta label="Correlation id (rows of one action)">
-              <Link className="text-accent hover:underline" href={`/audit?correlationId=${r.correlationId}`}>{r.correlationId}</Link>
+              <Link className="text-accent hover:underline" href={`/audit?correlationId=${r.correlationId}`}>
+                {r.correlationId}
+              </Link>
             </Meta>
-            {r.sessionId && <Meta label="Session"><Link className="text-accent hover:underline" href={`/audit?sessionId=${encodeURIComponent(r.sessionId)}`}>{r.sessionId}</Link></Meta>}
-            {r.requestId && <Meta label="Request id"><CopyId value={r.requestId} /></Meta>}
+            {r.sessionId && (
+              <Meta label="Session">
+                <Link className="text-accent hover:underline" href={`/audit?sessionId=${encodeURIComponent(r.sessionId)}`}>
+                  {r.sessionId}
+                </Link>
+              </Meta>
+            )}
+            {r.requestId && (
+              <Meta label="Request id">
+                <CopyId value={r.requestId} />
+              </Meta>
+            )}
             {r.ip && <Meta label="IP address">{r.ip}</Meta>}
             {r.userAgent && <Meta label="User agent">{r.userAgent}</Meta>}
-            {r.entityId && <Meta label="Record id"><CopyId value={r.entityId} /></Meta>}
-            <Meta label="Row hash"><CopyId value={r.rowHash} /></Meta>
+            {r.entityId && (
+              <Meta label="Record id">
+                <CopyId value={r.entityId} />
+              </Meta>
+            )}
+            <Meta label="Row hash">
+              <CopyId value={r.rowHash} />
+            </Meta>
             <Meta label="Previous hash">{r.prevHash}</Meta>
           </dl>
         </div>
@@ -134,7 +184,9 @@ export function AuditList({ rows, grouped = false, showRecord = true, label }: {
   if (!grouped) {
     return (
       <ol aria-label={label} className="rounded-card border border-border bg-surface">
-        {rows.map((r) => <AuditEntry key={r.id} r={r} showRecord={showRecord} />)}
+        {rows.map((r) => (
+          <AuditEntry key={r.id} r={r} showRecord={showRecord} />
+        ))}
       </ol>
     );
   }
@@ -142,16 +194,28 @@ export function AuditList({ rows, grouped = false, showRecord = true, label }: {
     <div aria-label={label} className="flex flex-col gap-3">
       {groupRows(rows).map((g) =>
         g.rows.length === 1 ? (
-          <ol key={g.key} className="rounded-card border border-border bg-surface"><AuditEntry r={g.rows[0]} showRecord={showRecord} /></ol>
+          <ol key={g.key} className="rounded-card border border-border bg-surface">
+            <AuditEntry r={g.rows[0]} showRecord={showRecord} />
+          </ol>
         ) : (
           <section key={g.key} className="overflow-hidden rounded-card border border-border bg-surface">
             <header className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2 px-3 py-1.5 text-xs text-fg-muted">
               <Layers className="size-3.5" aria-hidden />
               <span className="font-medium text-fg">One action, {plural(g.rows.length, 'row')}</span>
-              <Link href={`/audit?correlationId=${g.correlationId}`} className="font-mono hover:underline">{g.correlationId}</Link>
-              {g.rows.some((x) => x.outcome === 'DENIED') && <Badge tone="danger" icon={<ShieldAlert className="size-3" aria-hidden />}>Includes a denied attempt</Badge>}
+              <Link href={`/audit?correlationId=${g.correlationId}`} className="font-mono hover:underline">
+                {g.correlationId}
+              </Link>
+              {g.rows.some((x) => x.outcome === 'DENIED') && (
+                <Badge tone="danger" icon={<ShieldAlert className="size-3" aria-hidden />}>
+                  Includes a denied attempt
+                </Badge>
+              )}
             </header>
-            <ol>{g.rows.map((r) => <AuditEntry key={r.id} r={r} showRecord={showRecord} />)}</ol>
+            <ol>
+              {g.rows.map((r) => (
+                <AuditEntry key={r.id} r={r} showRecord={showRecord} />
+              ))}
+            </ol>
           </section>
         ),
       )}

@@ -64,7 +64,12 @@ export function JsonDiff({ before, after }: { before: unknown; after: unknown })
       </div>
       {raw ? (
         <div className="grid gap-2 md:grid-cols-2">
-          {([['Before', before], ['After', after]] as const).map(([t, v]) => (
+          {(
+            [
+              ['Before', before],
+              ['After', after],
+            ] as const
+          ).map(([t, v]) => (
             <div key={t}>
               <p className="mb-1 text-xs font-medium text-fg-muted">{t}</p>
               <pre className="max-h-72 overflow-auto rounded-control border border-border bg-surface-2 p-2 font-mono text-xs">{v == null ? 'null' : JSON.stringify(v, null, 2)}</pre>
@@ -84,17 +89,37 @@ export function JsonDiff({ before, after }: { before: unknown; after: unknown })
             <tbody>
               {shown.map((l) => (
                 <tr key={l.path} className="border-t border-border">
-                  <th scope="row" className={cn(cell, 'font-semibold text-fg-muted')}>{l.path}</th>
+                  <th scope="row" className={cn(cell, 'font-semibold text-fg-muted')}>
+                    {l.path}
+                  </th>
                   <td className={cn(cell, (l.kind === 'removed' || l.kind === 'changed') && 'bg-danger-bg text-danger-fg', l.kind === 'same' && 'text-fg-muted')}>
-                    {l.before !== undefined ? <><span className="sr-only">Before: </span>{l.before === '' ? '(empty)' : l.before}</> : <span className="text-fg-subtle">—</span>}
+                    {l.before !== undefined ? (
+                      <>
+                        <span className="sr-only">Before: </span>
+                        {l.before === '' ? '(empty)' : l.before}
+                      </>
+                    ) : (
+                      <span className="text-fg-subtle">—</span>
+                    )}
                   </td>
                   <td className={cn(cell, (l.kind === 'added' || l.kind === 'changed') && 'bg-success-bg text-success-fg', l.kind === 'same' && 'text-fg-muted')}>
-                    {l.after !== undefined ? <><span className="sr-only">After: </span>{l.after === '' ? '(empty)' : l.after}</> : <span className="text-fg-subtle">—</span>}
+                    {l.after !== undefined ? (
+                      <>
+                        <span className="sr-only">After: </span>
+                        {l.after === '' ? '(empty)' : l.after}
+                      </>
+                    ) : (
+                      <span className="text-fg-subtle">—</span>
+                    )}
                   </td>
                 </tr>
               ))}
               {shown.length === 0 && (
-                <tr><td colSpan={3} className="px-2 py-2 text-xs text-fg-subtle">No differences.</td></tr>
+                <tr>
+                  <td colSpan={3} className="px-2 py-2 text-xs text-fg-subtle">
+                    No differences.
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>

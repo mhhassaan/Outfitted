@@ -20,7 +20,10 @@ const schema = z
   .object({
     name: z.string().trim().min(2, 'Enter at least 2 characters').max(100, 'At most 100 characters'),
     email: z.string().trim().email('Enter a valid email address').max(254),
-    employeeCode: z.string().trim().regex(/^[A-Za-z0-9-]{3,20}$/, '3 to 20 letters, digits or hyphens'),
+    employeeCode: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9-]{3,20}$/, '3 to 20 letters, digits or hyphens'),
     employmentType: z.enum(EMPLOYMENT_TYPES),
     contractEndsAt: z.string().regex(DATE, 'Pick a date').or(z.literal('')),
     departmentId: z.string(),
@@ -28,7 +31,10 @@ const schema = z
     floorLocationId: z.string().min(1, 'Choose a floor'),
     deskLocationId: z.string(),
     jobTitle: z.string().max(120, 'At most 120 characters'),
-    phone: z.string().regex(/^[0-9 +-]{7,20}$/, 'Digits, spaces, + and - only, 7 to 20 characters').or(z.literal('')),
+    phone: z
+      .string()
+      .regex(/^[0-9 +-]{7,20}$/, 'Digits, spaces, + and - only, 7 to 20 characters')
+      .or(z.literal('')),
     joinedAt: z.string().regex(DATE, 'Pick a date'),
     roleIds: z.array(z.string()),
     reason: z.string().max(1000),
@@ -84,7 +90,13 @@ export function EmployeeForm({ existing }: { existing?: UserRecord }) {
   // A reason is needed when roles, type or contract end change (UpdateUserBody.reason).
   const needsReason =
     !!existing &&
-    (type !== existing.employmentType || (contractEnd || null) !== existing.contractEndsAt || [...roleIds].sort().join() !== existing.roles.map((r) => r.id).sort().join());
+    (type !== existing.employmentType ||
+      (contractEnd || null) !== existing.contractEndsAt ||
+      [...roleIds].sort().join() !==
+        existing.roles
+          .map((r) => r.id)
+          .sort()
+          .join());
   const roleList = Array.isArray(roles.data?.items) ? roles.data.items.filter((r) => r.code !== 'SYSTEM_ADMIN' && r.code !== 'SUPER_ADMIN') : [];
 
   const submit = async (v: z.output<typeof schema>) => {
@@ -177,12 +189,26 @@ export function EmployeeForm({ existing }: { existing?: UserRecord }) {
                 <p className="text-xs text-fg-subtle">Administrator roles go through a two-person change and cannot be set here.</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {roleList.map((r) => (
-                    <Checkbox key={r.id} label={r.name} checked={roleIds.includes(r.id)} onCheckedChange={(on) => form.setValue('roleIds', on ? [...roleIds, r.id] : roleIds.filter((x) => x !== r.id), { shouldDirty: true })} />
+                    <Checkbox
+                      key={r.id}
+                      label={r.name}
+                      checked={roleIds.includes(r.id)}
+                      onCheckedChange={(on) => form.setValue('roleIds', on ? [...roleIds, r.id] : roleIds.filter((x) => x !== r.id), { shouldDirty: true })}
+                    />
                   ))}
                 </div>
               </fieldset>
             )}
-            {needsReason && <TextareaField name="reason" label="Reason for the change" required hint="Roles, employment type and contract end are audited with your reason. At least 10 characters." rows={3} maxLength={1000} />}
+            {needsReason && (
+              <TextareaField
+                name="reason"
+                label="Reason for the change"
+                required
+                hint="Roles, employment type and contract end are audited with your reason. At least 10 characters."
+                rows={3}
+                maxLength={1000}
+              />
+            )}
             <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
               <Button onClick={() => router.back()}>Cancel</Button>
               <Button type="submit" variant="primary" loading={form.formState.isSubmitting}>

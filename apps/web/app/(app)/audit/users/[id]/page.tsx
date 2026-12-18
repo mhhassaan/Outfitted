@@ -26,7 +26,12 @@ function Screen() {
   const user = useQuery({ queryKey: ['users', id], queryFn: () => usersApi.get(id) });
   const q = useQuery({
     queryKey: ['audit', 'user', id, search.toString()],
-    queryFn: ({ signal }) => auditApi.userActivity(id, { page, pageSize, action: action || undefined, entityType: entityType || undefined, from: from ? karachiStart(from) : undefined, to: to ? karachiStart(to, 1) : undefined }, signal),
+    queryFn: ({ signal }) =>
+      auditApi.userActivity(
+        id,
+        { page, pageSize, action: action || undefined, entityType: entityType || undefined, from: from ? karachiStart(from) : undefined, to: to ? karachiStart(to, 1) : undefined },
+        signal,
+      ),
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
     staleTime: 30_000,
@@ -54,34 +59,70 @@ function Screen() {
         <Field label="From">{({ id: i }) => <Input id={i} type="date" value={draft.from} onChange={(e) => setDraft((x) => ({ ...x, from: e.target.value }))} />}</Field>
         <Field label="To (inclusive)">{({ id: i }) => <Input id={i} type="date" value={draft.to} onChange={(e) => setDraft((x) => ({ ...x, to: e.target.value }))} />}</Field>
         <div className="flex gap-2">
-          <Button type="submit" variant="primary">Apply</Button>
-          <Button onClick={() => { setDraft({ action: '', entityType: '', from: '', to: '' }); set({ action: null, entityType: null, from: null, to: null, page: null }); }}>Reset</Button>
+          <Button type="submit" variant="primary">
+            Apply
+          </Button>
+          <Button
+            onClick={() => {
+              setDraft({ action: '', entityType: '', from: '', to: '' });
+              set({ action: null, entityType: null, from: null, to: null, page: null });
+            }}
+          >
+            Reset
+          </Button>
         </div>
       </form>
-      {q.isError && !d ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : (
+      {q.isError && !d ? (
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : (
         <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
           <div>
-            {!d ? <div className="flex flex-col gap-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div> : d.items.length === 0 ? (
-              <div className="rounded-card border border-border bg-surface"><EmptyState title="No activity found" description="Nothing matches these filters." /></div>
+            {!d ? (
+              <div className="flex flex-col gap-2">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <Skeleton key={i} className="h-14 w-full" />
+                ))}
+              </div>
+            ) : d.items.length === 0 ? (
+              <div className="rounded-card border border-border bg-surface">
+                <EmptyState title="No activity found" description="Nothing matches these filters." />
+              </div>
             ) : (
               <>
                 <p className="mb-2 text-xs text-fg-muted tnum">{plural(d.total, 'row')}</p>
                 <AuditList rows={d.items} label="Activity" />
-                <div className="mt-3"><UrlPager total={d.total} page={d.page} pageSize={d.pageSize} /></div>
+                <div className="mt-3">
+                  <UrlPager total={d.total} page={d.page} pageSize={d.pageSize} />
+                </div>
               </>
             )}
           </div>
           <Card className="h-fit">
-            <CardHeader><CardTitle>Sessions</CardTitle><span className="text-xs text-fg-muted">{d ? plural(d.sessions.length, 'login') : ''}</span></CardHeader>
+            <CardHeader>
+              <CardTitle>Sessions</CardTitle>
+              <span className="text-xs text-fg-muted">{d ? plural(d.sessions.length, 'login') : ''}</span>
+            </CardHeader>
             <CardBody>
-              {!d ? <Skeleton className="h-24" /> : d.sessions.length === 0 ? <p className="text-[13px] text-fg-subtle">No sessions on record.</p> : (
+              {!d ? (
+                <Skeleton className="h-24" />
+              ) : d.sessions.length === 0 ? (
+                <p className="text-[13px] text-fg-subtle">No sessions on record.</p>
+              ) : (
                 <ul className="divide-y divide-border">
                   {d.sessions.map((s) => (
                     <li key={s.sessionId} className="flex flex-col gap-0.5 py-2 text-[13px]">
-                      <span className="flex items-center gap-2"><span className="tnum">{formatAuditTime(s.firstSeenAt)}</span>{s.revoked ? <Badge>Ended</Badge> : <Badge tone="success">Active</Badge>}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="tnum">{formatAuditTime(s.firstSeenAt)}</span>
+                        {s.revoked ? <Badge>Ended</Badge> : <Badge tone="success">Active</Badge>}
+                      </span>
                       <span className="text-xs text-fg-muted">last activity {formatAuditTime(s.lastActivityAt)}</span>
-                      <span className="text-xs text-fg-muted break-all">{s.ip ?? 'unknown IP'}{s.userAgent && `, ${s.userAgent}`}</span>
-                      <a className="text-xs text-accent hover:underline" href={`/audit?sessionId=${encodeURIComponent(s.sessionId)}`}>Rows of this session</a>
+                      <span className="text-xs text-fg-muted break-all">
+                        {s.ip ?? 'unknown IP'}
+                        {s.userAgent && `, ${s.userAgent}`}
+                      </span>
+                      <a className="text-xs text-accent hover:underline" href={`/audit?sessionId=${encodeURIComponent(s.sessionId)}`}>
+                        Rows of this session
+                      </a>
                     </li>
                   ))}
                 </ul>

@@ -124,27 +124,26 @@ function EmployeesScreen() {
         ]}
         selectionActions={(rows, clear) => (
           <Can perm="employees.manage">
-            <Button
-              variant="primary"
-              leftIcon={<Users className="size-3.5" aria-hidden />}
-              onClick={() => setBulk({ rows, clear })}
-            >
+            <Button variant="primary" leftIcon={<Users className="size-3.5" aria-hidden />} onClick={() => setBulk({ rows, clear })}>
               Change department
             </Button>
           </Can>
         )}
-        empty={{ title: 'No employees yet', description: 'Add the first person, or import a CSV file.', action: <LinkButton href="/employees/new" variant="primary">Add employee</LinkButton> }}
+        empty={{
+          title: 'No employees yet',
+          description: 'Add the first person, or import a CSV file.',
+          action: (
+            <LinkButton href="/employees/new" variant="primary">
+              Add employee
+            </LinkButton>
+          ),
+        }}
         toolbar={
           <>
             <SearchFilter list={list} placeholder="Search name, code or email" />
             <SelectFilter list={list} name="departmentId" label="Department" options={depts.options} />
             <SelectFilter list={list} name="floorLocationId" label="Floor" options={floors.options} />
-            <SelectFilter
-              list={list}
-              name="status"
-              label="Status"
-              options={['ACTIVE', 'NOTICE', 'INACTIVE'].map((v) => ({ value: v, label: sentenceCase(v) }))}
-            />
+            <SelectFilter list={list} name="status" label="Status" options={['ACTIVE', 'NOTICE', 'INACTIVE'].map((v) => ({ value: v, label: sentenceCase(v) }))} />
             <SelectFilter list={list} name="employmentType" label="Type" options={EMPLOYMENT_TYPES.map((v) => ({ value: v, label: sentenceCase(v) }))} />
             <ClearFilters list={list} />
             <Button className="ml-auto" onClick={() => void exp.run()} loading={exp.busy} leftIcon={<Download className="size-3.5" aria-hidden />}>

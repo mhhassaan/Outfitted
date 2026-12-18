@@ -44,7 +44,9 @@ function LeaverForm({ d }: { d: EmployeeDetail }) {
             <TextareaField name="note" label="Reason or note" rows={3} maxLength={1000} hint="Visible on the clearance and in the audit trail." />
             <div className="flex justify-end gap-2 pt-2">
               <Button onClick={() => router.back()}>Cancel</Button>
-              <Button type="submit" variant="danger" loading={form.formState.isSubmitting}>Start leaver</Button>
+              <Button type="submit" variant="danger" loading={form.formState.isSubmitting}>
+                Start leaver
+              </Button>
             </div>
           </Form>
         </CardBody>
@@ -55,15 +57,31 @@ function LeaverForm({ d }: { d: EmployeeDetail }) {
             <ul className="divide-y divide-border">
               {h.assets.map((a) => (
                 <li key={a.assignmentId} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                  <span><span className="font-mono text-xs">{a.tag}</span> {a.itemModel}</span>
-                  {a.status === 'IN_REPAIR' ? <StatusBadge value="IN_REPAIR" /> : <span className="text-fg-muted">since <DateText value={a.assignedAt} /></span>}
+                  <span>
+                    <span className="font-mono text-xs">{a.tag}</span> {a.itemModel}
+                  </span>
+                  {a.status === 'IN_REPAIR' ? (
+                    <StatusBadge value="IN_REPAIR" />
+                  ) : (
+                    <span className="text-fg-muted">
+                      since <DateText value={a.assignedAt} />
+                    </span>
+                  )}
                 </li>
               ))}
               {h.loans.map((l) => (
-                <li key={l.loanId} className="flex justify-between gap-2 py-1.5"><span><span className="font-mono text-xs">{l.tag}</span> {l.itemModel}</span><span className="text-fg-muted">Loan</span></li>
+                <li key={l.loanId} className="flex justify-between gap-2 py-1.5">
+                  <span>
+                    <span className="font-mono text-xs">{l.tag}</span> {l.itemModel}
+                  </span>
+                  <span className="text-fg-muted">Loan</span>
+                </li>
               ))}
               {h.seats.map((s) => (
-                <li key={s.seatId} className="flex justify-between gap-2 py-1.5"><span>{s.product}</span><span className="text-fg-muted">Software seat</span></li>
+                <li key={s.seatId} className="flex justify-between gap-2 py-1.5">
+                  <span>{s.product}</span>
+                  <span className="text-fg-muted">Software seat</span>
+                </li>
               ))}
             </ul>
             {inRepair > 0 && <p className="text-fg-muted">{plural(inRepair, 'asset')} in repair count as returned at once.</p>}

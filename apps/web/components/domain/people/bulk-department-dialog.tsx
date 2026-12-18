@@ -94,7 +94,9 @@ export function BulkDepartmentDialog({ open, onOpenChange, people, onDone }: { o
         <div className="flex flex-col gap-3">
           {tooMany && <p className="text-[13px] text-danger-fg">You can change at most 200 people at once. Select fewer rows.</p>}
           <Field label="New department" required>
-            {({ id, describedBy }) => <Select id={id} aria-describedby={describedBy} value={dept} onValueChange={setDept} options={depts.options} placeholder={depts.isPending ? 'Loading…' : 'Choose a department'} />}
+            {({ id, describedBy }) => (
+              <Select id={id} aria-describedby={describedBy} value={dept} onValueChange={setDept} options={depts.options} placeholder={depts.isPending ? 'Loading…' : 'Choose a department'} />
+            )}
           </Field>
           <Field label="Reason" required hint="At least 10 characters. It is saved on the audit row of every person.">
             {({ id, describedBy }) => (

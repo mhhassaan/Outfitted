@@ -34,12 +34,18 @@ export function PasswordOnceDialog({ open, onClose, name, password }: { open: bo
       onOpenChange={(o) => !o && onClose()}
       title={password ? `Temporary password for ${name}` : `${name} was created`}
       description={password ? 'This is shown once. Close this dialog and it cannot be shown again.' : undefined}
-      footer={<Button variant="primary" onClick={onClose}>{password ? 'I have handed it over' : 'Done'}</Button>}
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          {password ? 'I have handed it over' : 'Done'}
+        </Button>
+      }
     >
       {password ? (
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2 rounded-control border border-border-strong bg-surface-2 px-3 py-2">
-            <output aria-label="Temporary password" className="min-w-0 flex-1 font-mono text-[15px] tracking-wide break-all select-all">{shown ? password : '•'.repeat(Math.min(password.length, 20))}</output>
+            <output aria-label="Temporary password" className="min-w-0 flex-1 font-mono text-[15px] tracking-wide break-all select-all">
+              {shown ? password : '•'.repeat(Math.min(password.length, 20))}
+            </output>
             <Button size="sm" variant="ghost" onClick={() => setShown((v) => !v)} leftIcon={shown ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}>
               {shown ? 'Hide' : 'Reveal'}
             </Button>

@@ -26,7 +26,7 @@ export function PersonSummary({ d }: { d: EmployeeDetail }) {
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-fg-muted">
       <span className="font-mono text-xs">{d.employeeCode}</span>
       <span>{d.department?.name ?? 'No department'}</span>
-      <span>Floor {d.floor.name}</span>
+      <span>{d.floor.name}</span>
       <StatusBadge value={d.status} />
     </p>
   );
@@ -39,7 +39,7 @@ export function PreviewCard({ title, loading, error, children, empty }: { title:
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardBody>
-        {loading ? <Skeleton className="h-20 w-full" /> : error ? <ErrorState error={error} title="Could not load the preview" /> : children ?? <EmptyState title={empty ?? 'Nothing to show'} />}
+        {loading ? <Skeleton className="h-20 w-full" /> : error ? <ErrorState error={error} title="Could not load the preview" /> : (children ?? <EmptyState title={empty ?? 'Nothing to show'} />)}
       </CardBody>
     </Card>
   );

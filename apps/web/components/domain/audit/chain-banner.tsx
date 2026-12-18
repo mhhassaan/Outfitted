@@ -16,7 +16,9 @@ export function ChainBanner() {
       <ShieldAlert className="size-4 shrink-0" aria-hidden />
       <span className="font-semibold">The audit trail failed its tamper check.</span>
       <span>{q.data.breaks[0] ? `First break at sequence ${q.data.breaks[0].sequence}.` : 'A break is open.'}</span>
-      <Link href="/audit/verify" className="font-medium underline">See the verification result</Link>
+      <Link href="/audit/verify" className="font-medium underline">
+        See the verification result
+      </Link>
     </div>
   );
 }

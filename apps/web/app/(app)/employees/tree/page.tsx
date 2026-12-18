@@ -41,21 +41,34 @@ function Node({ n, depth, flags, openAll }: { n: N; depth: number; flags: Map<st
     <li role="treeitem" aria-selected={false} aria-expanded={has ? open : undefined} aria-level={depth + 1}>
       <div className={cn('flex min-h-8 items-center gap-1.5 rounded-control py-0.5 pr-2 hover:bg-surface-2', flag && 'bg-warning-bg/50')}>
         {has ? (
-          <button type="button" aria-label={`${open ? 'Collapse' : 'Expand'} ${n.name}`} onClick={() => setOpen((o) => !o)} className="press flex size-6 shrink-0 items-center justify-center rounded text-fg-subtle hover:text-fg">
+          <button
+            type="button"
+            aria-label={`${open ? 'Collapse' : 'Expand'} ${n.name}`}
+            onClick={() => setOpen((o) => !o)}
+            className="press flex size-6 shrink-0 items-center justify-center rounded text-fg-subtle hover:text-fg"
+          >
             <ChevronRight className={cn('size-3.5 transition-transform duration-150', open && 'rotate-90')} aria-hidden />
           </button>
         ) : (
           <span className="size-6 shrink-0" />
         )}
-        <Link href={`/employees/${n.userId}`} className="min-w-0 truncate text-[13px] font-medium hover:text-accent hover:underline">{n.name}</Link>
+        <Link href={`/employees/${n.userId}`} className="min-w-0 truncate text-[13px] font-medium hover:text-accent hover:underline">
+          {n.name}
+        </Link>
         <span className="shrink-0 font-mono text-xs text-fg-subtle">{n.employeeCode}</span>
         {n.status !== 'ACTIVE' && <Badge tone="warning">Notice</Badge>}
         {has && <span className="shrink-0 text-xs text-fg-muted tnum">{plural(count(n) - 1, 'report')}</span>}
-        {flag && <Badge tone="warning" icon={<AlertTriangle className="size-3" aria-hidden />}>{flag}</Badge>}
+        {flag && (
+          <Badge tone="warning" icon={<AlertTriangle className="size-3" aria-hidden />}>
+            {flag}
+          </Badge>
+        )}
       </div>
       {has && open && (
         <ul role="group" className="ml-3 border-l border-border pl-2">
-          {n.children.map((c) => <Node key={c.userId} n={c} depth={depth + 1} flags={flags} openAll={openAll} />)}
+          {n.children.map((c) => (
+            <Node key={c.userId} n={c} depth={depth + 1} flags={flags} openAll={openAll} />
+          ))}
         </ul>
       )}
     </li>
@@ -87,42 +100,79 @@ function Screen() {
 
   return (
     <>
-      <PageHeader title="Org tree" breadcrumbs={[{ label: 'Employees', href: '/employees' }, { label: 'Org tree' }]} description="Reporting lines from each person's manager. Problems are highlighted." />
+      <PageHeader
+        title="Org tree"
+        breadcrumbs={[{ label: 'Employees', href: '/employees' }, { label: 'Org tree' }]}
+        description="Reporting lines from each person's manager. Problems are highlighted."
+      />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SearchFilter list={list} placeholder="Search name or code" />
         <SelectFilter list={list} name="departmentId" label="Department" options={depts.options} />
-        <Button className="ml-auto" onClick={() => void exp.run()} loading={exp.busy} leftIcon={<Download className="size-3.5" aria-hidden />}>Export CSV</Button>
+        <Button className="ml-auto" onClick={() => void exp.run()} loading={exp.busy} leftIcon={<Download className="size-3.5" aria-hidden />}>
+          Export CSV
+        </Button>
       </div>
-      {query.isError && !t ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : (
+      {query.isError && !t ? (
+        <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+      ) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
           <Card>
-            <CardHeader><CardTitle>Reporting lines</CardTitle>{t && <span className="text-xs text-fg-muted tnum">{plural(t.nodes.length, 'person', 'people')}</span>}</CardHeader>
+            <CardHeader>
+              <CardTitle>Reporting lines</CardTitle>
+              {t && <span className="text-xs text-fg-muted tnum">{plural(t.nodes.length, 'person', 'people')}</span>}
+            </CardHeader>
             <CardBody>
-              {!t ? <Skeleton className="h-64 w-full" /> : roots.length === 0 ? <EmptyState title="Nobody matches" description="Try another search or department." /> : (
+              {!t ? (
+                <Skeleton className="h-64 w-full" />
+              ) : roots.length === 0 ? (
+                <EmptyState title="Nobody matches" description="Try another search or department." />
+              ) : (
                 <ul role="tree" aria-label="Organisation tree" className="flex flex-col gap-0.5">
-                  {roots.map((r) => <Node key={r.userId + String(!!q || !!dept)} n={r} depth={0} flags={flags} openAll={!!q || !!dept} />)}
+                  {roots.map((r) => (
+                    <Node key={r.userId + String(!!q || !!dept)} n={r} depth={0} flags={flags} openAll={!!q || !!dept} />
+                  ))}
                 </ul>
               )}
             </CardBody>
           </Card>
           <div className="flex flex-col gap-4">
             <Card>
-              <CardHeader><CardTitle>Needs attention</CardTitle><Badge tone={attention ? 'warning' : 'success'}>{attention}</Badge></CardHeader>
+              <CardHeader>
+                <CardTitle>Needs attention</CardTitle>
+                <Badge tone={attention ? 'warning' : 'success'}>{attention}</Badge>
+              </CardHeader>
               <CardBody className="flex flex-col gap-3 text-[13px]">
                 {t && attention === 0 && <p className="text-fg-muted">No cycles and nobody reports to an inactive manager.</p>}
                 {(t?.cycles ?? []).map((c, i) => (
                   <div key={i} className="rounded-control border border-danger-border bg-danger-bg p-2 text-danger-fg">
                     <p className="font-medium">Reporting cycle</p>
-                    <p>{c.map((id) => names.get(id) ?? id).join(' → ')} → {names.get(c[0]) ?? c[0]}</p>
+                    <p>
+                      {c.map((id) => names.get(id) ?? id).join(' → ')} → {names.get(c[0]) ?? c[0]}
+                    </p>
                   </div>
                 ))}
-                {(t?.orphans ?? []).filter((o) => o.reason !== 'NO_MANAGER').map((o) => (
-                  <p key={o.userId}><Link className="font-medium hover:underline" href={`/employees/${o.userId}`}>{o.name}</Link>: {o.reason === 'MANAGER_INACTIVE' ? 'manager is inactive' : 'manager is missing'}</p>
-                ))}
+                {(t?.orphans ?? [])
+                  .filter((o) => o.reason !== 'NO_MANAGER')
+                  .map((o) => (
+                    <p key={o.userId}>
+                      <Link className="font-medium hover:underline" href={`/employees/${o.userId}`}>
+                        {o.name}
+                      </Link>
+                      : {o.reason === 'MANAGER_INACTIVE' ? 'manager is inactive' : 'manager is missing'}
+                    </p>
+                  ))}
                 {noManager.length > 0 && (
                   <div>
                     <p className="text-xs font-medium text-fg-muted">No manager ({noManager.length})</p>
-                    <ul className="mt-1 list-disc pl-5">{noManager.slice(0, 10).map((o) => <li key={o.userId}><Link className="hover:underline" href={`/employees/${o.userId}`}>{o.name}</Link></li>)}</ul>
+                    <ul className="mt-1 list-disc pl-5">
+                      {noManager.slice(0, 10).map((o) => (
+                        <li key={o.userId}>
+                          <Link className="hover:underline" href={`/employees/${o.userId}`}>
+                            {o.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 )}
               </CardBody>

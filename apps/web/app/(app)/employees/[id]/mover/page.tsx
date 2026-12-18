@@ -63,14 +63,25 @@ function MoverForm({ d }: { d: EmployeeDetail }) {
             }}
           >
             <TextField name="effectiveDate" label="Effective date" type="date" required />
-            <SelectField name="toDepartmentId" label={`New department (now ${d.department?.name ?? 'none'})`} options={[{ value: '', label: 'No change' }, ...depts.options.filter((o) => o.value !== d.department?.id)]} />
+            <SelectField
+              name="toDepartmentId"
+              label={`New department (now ${d.department?.name ?? 'none'})`}
+              options={[{ value: '', label: 'No change' }, ...depts.options.filter((o) => o.value !== d.department?.id)]}
+            />
             <ComboboxField name="toManagerId" label={`New manager (now ${d.manager?.name ?? 'none'})`} options={mgr.options} onSearch={mgr.onSearch} loading={mgr.loading} placeholder="No change" />
             <SelectField name="toFloorLocationId" label={`New floor (now ${d.floor.name})`} options={[{ value: '', label: 'No change' }, ...floors.options]} />
-            <SelectField name="toDeskLocationId" label="New desk" options={[{ value: '', label: 'No change' }, ...desks.options]} hint={toFloor ? 'Vacant desks on the new floor.' : 'Choose a floor to list vacant desks.'} />
+            <SelectField
+              name="toDeskLocationId"
+              label="New desk"
+              options={[{ value: '', label: 'No change' }, ...desks.options]}
+              hint={toFloor ? 'Vacant desks on the new floor.' : 'Choose a floor to list vacant desks.'}
+            />
             <TextareaField name="note" label="Note" rows={2} maxLength={1000} />
             <div className="flex justify-end gap-2 pt-2">
               <Button onClick={() => router.back()}>Cancel</Button>
-              <Button type="submit" variant="primary" loading={form.formState.isSubmitting}>Start mover</Button>
+              <Button type="submit" variant="primary" loading={form.formState.isSubmitting}>
+                Start mover
+              </Button>
             </div>
           </Form>
         </CardBody>
@@ -79,12 +90,34 @@ function MoverForm({ d }: { d: EmployeeDetail }) {
         {p && (
           <div className="flex flex-col gap-4 text-[13px]">
             <section>
-              <h3 className="mb-1 flex items-center gap-2 text-xs font-medium text-fg-muted">Desk-bound {p.deskBound.staysWithDesk ? <Badge tone="info">Stays with the old desk</Badge> : <Badge>Desk is not changing</Badge>}</h3>
-              {p.deskBound.items.length ? <ul className="list-disc pl-5">{p.deskBound.items.map((a) => <li key={a.assignmentId}><span className="font-mono text-xs">{a.tag}</span> {a.itemModel}</li>)}</ul> : <p className="text-fg-subtle">None</p>}
+              <h3 className="mb-1 flex items-center gap-2 text-xs font-medium text-fg-muted">
+                Desk-bound {p.deskBound.staysWithDesk ? <Badge tone="info">Stays with the old desk</Badge> : <Badge>Desk is not changing</Badge>}
+              </h3>
+              {p.deskBound.items.length ? (
+                <ul className="list-disc pl-5">
+                  {p.deskBound.items.map((a) => (
+                    <li key={a.assignmentId}>
+                      <span className="font-mono text-xs">{a.tag}</span> {a.itemModel}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-fg-subtle">None</p>
+              )}
             </section>
             <section>
               <h3 className="mb-1 text-xs font-medium text-fg-muted">Goes with the person</h3>
-              {p.staysWithEmployee.length ? <ul className="list-disc pl-5">{p.staysWithEmployee.map((a) => <li key={a.assignmentId}><span className="font-mono text-xs">{a.tag}</span> {a.itemModel}</li>)}</ul> : <p className="text-fg-subtle">None</p>}
+              {p.staysWithEmployee.length ? (
+                <ul className="list-disc pl-5">
+                  {p.staysWithEmployee.map((a) => (
+                    <li key={a.assignmentId}>
+                      <span className="font-mono text-xs">{a.tag}</span> {a.itemModel}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-fg-subtle">None</p>
+              )}
             </section>
             <section>
               <h3 className="mb-1 text-xs font-medium text-fg-muted">Kit differences</h3>
@@ -92,15 +125,27 @@ function MoverForm({ d }: { d: EmployeeDetail }) {
                 <p className="text-fg-subtle">{toDept ? 'The kits are the same.' : 'Choose a new department to compare kits.'}</p>
               ) : (
                 <ul>
-                  {p.kitDiff.add.map((l, i) => <li key={`a${i}`}><Badge tone="success">Add</Badge> {kitName(l)}</li>)}
-                  {p.kitDiff.remove.map((l, i) => <li key={`r${i}`} className="mt-1"><Badge tone="warning">Remove</Badge> {kitName(l)}</li>)}
+                  {p.kitDiff.add.map((l, i) => (
+                    <li key={`a${i}`}>
+                      <Badge tone="success">Add</Badge> {kitName(l)}
+                    </li>
+                  ))}
+                  {p.kitDiff.remove.map((l, i) => (
+                    <li key={`r${i}`} className="mt-1">
+                      <Badge tone="warning">Remove</Badge> {kitName(l)}
+                    </li>
+                  ))}
                 </ul>
               )}
             </section>
             {p.seatsToRevoke.length > 0 && (
               <section>
                 <h3 className="mb-1 text-xs font-medium text-fg-muted">Seats to revoke</h3>
-                <ul className="list-disc pl-5">{p.seatsToRevoke.map((s) => <li key={s.seatId}>{s.product}</li>)}</ul>
+                <ul className="list-disc pl-5">
+                  {p.seatsToRevoke.map((s) => (
+                    <li key={s.seatId}>{s.product}</li>
+                  ))}
+                </ul>
               </section>
             )}
           </div>

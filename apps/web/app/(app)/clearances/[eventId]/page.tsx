@@ -5,13 +5,30 @@ import { AlertTriangle, CheckCircle2, MoreHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { LinkButton, PersonLink } from '@/components/domain/people/shared';
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, ConfirmDialog, DateText, DropdownMenu, EmptyState, ErrorState, IconButton, PageHeader, ReasonDialog, Skeleton, StatusBadge } from '@/components/ui';
+import { LinkButton } from '@/components/domain/people/shared';
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  CardTitle,
+  ConfirmDialog,
+  DateText,
+  DropdownMenu,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  PageHeader,
+  ReasonDialog,
+  Skeleton,
+  StatusBadge,
+} from '@/components/ui';
 import { notify } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api/errors';
 import { eventsApi, type ClearanceLineRef } from '@/lib/api/people';
 import { Can, useCan } from '@/lib/session';
-import { plural, sentenceCase } from '@/lib/utils';
+import { plural } from '@/lib/utils';
 
 const NOTE_REQUIRED = ['MISSING', 'WAIVED', 'ESCALATED_HR', 'RETURNED_DAMAGED'];
 const LABEL: Record<string, string> = { RETURNED: 'Mark returned', RETURNED_DAMAGED: 'Returned damaged', MISSING: 'Mark missing', WAIVED: 'Waive', ESCALATED_HR: 'Escalate to HR' };
@@ -93,15 +110,32 @@ export default function ClearancePage() {
     <>
       <PageHeader
         breadcrumbs={[{ label: 'Clearances', href: '/clearances' }, { label: e?.user.name ?? '…' }]}
-        title={e ? <span className="flex flex-wrap items-center gap-2">{e.user.name}<StatusBadge value={e.status === 'COMPLETED' ? 'COMPLETED' : e.status} label={e.status === 'COMPLETED' ? 'Cleared' : undefined} /></span> : <Skeleton className="h-6 w-48" />}
-        description={e ? <>Last working day <DateText value={e.effectiveDate} />. The account becomes inactive the day after clearance.</> : undefined}
+        title={
+          e ? (
+            <span className="flex flex-wrap items-center gap-2">
+              {e.user.name}
+              <StatusBadge value={e.status === 'COMPLETED' ? 'COMPLETED' : e.status} label={e.status === 'COMPLETED' ? 'Cleared' : undefined} />
+            </span>
+          ) : (
+            <Skeleton className="h-6 w-48" />
+          )
+        }
+        description={
+          e ? (
+            <>
+              Last working day <DateText value={e.effectiveDate} />. The account becomes inactive the day after clearance.
+            </>
+          ) : undefined
+        }
         actions={
           e && (
             <>
               <LinkButton href={`/employees/${e.user.id}`}>Open employee</LinkButton>
               {open && (
                 <Can perm="employees.manage">
-                  <Button variant="danger-ghost" onClick={() => setCancelOpen(true)}>Cancel leaver</Button>
+                  <Button variant="danger-ghost" onClick={() => setCancelOpen(true)}>
+                    Cancel leaver
+                  </Button>
                 </Can>
               )}
             </>
@@ -113,14 +147,25 @@ export default function ClearancePage() {
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
           <div>
             <p className="font-medium">Clear is blocked</p>
-            <ul className="list-disc pl-4">{blockers.map((b) => <li key={b}>{b}</li>)}</ul>
+            <ul className="list-disc pl-4">
+              {blockers.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
         <Card>
-          <CardHeader><CardTitle>Return lines</CardTitle>{d && <span className="text-xs text-fg-muted tnum">{plural(d.lines.length, 'line')}</span>}</CardHeader>
-          {!d ? <CardBody><Skeleton className="h-32 w-full" /></CardBody> : d.lines.length === 0 ? (
+          <CardHeader>
+            <CardTitle>Return lines</CardTitle>
+            {d && <span className="text-xs text-fg-muted tnum">{plural(d.lines.length, 'line')}</span>}
+          </CardHeader>
+          {!d ? (
+            <CardBody>
+              <Skeleton className="h-32 w-full" />
+            </CardBody>
+          ) : d.lines.length === 0 ? (
             <EmptyState title="Nothing to return" description="This person held no assets, loans or seats." />
           ) : (
             <ul className="divide-y divide-border">
@@ -133,16 +178,34 @@ export default function ClearancePage() {
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
                         {KIND[l.kind]}
                         {l.inRepair && <Badge tone="warning">In open repair</Badge>}
-                        {l.kind === 'LICENSE_SEAT' && <span>{l.seatRevoked ? 'Seat revoked' : 'Seat not revoked yet'}{l.seatAccessRemoved ? ', access removed' : ''}</span>}
-                        {l.closedAt && <span>closed <DateText value={l.closedAt} withTime /></span>}
+                        {l.kind === 'LICENSE_SEAT' && (
+                          <span>
+                            {l.seatRevoked ? 'Seat revoked' : 'Seat not revoked yet'}
+                            {l.seatAccessRemoved ? ', access removed' : ''}
+                          </span>
+                        )}
+                        {l.closedAt && (
+                          <span>
+                            closed <DateText value={l.closedAt} withTime />
+                          </span>
+                        )}
                       </p>
                       {l.note && <p className="mt-1 max-w-[65ch] text-fg-muted">Note: {l.note}</p>}
                     </div>
                     <StatusBadge value={l.status} />
                     {open && next.length > 0 && (
                       <DropdownMenu
-                        trigger={<IconButton label={`Actions for ${l.label}`} size="sm"><MoreHorizontal className="size-4" aria-hidden /></IconButton>}
-                        entries={next.map((s) => ({ key: s, label: l.kind === 'LICENSE_SEAT' ? 'Revoke seat' : LABEL[s], danger: s === 'MISSING', onSelect: () => (NOTE_REQUIRED.includes(s) ? setLine({ l, status: s }) : patch.mutate({ id: l.id, status: s })) }))}
+                        trigger={
+                          <IconButton label={`Actions for ${l.label}`} size="sm">
+                            <MoreHorizontal className="size-4" aria-hidden />
+                          </IconButton>
+                        }
+                        entries={next.map((s) => ({
+                          key: s,
+                          label: l.kind === 'LICENSE_SEAT' ? 'Revoke seat' : LABEL[s],
+                          danger: s === 'MISSING',
+                          onSelect: () => (NOTE_REQUIRED.includes(s) ? setLine({ l, status: s }) : patch.mutate({ id: l.id, status: s })),
+                        }))}
                       />
                     )}
                   </li>
@@ -153,7 +216,9 @@ export default function ClearancePage() {
         </Card>
         <div className="flex flex-col gap-4">
           <Card>
-            <CardHeader><CardTitle>Sign-off</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle>Sign-off</CardTitle>
+            </CardHeader>
             <CardBody className="flex flex-col gap-3 text-[13px]">
               {(['it', 'admin'] as const).map((k) => {
                 const s = d?.signoffs[k];
@@ -162,9 +227,25 @@ export default function ClearancePage() {
                   <div key={k} className="flex items-center justify-between gap-2">
                     <div>
                       <p className="font-medium">{k === 'it' ? 'IT' : 'Admin'}</p>
-                      {s ? <p className="text-xs text-fg-muted">{s.name}, <DateText value={s.at} withTime /></p> : <p className="text-xs text-fg-subtle">Not signed</p>}
+                      {s ? (
+                        <p className="text-xs text-fg-muted">
+                          {s.name}, <DateText value={s.at} withTime />
+                        </p>
+                      ) : (
+                        <p className="text-xs text-fg-subtle">Not signed</p>
+                      )}
                     </div>
-                    {s ? <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>Signed</Badge> : open && canSign ? <Button size="sm" loading={sign.isPending && sign.variables === side} onClick={() => sign.mutate(side)}>Sign off as {k === 'it' ? 'IT' : 'Admin'}</Button> : <Badge>Waiting</Badge>}
+                    {s ? (
+                      <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
+                        Signed
+                      </Badge>
+                    ) : open && canSign ? (
+                      <Button size="sm" loading={sign.isPending && sign.variables === side} onClick={() => sign.mutate(side)}>
+                        Sign off as {k === 'it' ? 'IT' : 'Admin'}
+                      </Button>
+                    ) : (
+                      <Badge>Waiting</Badge>
+                    )}
                   </div>
                 );
               })}
@@ -172,9 +253,17 @@ export default function ClearancePage() {
             </CardBody>
           </Card>
           <Card>
-            <CardHeader><CardTitle>Departure checklist</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle>Departure checklist</CardTitle>
+            </CardHeader>
             <CardBody className="flex flex-col gap-2 text-[13px]">
-              {!d ? <Skeleton className="h-10" /> : d.departureOpen > 0 ? <p>{plural(d.departureOpen, 'item')} to hand over: reports, departments, tickets, licenses and approvals.</p> : <p className="text-success-fg">Nothing left to hand over.</p>}
+              {!d ? (
+                <Skeleton className="h-10" />
+              ) : d.departureOpen > 0 ? (
+                <p>{plural(d.departureOpen, 'item')} to hand over: reports, departments, tickets, licenses and approvals.</p>
+              ) : (
+                <p className="text-success-fg">Nothing left to hand over.</p>
+              )}
               {e && canManage && <LinkButton href={`/employees/${e.user.id}/leaver/reassign?event=${e.id}`}>Open departure checklist</LinkButton>}
             </CardBody>
           </Card>
@@ -183,9 +272,25 @@ export default function ClearancePage() {
               Clear {e?.user.name.split(' ')[0] ?? ''}
             </Button>
           )}
-          {blockers.length > 0 && <p id="clear-help" className="-mt-2 text-xs text-fg-subtle">Clear unlocks when every blocker above is resolved.</p>}
-          {e?.status === 'COMPLETED' && <p className="text-[13px] text-success-fg">Cleared <DateText value={e.completedAt} withTime />.</p>}
-          {e && <p className="text-xs text-fg-subtle">See every step of this event in the <Link className="underline" href={`/audit/entities/employee_event/${e.id}`}>audit history</Link>.</p>}
+          {blockers.length > 0 && (
+            <p id="clear-help" className="-mt-2 text-xs text-fg-subtle">
+              Clear unlocks when every blocker above is resolved.
+            </p>
+          )}
+          {e?.status === 'COMPLETED' && (
+            <p className="text-[13px] text-success-fg">
+              Cleared <DateText value={e.completedAt} withTime />.
+            </p>
+          )}
+          {e && (
+            <p className="text-xs text-fg-subtle">
+              See every step of this event in the{' '}
+              <Link className="underline" href={`/audit/entities/employee_event/${e.id}`}>
+                audit history
+              </Link>
+              .
+            </p>
+          )}
         </div>
       </div>
       <ReasonDialog
@@ -197,10 +302,30 @@ export default function ClearancePage() {
         reasonLabel="Note"
         loading={patch.isPending}
         destructive={line?.status === 'MISSING'}
-        onConfirm={(note) => { if (line) patch.mutate({ id: line.l.id, status: line.status, note }); }}
+        onConfirm={(note) => {
+          if (line) patch.mutate({ id: line.l.id, status: line.status, note });
+        }}
       />
-      <ReasonDialog open={cancelOpen} onOpenChange={setCancelOpen} title={`Cancel the leaver event for ${e?.user.name ?? ''}?`} description="The person goes back to active and the return request is cancelled." confirmLabel="Cancel leaver" cancelLabel="Keep" loading={cancel.isPending} onConfirm={(r) => cancel.mutate(r)} />
-      <ConfirmDialog open={clearOpen} onOpenChange={setClearOpen} title={`Clear ${e?.user.name ?? ''}?`} description="This completes the offboarding. The account becomes inactive the day after the last working day. It cannot be undone." confirmLabel="Clear" destructive loading={clear.isPending} onConfirm={() => clear.mutate()} />
+      <ReasonDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title={`Cancel the leaver event for ${e?.user.name ?? ''}?`}
+        description="The person goes back to active and the return request is cancelled."
+        confirmLabel="Cancel leaver"
+        cancelLabel="Keep"
+        loading={cancel.isPending}
+        onConfirm={(r) => cancel.mutate(r)}
+      />
+      <ConfirmDialog
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        title={`Clear ${e?.user.name ?? ''}?`}
+        description="This completes the offboarding. The account becomes inactive the day after the last working day. It cannot be undone."
+        confirmLabel="Clear"
+        destructive
+        loading={clear.isPending}
+        onConfirm={() => clear.mutate()}
+      />
     </>
   );
 }

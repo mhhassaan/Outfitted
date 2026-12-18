@@ -38,7 +38,14 @@ function JoinerForm({ d }: { d: EmployeeDetail }) {
             className="mt-4 flex flex-col gap-3"
             successMessage="Joiner started"
             onSubmit={async (v) => {
-              await eventsApi.create({ type: 'JOINER', userId: d.id, effectiveDate: v.effectiveDate, toFloorLocationId: v.toFloorLocationId, toDeskLocationId: v.toDeskLocationId || undefined, note: v.note || undefined });
+              await eventsApi.create({
+                type: 'JOINER',
+                userId: d.id,
+                effectiveDate: v.effectiveDate,
+                toFloorLocationId: v.toFloorLocationId,
+                toDeskLocationId: v.toDeskLocationId || undefined,
+                note: v.note || undefined,
+              });
               form.reset(v);
               router.push(`/employees/${d.id}`);
             }}
@@ -49,7 +56,9 @@ function JoinerForm({ d }: { d: EmployeeDetail }) {
             <TextareaField name="note" label="Note" rows={2} maxLength={1000} />
             <div className="flex justify-end gap-2 pt-2">
               <Button onClick={() => router.back()}>Cancel</Button>
-              <Button type="submit" variant="primary" loading={form.formState.isSubmitting}>Create kit request</Button>
+              <Button type="submit" variant="primary" loading={form.formState.isSubmitting}>
+                Create kit request
+              </Button>
             </div>
           </Form>
         </CardBody>
@@ -58,7 +67,13 @@ function JoinerForm({ d }: { d: EmployeeDetail }) {
         {preview.data && (
           <div className="flex flex-col gap-2 text-[13px]">
             <p className="text-fg-muted">
-              {preview.data.kit.kitName ? <>Kit <strong className="text-fg">{preview.data.kit.kitName}</strong></> : 'No kit found for this department and employment type.'}
+              {preview.data.kit.kitName ? (
+                <>
+                  Kit <strong className="text-fg">{preview.data.kit.kitName}</strong>
+                </>
+              ) : (
+                'No kit found for this department and employment type.'
+              )}
             </p>
             {lines.length > 0 ? (
               <ul className="divide-y divide-border">
@@ -72,7 +87,11 @@ function JoinerForm({ d }: { d: EmployeeDetail }) {
             ) : (
               <p className="text-fg-muted">No request is created when the kit is empty.</p>
             )}
-            {preview.data.requestWillBePreApproved && <Badge tone="info" className="self-start">Request is pre-approved</Badge>}
+            {preview.data.requestWillBePreApproved && (
+              <Badge tone="info" className="self-start">
+                Request is pre-approved
+              </Badge>
+            )}
           </div>
         )}
       </PreviewCard>

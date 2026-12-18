@@ -138,7 +138,21 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
 }
 
 /** A link that looks like a button (no nested interactive elements). */
-export function LinkButton({ href, children, variant = 'secondary', size = 'md', className, leftIcon }: { href: string; children: ReactNode; variant?: VariantProps<typeof buttonVariants>['variant']; size?: VariantProps<typeof buttonVariants>['size']; className?: string; leftIcon?: ReactNode }) {
+export function LinkButton({
+  href,
+  children,
+  variant = 'secondary',
+  size = 'md',
+  className,
+  leftIcon,
+}: {
+  href: string;
+  children: ReactNode;
+  variant?: VariantProps<typeof buttonVariants>['variant'];
+  size?: VariantProps<typeof buttonVariants>['size'];
+  className?: string;
+  leftIcon?: ReactNode;
+}) {
   return (
     <Link href={href} className={cn(buttonVariants({ variant, size }), className)}>
       {leftIcon}
