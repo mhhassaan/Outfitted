@@ -1,5 +1,6 @@
 'use client';
 
+import { AssetTicketsTab } from '@/components/maintenance/asset-tickets-tab';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRightLeft, Ban, FileWarning, KeyRound, ListChecks, MoreHorizontal, Pencil, Printer, RotateCcw, Trash2, UserRoundPlus, Wrench } from 'lucide-react';
 import Link from 'next/link';
@@ -145,7 +146,7 @@ export function AssetDetail({ id }: { id: string }) {
       label: 'Assignments',
       content: <AssignmentsTab asset={a} query={assignments} canAssign={canAssign} onVoid={() => setDialog('void')} onWipe={(x) => setWipeFor(x)} />,
     },
-    ...(canTickets ? [{ value: 'tickets', label: 'Tickets', content: <AssetTimeline assetId={a.id} lockedTypes={['ticket']} /> }] : []),
+    ...(canTickets ? [{ value: 'tickets', label: 'Tickets', content: <AssetTicketsTab assetId={a.id} /> }] : []),
     { value: 'attachments', label: 'Attachments', content: <AssetAttachments assetId={a.id} canWrite={canUpdate} /> },
     ...(canCost ? [{ value: 'depreciation', label: 'Depreciation', content: <DepreciationTab id={a.id} /> }] : []),
   ];
