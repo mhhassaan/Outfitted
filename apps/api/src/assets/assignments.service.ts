@@ -8,6 +8,7 @@ import { Page, parsePagination, toPage } from '../common/pagination';
 import type { Principal } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { noticeStatus } from '../licenses/license-math';
 import { AssetLifecycle } from './asset-lifecycle.service';
 import { AssetPerm } from './asset-permissions';
 import { assetScopeWhere } from './asset-scope';
@@ -583,7 +584,7 @@ export class AssignmentsService {
     );
   }
 
-  /** My items: hardware the caller holds now. Loans and license seats are listed empty until their phases (SCR-09). */
+  /** My items: hardware and license seats the caller holds now. Loans are listed empty until their phase (SCR-09). */
   async myItems(principal: Principal) {
     const rows = await this.db.assignment.findMany({
       where: { userId: principal.userId, returnedAt: null },
@@ -600,6 +601,11 @@ export class AssignmentsService {
           },
         },
       },
+      orderBy: { assignedAt: 'desc' },
+    });
+    const seats = await this.db.licenseSeat.findMany({
+      where: { userId: principal.userId, revokedAt: null },
+      include: { license: { select: { id: true, name: true, licenseType: true, vendor: { select: { name: true } } } } },
       orderBy: { assignedAt: 'desc' },
     });
     return {
@@ -619,7 +625,19 @@ export class AssignmentsService {
         needsAcknowledgement: r.acknowledgedAt === null,
       })),
       loans: [],
-      licenseSeats: [],
+      licenseSeats: seats.map((s) => ({
+        seatId: s.id,
+        licenseId: s.licenseId,
+        product: s.license.name,
+        licenseType: s.license.licenseType,
+        vendor: s.license.vendor?.name ?? null,
+        assignedAt: s.assignedAt.toISOString(),
+        accessGrantedAt: s.accessGrantedAt?.toISOString() ?? null,
+        lastUsedAt: s.lastUsedAt?.toISOString() ?? null,
+        reclaim: noticeStatus(s),
+        reclaimNoticeAt: s.reclaimNoticeAt?.toISOString() ?? null,
+        reclaimReply: s.reclaimReply,
+      })),
     };
   }
 }

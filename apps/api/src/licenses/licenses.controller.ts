@@ -120,6 +120,15 @@ export class LicensesController {
     return this.licenses.get(id, p);
   }
 
+  @Get(':id/history')
+  @RequirePermission(LicPerm.READ)
+  @docs()
+  @ApiOperation({ summary: 'Audit history of the license, its seats and its renewals, newest first (needs audit.read)' })
+  @ApiErrorResponses(401, 403, 404)
+  history(@Param('id', ParseUUIDPipe) id: string, @Query() raw: Record<string, unknown>, @CurrentPrincipal() p: Principal) {
+    return this.licenses.history(id, flatQuery(raw), p);
+  }
+
   @Patch(':id')
   @RequirePermission(LicPerm.MANAGE)
   @Audited(AuditAction.LICENSE_UPDATE)

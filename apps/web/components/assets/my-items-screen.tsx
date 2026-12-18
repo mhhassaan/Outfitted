@@ -8,6 +8,7 @@ import { Badge, Button, Card, CardBody, DateText, EmptyState, ErrorState, PageHe
 import { assetsApi, type Asset, type Assignment, type MyItems } from '@/lib/api/assets';
 import { useCan } from '@/lib/session';
 import { plural } from '@/lib/utils';
+import { MySeats } from '@/components/licenses/my-seats';
 import { AcknowledgeDialog, ReturnDialog, ReturnReceiptDialog } from './assignment-dialogs';
 
 type Hw = MyItems['hardware'][number];
@@ -132,7 +133,7 @@ export function MyItemsScreen() {
           {
             value: 'seats',
             label: `Software seats${q.data ? ` (${q.data.licenseSeats.length})` : ''}`,
-            content: <EmptyState title="No software seats" description="Licence seats assigned to you will be listed here." />,
+            content: <MySeats seats={q.data?.licenseSeats ?? []} />,
           },
           {
             value: 'loans',

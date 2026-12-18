@@ -163,6 +163,33 @@ export class LicensesService {
     return row;
   }
 
+  /**
+   * Audit rows of the license, its seats and its renewals, oldest first (the History tab, FR-LIC-020). Needs audit.read on top of
+   * licenses.read, like the history of any other record.
+   */
+  async history(id: string, q: FlatQuery, principal: Principal) {
+    await this.scoped(id, principal);
+    if (!principal.permissions.has('audit.read')) throw ApiError.forbidden('Missing permission', { required: ['audit.read'] });
+    const paging = parsePagination(q);
+    const [seats, renewals] = await Promise.all([
+      this.db.licenseSeat.findMany({ where: { licenseId: id }, select: { id: true } }),
+      this.db.licenseRenewal.findMany({ where: { licenseId: id }, select: { id: true } }),
+    ]);
+    const ids = [id, ...seats.map((s) => s.id), ...renewals.map((r) => r.id)];
+    const rows = await this.db.$queryRaw<Record<string, unknown>[]>`
+      SELECT id::text AS id, sequence::text AS sequence,
+             to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
+             actor_type::text AS "actorType", actor_id::text AS "actorId", actor_name AS "actorName",
+             job_name AS "jobName", on_behalf_of_id::text AS "onBehalfOfId", session_id AS "sessionId",
+             correlation_id::text AS "correlationId", action, outcome::text AS outcome,
+             entity_type AS "entityType", entity_id::text AS "entityId", reason, "before", "after",
+             abbrev(ip) AS ip, user_agent AS "userAgent", request_id AS "requestId",
+             prev_hash AS "prevHash", row_hash AS "rowHash"
+      FROM audit_logs WHERE entity_id = ANY(${ids}::uuid[]) ORDER BY sequence DESC LIMIT ${paging.take} OFFSET ${paging.skip}`;
+    const count = await this.db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM audit_logs WHERE entity_id = ANY(${ids}::uuid[])`;
+    return toPage(rows, Number(count[0].n), paging);
+  }
+
   async get(id: string, principal: Principal): Promise<Record<string, unknown>> {
     const row = await this.scoped(id, principal);
     const o = await this.viewOptions(principal);
