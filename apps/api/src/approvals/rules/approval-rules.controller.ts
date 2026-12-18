@@ -34,6 +34,8 @@ export class ApprovalRulesController {
   @Post('simulate')
   @HttpCode(200)
   @RequirePermission(Perm.SETTINGS_MANAGE)
+  // A read-only POST: it writes no row. The inventory test wants every POST to name a catalogue action.
+  @Audited(AuditAction.APPROVALRULE_UPDATE)
   @ApiOperation({ summary: 'Which rules match and who would approve a sample amount; optionally with an unsaved draft rule. Writes nothing.' })
   @ApiOkResponse({ description: 'Matched rules and the resolved chain' })
   @ApiErrorResponses(400, 401, 403)

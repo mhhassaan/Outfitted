@@ -112,6 +112,14 @@ export class LicensesController {
     return this.licenses.create(body, p);
   }
 
+  @Get('catalogue')
+  @RequirePermission('requests.create', 'requests.create.onbehalf')
+  @ApiOperation({ summary: 'Licenses a requester can ask for (active, no cost fields); q, page, pageSize. For the new request form.' })
+  @ApiErrorResponses(400, 401, 403)
+  catalogue(@Query() raw: Record<string, unknown>) {
+    return this.licenses.catalogue({ q: typeof raw.q === 'string' ? raw.q : undefined, page: raw.page, pageSize: raw.pageSize });
+  }
+
   @Get(':id')
   @RequirePermission(LicPerm.READ)
   @ApiOperation({ summary: 'One license with seats summary, pending renewal and reclaim candidate count' })

@@ -1,4 +1,4 @@
-import { Archive, BookUser, Boxes, Building2, FileText, Gauge, Hash, Landmark, MapPin, ShieldCheck, Tags, Users, type LucideIcon } from 'lucide-react';
+import { Archive, ListChecks, BookUser, Boxes, Building2, FileText, Gauge, Hash, Landmark, MapPin, ShieldCheck, Tags, Users, type LucideIcon } from 'lucide-react';
 
 export interface SettingsArea {
   href: string;
@@ -20,6 +20,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   { href: '/settings/roles', label: 'Roles and permissions', description: 'What each role may do and at which scope.', icon: ShieldCheck, perms: ['roles.manage', 'settings.read'] },
   { href: '/settings/users', label: 'Users', description: 'Accounts, lock state and temporary passwords.', icon: Users, perms: ['users.manage'] },
   { href: '/settings/tag-prefixes', label: 'Tag prefixes', description: 'Asset tag prefix per category and the next number.', icon: Hash, perms: ['settings.manage', 'settings.read'] },
+  { href: '/settings/approval-rules', label: 'Approval rules', description: 'Who approves requests, purchases and disposals, by amount and department.', icon: ListChecks, perms: ['settings.manage', 'settings.read'] },
   { href: '/settings/limits', label: 'Limits and approvers', description: 'Thresholds, reminder days, loan rules and approver positions.', icon: Gauge, perms: ['settings.manage', 'settings.read'] },
   {
     href: '/imports/new',

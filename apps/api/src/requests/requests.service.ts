@@ -201,9 +201,21 @@ export class RequestsService {
     const assetIds = [...new Set(lines.map((l) => l.assetId).filter((x): x is string => !!x))];
     const [models, licenses, assets] = await Promise.all([
       this.db.itemModel.findMany({ where: { id: { in: itemIds } }, select: { id: true, isRequestable: true, archivedAt: true, name: true } }),
-      this.db.softwareLicense.findMany({ where: { id: { in: licenseIds } }, select: { id: true, archivedAt: true, name: true } }),
+      this.db.softwareLicense.findMany({ where: { id: { in: licenseIds } }, select: { id: true, archivedAt: true, name: true, status: true } }),
       this.db.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, tag: true, currentHolderId: true } }),
     ]);
+    // A RETURN line may name a license: the requester must hold an open seat of it (the seat is what comes back).
+    const heldSeats =
+      kind === 'RETURN' && licenseIds.length ? await this.db.licenseSeat.findMany({ where: { userId: requesterId, revokedAt: null, licenseId: { in: licenseIds } }, select: { licenseId: true } }) : [];
+    const heldSeatLicenseIds = new Set(heldSeats.map((x) => x.licenseId));
+    // The same asset or license twice in one request is a mistake, not two things to hand over.
+    const seenTargets = new Set<string>();
+    lines.forEach((l, i) => {
+      const target = l.assetId ?? l.softwareLicenseId;
+      if (!target) return;
+      if (seenTargets.has(target)) errors.push({ field: `lines[${i}]`, message: 'the same asset or license is already on another line' });
+      seenTargets.add(target);
+    });
     lines.forEach((l, i) => {
       if (l.itemModelId) {
         const m = models.find((x) => x.id === l.itemModelId);
@@ -213,6 +225,8 @@ export class RequestsService {
       if (l.softwareLicenseId) {
         const s = licenses.find((x) => x.id === l.softwareLicenseId);
         if (!s || s.archivedAt) errors.push({ field: `lines[${i}].softwareLicenseId`, message: 'license not found' });
+        else if (kind === 'LICENSE' && s.status !== 'ACTIVE') errors.push({ field: `lines[${i}].softwareLicenseId`, message: `${s.name} is ${s.status.toLowerCase()} and cannot be requested` });
+        else if (kind === 'RETURN' && !heldSeatLicenseIds.has(s.id)) errors.push({ field: `lines[${i}].softwareLicenseId`, message: `the requester holds no seat of ${s.name}` });
       }
       if (l.assetId) {
         const a = assets.find((x) => x.id === l.assetId);

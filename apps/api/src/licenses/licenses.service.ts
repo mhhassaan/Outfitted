@@ -54,6 +54,34 @@ export class LicensesService {
     return this.prisma.client;
   }
 
+  /**
+   * The licenses a person can ask for on the new request form (FR-REQ-003, SCR-11): active, not archived, no cost.
+   * Open to every requester, not only to holders of licenses.read (an employee cannot list licenses they have no seat on).
+   */
+  async catalogue(q: { q?: string; page?: unknown; pageSize?: unknown }) {
+    const paging = parsePagination(q);
+    const where: Prisma.SoftwareLicenseWhereInput = {
+      archivedAt: null,
+      status: 'ACTIVE',
+      ...(q.q?.trim() ? { name: { contains: q.q.trim(), mode: 'insensitive' as const } } : {}),
+    };
+    const [total, rows] = await Promise.all([
+      this.db.softwareLicense.count({ where }),
+      this.db.softwareLicense.findMany({
+        where,
+        select: { id: true, name: true, licenseType: true, seatsBought: true, seatsAssigned: true, vendor: { select: { name: true } } },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip: paging.skip,
+        take: paging.take,
+      }),
+    ]);
+    return toPage(
+      rows.map((r) => ({ id: r.id, name: r.name, vendor: r.vendor?.name ?? null, licenseType: r.licenseType, hasFreeSeats: r.seatsAssigned < r.seatsBought })),
+      total,
+      paging,
+    );
+  }
+
   today(): string {
     return dayKey(this.clock.now());
   }

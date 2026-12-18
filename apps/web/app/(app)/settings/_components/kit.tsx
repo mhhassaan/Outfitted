@@ -33,6 +33,7 @@ export function FormDrawer({
   submitLabel = 'Save',
   submitting,
   dirty,
+  className,
   children,
 }: {
   open: boolean;
@@ -43,6 +44,8 @@ export function FormDrawer({
   submitLabel?: string;
   submitting?: boolean;
   dirty?: boolean;
+  /** Overrides the drawer width, for example `w-[min(42rem,100vw)]`. */
+  className?: string;
   children: ReactNode;
 }) {
   const [ask, setAsk] = useState(false);
@@ -54,6 +57,7 @@ export function FormDrawer({
         onOpenChange={(o) => !o && tryClose()}
         title={title}
         description={description}
+        className={className}
         footer={
           <>
             <Button onClick={tryClose} disabled={submitting}>
