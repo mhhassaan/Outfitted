@@ -80,3 +80,16 @@ For a demo database that is the end: sign in as `ceo@outfitted.demo` (see the ro
 - `prepared statement ... already exists`: the pooled URL is missing `pgbouncer=true`.
 - Migration or bootstrap hangs: you are using the `-pooler` host. Switch to the direct host.
 - `db:verify` (`scripts/db/verify-integrity.sh`) needs a superuser to create a throwaway database, so run it against local PostgreSQL or CI, not Neon.
+
+## Seeding a remote database
+
+Every statement is a network round trip, and the seed writes through the real services (each write plus its
+audit row), so a far-away Neon project is slow: `SEED_MODE=full` (400 assets, 90 days of stock history) can take
+well over an hour from another continent.
+
+- Use `SEED_MODE=small` (about 60 assets) for a first look: `$env:SEED_MODE="small"; npm run db:seed`.
+- Better, run the seed from a machine near the database (same region), for example a small cloud VM or Codespace.
+- `db:seed` allows 10-minute transactions (`DB_TX_TIMEOUT_MS`, `DB_TX_MAX_WAIT_MS`) and prints progress.
+- The asset step is resumable: after an interruption just run `npm run db:seed` again; registered assets,
+  assignments, life events and printed label sheets are skipped. The stock history and request steps are
+  all-or-nothing by design: if one of them fails halfway, `npm run db:reset` (development only) and seed again.

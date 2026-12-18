@@ -58,7 +58,7 @@ export interface SeedAssetInput {
  * Assets, assignments and history for the demo, written through the same services the API uses, as the IT and Store
  * demo users (SRS 4.9: "calls the application services as the matching demo user"). Business dates reach the services
  * as ordinary body fields (purchase date, in-service date); audit and history rows carry the real time of the run.
- * Skipped when the register already holds assets.
+ * Resumable: an interrupted run is continued from the point where it stopped.
  */
 @Injectable()
 export class SeedAssetsService {
@@ -78,10 +78,10 @@ export class SeedAssetsService {
 
   async run(input: SeedAssetInput, log: (line: string) => void): Promise<{ created: number; skipped: boolean }> {
     const db = this.prisma.client;
-    if ((await db.asset.count()) > 0) {
-      log('seed: assets already present, skipped');
-      return { created: 0, skipped: true };
-    }
+    // Resumable: the plan below is deterministic, so an earlier, interrupted run is picked up where it stopped
+    // (registered assets, assignments, the life events and the label sheets are each checked before they are redone).
+    const existing = await db.asset.findMany({ select: { id: true, tag: true }, orderBy: [{ createdAt: 'asc' }, { tag: 'asc' }] });
+    if (existing.length > 0) log(`seed: assets found from an earlier run (${existing.length}), continuing from there`);
     const full = input.mode === 'full';
     const rand = rng(SEED_FAKER_SEED);
     const now = this.clock.now();
@@ -150,7 +150,9 @@ export class SeedAssetsService {
           delete (body as Record<string, unknown>).warrantyEnd;
           delete (body as Record<string, unknown>).invoiceRef;
         }
-        const created = (await this.assets.create(body, principal)) as { id: string; tag: string };
+        const prior = existing[planned.length];
+        const created = prior ?? ((await this.assets.create(body, principal)) as { id: string; tag: string });
+        if (!prior && planned.length % 25 === 24) log(`seed: assets ${planned.length + 1} registered so far`);
         planned.push({ id: created.id, tag: created.tag, leaf, principal, wantStatus, noWipe: !(cat?.wipe ?? false) });
       }
     }
@@ -161,11 +163,23 @@ export class SeedAssetsService {
     let h = 0;
     let assigned = 0;
     const assignedList: { asset: Planned; assignmentId: string; userId: string }[] = [];
+    const doneAssignments = new Map<string, { id: string; userId: string | null }>();
+    for (const a of await db.assignment.findMany({ select: { id: true, assetId: true, userId: true }, orderBy: { createdAt: 'asc' } })) {
+      if (!doneAssignments.has(a.assetId)) doneAssignments.set(a.assetId, { id: a.id, userId: a.userId });
+    }
     for (const p of planned) {
       if (p.wantStatus !== 'ASSIGNED') continue;
       const person = holders[h++ % holders.length];
+      const before = doneAssignments.get(p.id);
+      if (before) {
+        // already assigned by an earlier run: keep the random sequence in step, change nothing
+        rand();
+        assignedList.push({ asset: p, assignmentId: before.id, userId: before.userId ?? person.id });
+        continue;
+      }
       const a = await this.assignments.assign(p.id, { userId: person.id, conditionOut: 'GOOD', note: 'Issued from the store' }, p.principal);
       assigned++;
+      if (assigned % 25 === 0) log(`seed: assignments ${assigned} so far`);
       assignedList.push({ asset: p, assignmentId: a.id, userId: person.id });
       if (rand() < 0.65) {
         const holder = this.principal(person.id, person.name, ['EMPLOYEE'], [AssetPerm.READ]);
@@ -179,22 +193,23 @@ export class SeedAssetsService {
     const nMoves = full ? 4 : 1;
     const nDamaged = full ? 3 : 1;
     const nLost = full ? 2 : 1;
-    const pool = assignedList.filter((x) => x.asset.noWipe);
+    const lifeDone = (await db.asset.count({ where: { status: 'LOST' } })) > 0; // the last event of this step
+    const pool = lifeDone ? [] : assignedList.filter((x) => x.asset.noWipe);
     for (let i = 0; i < nTransfers && i < pool.length; i++) {
       const from = pool[i];
       const to = holders[(h + i * 3 + 1) % holders.length];
       if (to.id === from.userId) continue;
       await this.assignments.transfer(from.asset.id, { toUserId: to.id, reason: 'Handed over to a colleague after a team change' }, from.asset.principal);
     }
-    const idle = planned.filter((p) => p.wantStatus === 'IN_STOCK');
+    const idle = lifeDone ? [] : planned.filter((p) => p.wantStatus === 'IN_STOCK');
     for (let i = 0; i < nMoves && i < idle.length; i++) {
       await this.assets.move(idle[i].id, { locationId: pick(rooms.filter((r) => r !== storeRoom)), reason: 'Moved to the floor that needs spares' }, idle[i].principal);
     }
-    const voidable = assignedList.filter((x) => x.asset.noWipe).slice(nTransfers, nTransfers + 1)[0];
+    const voidable = lifeDone ? undefined : assignedList.filter((x) => x.asset.noWipe).slice(nTransfers, nTransfers + 1)[0];
     if (voidable) {
       await this.assignments.void(voidable.assignmentId, 'Assigned to the wrong person by mistake', voidable.asset.principal);
     }
-    const damaged = assignedList.filter((x) => x.asset.noWipe && x !== voidable).slice(nTransfers + 1, nTransfers + 1 + nDamaged);
+    const damaged = (lifeDone ? [] : assignedList).filter((x) => x.asset.noWipe && x !== voidable).slice(nTransfers + 1, nTransfers + 1 + nDamaged);
     for (const d of damaged) {
       await this.assignments.returnAsset(d.asset.id, { conditionIn: 'DAMAGED', note: 'Cracked casing reported at the desk' }, d.asset.principal);
     }
@@ -204,9 +219,17 @@ export class SeedAssetsService {
     }
 
     // 4. labels for most of the register, then one physical audit of a room
-    const toLabel = planned.slice(0, Math.floor(planned.length * 0.7));
-    for (let i = 0; i < toLabel.length; i += 100) {
-      await this.labels.print({ ids: toLabel.slice(i, i + 100).map((p) => p.id), layout: 'A4-3x8' }, it);
+    // Small sheets (24 labels, one A4 page each): every sheet is one transaction with one audit row per asset, so a
+    // high-latency database never needs a long transaction, and a re-run skips the assets that already have a label.
+    const printed = new Set((await db.asset.findMany({ where: { labelPrintCount: { gt: 0 } }, select: { id: true } })).map((a) => a.id));
+    const toLabel = planned.slice(0, Math.floor(planned.length * 0.7)).filter((p) => !printed.has(p.id));
+    for (let i = 0; i < toLabel.length; i += 24) {
+      await this.labels.print({ ids: toLabel.slice(i, i + 24).map((p) => p.id), layout: 'A4-3x8' }, it);
+      log(`seed: labels ${Math.min(i + 24, toLabel.length)} of ${toLabel.length}`);
+    }
+    if ((await db.assetAudit.count()) > 0) {
+      log('seed: physical audit already present');
+      return { created: planned.length, skipped: false };
     }
     const roomId = input.loc.rooms[1]?.['Open Office A'] ?? input.loc.rooms[1]?.['Open Office'] ?? input.loc.floors[1];
     const audit = await this.audits.open({ locationId: roomId, note: 'Seed: opening count' }, it);

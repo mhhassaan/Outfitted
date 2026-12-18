@@ -12,6 +12,10 @@ import { SeedModule, SeedConfigError, SeedRunner, resolveSeedOptions } from '../
 
 async function main(): Promise<number> {
   loadDotEnv();
+  // Against a remote database every statement costs a network round trip, so allow long transactions
+  // (set DB_TX_TIMEOUT_MS yourself to change it). The API itself keeps the 15 s default.
+  process.env.DB_TX_TIMEOUT_MS ??= '600000';
+  process.env.DB_TX_MAX_WAIT_MS ??= '60000';
   const options = resolveSeedOptions(process.env); // fails fast before any connection
   const app = await NestFactory.createApplicationContext(SeedModule, { logger: ['error', 'warn'] });
   try {
