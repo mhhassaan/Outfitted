@@ -108,6 +108,34 @@ describe('seed (small mode, NODE_ENV=test)', () => {
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action IN ('employee.joiner', 'employee.leaver', 'employee.mover')")).toBe(3);
   });
 
+  it('seeds consumable stock through the stock services: 90 days of history, levels equal the ledger, items below their reorder point (4.9.8)', async () => {
+    expect(await n("SELECT count(*) AS n FROM stock_locations WHERE kind = 'PANTRY'")).toBe(3);
+    for (const type of ['RECEIVE', 'ISSUE', 'BULK_ISSUE', 'TRANSFER_IN', 'ADJUST']) {
+      expect([type, (await n(`SELECT count(*) AS n FROM stock_movements WHERE type = '${type}'`)) > 0]).toEqual([type, true]);
+    }
+    expect(await n("SELECT count(*) AS n FROM stock_movements WHERE occurred_at < now() - interval '80 days'")).toBeGreaterThan(0);
+    // every bulk issue is paired with a TRANSFER_IN at a pantry through counterpartId
+    expect(
+      await n("SELECT count(*) AS n FROM stock_movements b WHERE b.type = 'BULK_ISSUE' AND NOT EXISTS (SELECT 1 FROM stock_movements t WHERE t.counterpart_id = b.id AND t.type = 'TRANSFER_IN')"),
+    ).toBe(0);
+    // levels equal the ledger (the reconciliation query of 4.6.9)
+    expect(
+      await n(`SELECT count(*) AS n FROM stock_levels l FULL JOIN (SELECT item_model_id, stock_location_id, sum(quantity) q FROM stock_movements GROUP BY 1, 2) m
+        ON m.item_model_id = l.item_model_id AND m.stock_location_id = l.stock_location_id WHERE coalesce(m.q, 0) <> coalesce(l.quantity, 0)`),
+    ).toBe(0);
+    expect(await n("SELECT count(*) AS n FROM stock_adjustments WHERE status = 'PENDING_APPROVAL'")).toBeGreaterThanOrEqual(1);
+    expect(await n("SELECT count(*) AS n FROM stock_counts WHERE status = 'APPLIED'")).toBe(1);
+    const below = await n('SELECT count(*) AS n FROM stock_levels l JOIN item_models m ON m.id = l.item_model_id WHERE l.quantity <= coalesce(l.reorder_point, m.reorder_point)');
+    expect(below).toBeGreaterThanOrEqual(3);
+    // Tea bags at Floor 2 Pantry is below its point with no alert sent yet, so the daily job raises it
+    const tea = await owner.$queryRawUnsafe<{ q: string; notified: boolean }[]>(
+      `SELECT l.quantity::text AS q, l.low_stock_notified_at IS NOT NULL AS notified FROM stock_levels l JOIN item_models m ON m.id = l.item_model_id JOIN stock_locations s ON s.id = l.stock_location_id
+        WHERE m.name = 'Tea bags, 100 pack' AND s.name = 'Floor 2 Pantry' AND l.quantity < coalesce(l.reorder_point, m.reorder_point)`,
+    );
+    expect(tea).toHaveLength(1);
+    expect(tea[0].notified).toBe(false);
+  });
+
   it('creates the people of 4.9.11 with positions, managers and contract users', async () => {
     const email = (e: string) => `${e}@outfitted.demo`;
     const roles = async (e: string) =>
