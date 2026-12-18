@@ -5,7 +5,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { World, buildWorld } from './requests-helpers';
 import { Person, auditActions } from './rbac-helpers';
 
-type Body = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Body = Record<string, any>;
 
 describe('approvals: chain, delegation, escalation, executive decision, override, cancel (integration)', () => {
   let w: World;
