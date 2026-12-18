@@ -10,6 +10,7 @@ import { requestMetaFromHttp } from './common/request-context.service';
 import { ConfigModule } from './config/config.module';
 import { HealthModule } from './health/health.module';
 import { LicensesModule } from './licenses/licenses.module';
+import { MaintenanceModule } from './maintenance/maintenance.module';
 import { MasterModule } from './master/master.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RbacModule } from './rbac/rbac.module';
@@ -49,6 +50,7 @@ import { UsersModule } from './users/users.module';
     RequestsModule,
     StockModule,
     LicensesModule,
+    MaintenanceModule,
   ],
 })
 export class AppModule {}
