@@ -226,6 +226,8 @@ export class ApprovalRulesService implements OnModuleInit, AdminChangeApplier {
 
   /** Shape and references: every id exists and is usable, and the name is free among live rules. */
   async assertValid(rule: RuleInput, selfId: string | null): Promise<void> {
+    // A stored proposal can be malformed (an older or hand-made payload): refuse it with a 422, never a 500.
+    if (!Array.isArray(rule?.steps)) throw ApiError.validation([{ field: 'steps', message: 'a rule has 1 to 8 steps' }]);
     const problems = ruleProblems(rule);
     const db = this.db;
     const roleIds = [...new Set(rule.steps.map((s) => s.roleId).filter((x): x is string => !!x))];

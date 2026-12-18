@@ -385,7 +385,7 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
       expect((await sa1.c.put('/settings/asset.threshold', { value: 12000, reason: 'raising the asset threshold' })).status).toBe(200);
     });
 
-    it('APPROVAL_RULE changes confirm through the applier hook; without a module they cannot be applied', async () => {
+    it('APPROVAL_RULE changes confirm through the applier hook; a malformed proposal cannot be applied', async () => {
       const pending = app.get(PendingAdminChangeService);
       const prisma = app.get(PrismaService);
       const p = await prisma.runInTx(() =>
@@ -399,8 +399,7 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
       );
       expect(p).toMatchObject({ status: 'PENDING', type: 'APPROVAL_RULE', twoPersonSkipped: false });
       const none = await su1.c.post(`/admin-changes/${p.id}/confirm`);
-      expect(none.status).toBe(422);
-      expect(none.body.details.rule).toBe('NO_APPLIER');
+      expect(none.status).toBe(400); // validation error: the approvals module's applier refuses a rule without steps
       expect((await row(p.id)).status).toBe('PENDING');
       const seen: AdminChangeToApply[] = [];
       app.get(AdminChangeApplierRegistry).register('APPROVAL_RULE', { apply: async (c) => void seen.push(c) });

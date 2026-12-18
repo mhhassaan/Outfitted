@@ -53,6 +53,7 @@ export class SeedMaintenanceService {
   async run(input: SeedMaintenanceInput, log: (line: string) => void): Promise<{ tickets: number; skipped: boolean }> {
     const u = input.users;
     if (!u.it) return { tickets: 0, skipped: true };
+    const seededBefore = (await this.db.maintenanceTicket.count()) + (await this.db.maintenanceSchedule.count());
     const manage = this.principal(
       u.it,
       'IT Support',
@@ -376,6 +377,8 @@ export class SeedMaintenanceService {
         priority: 'MEDIUM',
         assigneeId: u.it,
       });
+    // A second seed run changes nothing, so the jobs (which write a job.run audit row each) run only after new data.
+    if ((await this.db.maintenanceTicket.count()) + (await this.db.maintenanceSchedule.count()) === seededBefore) return { tickets: count, skipped: false };
     const raised = await this.jobs.runSchedules({ trigger: 'SCHEDULE', asOf: today });
     log(`seed: maintenance-schedules job ${raised.status}: ${raised.itemsCreated} preventive tickets raised`);
     const closed = await this.jobs.runAutoClose({ trigger: 'SCHEDULE', asOf: today });
