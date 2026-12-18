@@ -1,0 +1,126 @@
+import { INestApplication } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import { AuditService } from '../src/audit/audit.service';
+import { AuditVerifier } from '../src/audit/audit-verifier';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { ClockService } from '../src/common/clock.service';
+import { World, buildWorld } from './requests-helpers';
+import { auditActions } from './rbac-helpers';
+
+describe('requests: draft, submit, approve, fulfil, complete (integration)', () => {
+  let w: World;
+  let app: INestApplication;
+  let owner: PrismaClient;
+  let n = 0;
+
+  beforeAll(async () => {
+    w = await buildWorld();
+    app = w.app;
+    owner = w.owner;
+  });
+  afterAll(async () => {
+    await app.get(AuditService).flushDenied();
+    await app.get(PrismaService).$disconnect();
+    await owner.$disconnect();
+    await app.close();
+  });
+
+  const newAsset = async (modelId: string) =>
+    owner.asset.create({ data: { tag: `OFT-TST-${String(++n).padStart(5, '0')}`, itemModelId: modelId, status: 'IN_STOCK', serial: `SN-${n}-${Date.now()}` } });
+  const line = (modelId: string, quantity = 1) => ({ itemModelId: modelId, quantity });
+
+  it('raises a draft, ignores a client cost, and shows server-set costs', async () => {
+    const res = await w.emp.c.post('/requests', {
+      requestTypeId: w.types.NEW_ITEM,
+      reason: 'Second monitor for the new design work',
+      lines: [{ ...line(w.cat.monitor.id, 2), estimatedUnitCost: '1.00' }],
+      estimatedValue: '5.00',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ status: 'DRAFT', kind: 'NEW_ITEM', estimatedValue: '120000.00', requester: { id: w.emp.user.id } });
+    expect(res.body.lines[0]).toMatchObject({ estimatedUnitCost: '60000.00', quantity: 2 });
+    expect(res.body.approvals).toEqual([]);
+    expect(await auditActions(owner, res.body.id)).toEqual(['request.create']);
+  });
+
+  it('goes from submit to completed with a saved chain', async () => {
+    const asset = await newAsset(w.cat.monitor.id);
+    const created = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'Monitor for the design team desk', lines: [line(w.cat.monitor.id)] });
+    const id = created.body.id as string;
+    const submitted = await w.emp.c.post(`/requests/${id}/submit`);
+    expect(submitted.status).toBe(200);
+    expect(submitted.body.status).toBe('PENDING_APPROVAL');
+    expect(submitted.body.currentStep).toBe(1);
+    expect(submitted.body.approvals).toHaveLength(1);
+    expect(submitted.body.approvals[0]).toMatchObject({ stepOrder: 1, status: 'PENDING', approver: { id: w.lead.user.id }, approverType: 'LINE_MANAGER' });
+
+    // The approver has an APPROVAL_NEEDED notification and sees the request in the inbox.
+    const notes = await owner.notification.findMany({ where: { userId: w.lead.user.id, type: 'APPROVAL_NEEDED' } });
+    expect(notes).toHaveLength(1);
+    const inbox = await w.lead.c.get('/approvals');
+    expect(inbox.status).toBe(200);
+    expect(inbox.body.items.map((i: { subject: { id: string } }) => i.subject.id)).toContain(id);
+
+    const approvalId = submitted.body.approvals[0].id as string;
+    const approved = await w.lead.c.post(`/approvals/${approvalId}/approve`, { comment: 'Fine by me' });
+    expect(approved.status).toBe(200);
+    expect(approved.body).toMatchObject({ approval: { status: 'APPROVED', decidedBy: { id: w.lead.user.id } }, subject: { status: 'APPROVED' } });
+    expect((await owner.notification.count({ where: { userId: w.emp.user.id, type: 'REQUEST_DECIDED' } })) >= 1).toBe(true);
+
+    // the requester cannot fulfil
+    expect((await w.emp.c.post(`/requests/${id}/fulfil`, { lines: [{ lineId: created.body.lines[0].id, assetId: asset.id }] })).status).toBe(403);
+
+    const fulfilled = await w.it.c.post(`/requests/${id}/fulfil`, { lines: [{ lineId: created.body.lines[0].id, assetId: asset.id }] });
+    expect(fulfilled.status).toBe(200);
+    expect(fulfilled.body.status).toBe('COMPLETED');
+    expect(fulfilled.body.lines[0]).toMatchObject({ fulfilledQuantity: 1 });
+    expect(fulfilled.body.links.assignments).toHaveLength(1);
+    const a = await owner.asset.findUniqueOrThrow({ where: { id: asset.id } });
+    expect(a).toMatchObject({ status: 'ASSIGNED', currentHolderId: w.emp.user.id });
+    expect(await owner.notification.count({ where: { userId: w.emp.user.id, type: 'REQUEST_FULFILLED' } })).toBe(1);
+
+    const actions = await auditActions(owner, id);
+    expect(actions).toEqual(['request.create', 'request.submit', 'request.fulfil']);
+    // the saved chain is on the submit row, the approval has its own
+    const submitRow = await owner.auditLog.findFirstOrThrow({ where: { entityId: id, action: 'request.submit' } });
+    expect((submitRow.after as { chain: unknown[] }).chain).toHaveLength(1);
+    expect(await auditActions(owner, approvalId)).toEqual(['approval.approve']);
+    await app.get(AuditService).flushDenied();
+    expect(await app.get(AuditVerifier).verifyChain()).toMatchObject({ ok: true });
+  });
+
+  it('refuses a double approve with 409 and keeps the first decision', async () => {
+    const created = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'Headset for calls with the vendor', lines: [line(w.cat.headset.id)], submit: true });
+    expect(created.status).toBe(201);
+    const approvalId = created.body.approvals[0].id as string;
+    const [a, b] = await Promise.all([w.lead.c.post(`/approvals/${approvalId}/approve`, {}), w.lead.c.post(`/approvals/${approvalId}/approve`, {})]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const again = await w.lead.c.post(`/approvals/${approvalId}/approve`, {});
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe('CONFLICT');
+    expect(await owner.auditLog.count({ where: { entityId: approvalId, action: 'approval.approve' } })).toBe(1);
+    expect(await owner.auditLog.count({ where: { entityId: approvalId, action: 'approval.decide.denied' } })).toBeGreaterThanOrEqual(1);
+  });
+
+  it('refuses a stranger and the requester on a decision with audited denials', async () => {
+    const created = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'Keyboard with a Urdu layout please', lines: [line(w.cat.headset.id)], submit: true });
+    const approvalId = created.body.approvals[0].id as string;
+    expect((await w.cto.c.post(`/approvals/${approvalId}/approve`, {})).status).toBe(403);
+    expect((await w.other.c.post(`/approvals/${approvalId}/approve`, {})).status).toBe(403);
+    const self = await w.emp.c.post(`/approvals/${approvalId}/approve`, {});
+    expect(self.status).toBe(403);
+    await app.get(AuditService).flushDenied();
+    expect(await owner.auditLog.count({ where: { entityId: approvalId, action: 'approval.decide.denied' } })).toBeGreaterThanOrEqual(1);
+    // reject needs a reason
+    expect((await w.lead.c.post(`/approvals/${approvalId}/reject`, { comment: 'no' })).status).toBe(400);
+    const rejected = await w.lead.c.post(`/approvals/${approvalId}/reject`, { comment: 'Not in this quarter budget' });
+    expect(rejected.status).toBe(200);
+    expect(rejected.body.subject.status).toBe('REJECTED');
+    const detail = await w.emp.c.get(`/requests/${created.body.id}`);
+    expect(detail.body).toMatchObject({ status: 'REJECTED', rejectionReason: 'Not in this quarter budget' });
+  });
+
+  it('keeps the clock honest', () => {
+    expect(app.get(ClockService).now().getTime()).toBeGreaterThan(0);
+  });
+});

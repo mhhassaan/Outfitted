@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { RequestKind } from '@prisma/client';
-import { ApiError } from '../common/api-error';
 import { PrismaService } from '../prisma/prisma.service';
+import { ApprovalEngine } from '../approvals/approval-engine.service';
+import { RequestsSystem } from '../requests/request-system.service';
 
 /**
- * The request engine is Phase 3. Until it exists, the people slice creates the RETURN request of a leaver, the
- * pre-approved kit request of a joiner or mover, and cancels or moves a leaver's open requests and approval steps
- * with Prisma, in the shape of SRS 4.3 (Request, RequestLine, Approval, Delegation). Phase 3 replaces this one file.
+ * The people slice's view of the request engine. Creating the pre-approved kit of a joiner or mover, the RETURN request
+ * of a leaver, cancelling a leaver's open requests and moving their approval steps go through the request and approval
+ * services (audit rows, approval rows, engine rules). The remaining methods are the return-line bookkeeping of the
+ * clearance checklist, which the employee services audit themselves (SRS 4.3 Request, RequestLine, Approval, Delegation).
  */
 
 export interface KitRequestLine {
@@ -33,18 +35,14 @@ const OPEN_REQUEST_STATUSES = ['DRAFT', 'SUBMITTED', 'PENDING_APPROVAL', 'APPROV
 
 @Injectable()
 export class RequestsAdapter {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly system: RequestsSystem,
+    private readonly engine: ApprovalEngine,
+  ) {}
 
   private get db() {
     return this.prisma.client;
-  }
-
-  private async typeId(code: string, kind: RequestKind): Promise<string> {
-    const t =
-      (await this.db.requestType.findFirst({ where: { code, archivedAt: null }, select: { id: true } })) ??
-      (await this.db.requestType.findFirst({ where: { kind, archivedAt: null }, select: { id: true } }));
-    if (!t) throw ApiError.internal(`No request type for ${code}; the reference data is not set up`);
-    return t.id;
   }
 
   /**
@@ -52,70 +50,12 @@ export class RequestsAdapter {
    * IN_FULFILMENT at once, one line per kit item, linked to the EmployeeEvent.
    */
   async createPreApprovedKitRequest(o: { eventId: string; userId: string; createdById: string; reason: string; lines: KitRequestLine[]; now: Date }): Promise<{ id: string; number: number }> {
-    const value = o.lines.reduce((s, l) => s + l.quantity * l.estimatedUnitCost, 0);
-    const req = await this.db.request.create({
-      data: {
-        requestTypeId: await this.typeId('JOINER_KIT', 'NEW_ITEM'),
-        kind: 'NEW_ITEM',
-        status: 'IN_FULFILMENT',
-        requesterId: o.userId,
-        beneficiaryId: o.userId,
-        createdById: o.createdById,
-        reason: o.reason.slice(0, 1000),
-        employeeEventId: o.eventId,
-        estimatedValue: value.toFixed(2),
-        submittedAt: o.now,
-        decidedAt: o.now,
-        requestLinesByRequest: {
-          create: o.lines.map((l) => ({
-            itemModelId: l.itemModelId ?? null,
-            softwareLicenseId: l.softwareLicenseId ?? null,
-            quantity: l.quantity,
-            estimatedUnitCost: l.estimatedUnitCost.toFixed(2),
-          })),
-        },
-      },
-      select: { id: true, number: true },
-    });
-    // The system approval (BR-018): the kit is a standing decision, recorded under the HR user who started the event.
-    await this.db.approval.create({
-      data: {
-        subjectType: 'REQUEST',
-        subjectId: req.id,
-        stepOrder: 1,
-        approverType: 'USER',
-        approverId: o.createdById,
-        status: 'APPROVED',
-        decidedById: o.createdById,
-        decidedAt: o.now,
-        activatedAt: o.now,
-        comment: 'System approval: the kit is pre-approved (BR-018)',
-        amountSnapshot: value.toFixed(2),
-      },
-    });
-    return req;
+    return this.system.createPreApprovedKit(o);
   }
 
   /** RETURN request of a leaver: no approval needed (request type RETURN), one line per open holding. */
   async createReturnRequest(o: { eventId: string; userId: string; createdById: string; reason: string; lines: ReturnRequestLine[]; now: Date }): Promise<{ id: string; number: number }> {
-    return this.db.request.create({
-      data: {
-        requestTypeId: await this.typeId('RETURN', 'RETURN'),
-        kind: 'RETURN',
-        status: 'IN_FULFILMENT',
-        requesterId: o.userId,
-        beneficiaryId: o.userId,
-        createdById: o.createdById,
-        reason: o.reason.slice(0, 1000),
-        employeeEventId: o.eventId,
-        submittedAt: o.now,
-        decidedAt: o.now,
-        requestLinesByRequest: {
-          create: o.lines.map((l) => ({ assetId: l.assetId ?? null, softwareLicenseId: l.softwareLicenseId ?? null, quantity: 1, returnStatus: 'OPEN' as const })),
-        },
-      },
-      select: { id: true, number: true },
-    });
+    return this.system.createReturn(o);
   }
 
   async setReturnLineStatus(eventId: string, ref: ReturnRequestLine, status: 'OPEN' | 'RETURNED' | 'RETURNED_DAMAGED' | 'MISSING' | 'WAIVED' | 'ESCALATED_HR', note?: string | null): Promise<void> {
@@ -137,8 +77,7 @@ export class RequestsAdapter {
   }
 
   async cancelRequest(id: string, reason: string, byUserId: string, now: Date): Promise<void> {
-    await this.db.request.update({ where: { id }, data: { status: 'CANCELLED', cancelledAt: now, cancelledById: byUserId, cancelReason: reason.slice(0, 1000), version: { increment: 1 } } });
-    await this.db.approval.updateMany({ where: { subjectType: 'REQUEST', subjectId: id, status: { in: ['PENDING', 'ESCALATED'] } }, data: { status: 'CANCELLED' } });
+    await this.system.cancel(id, reason, byUserId, now);
   }
 
   /** Requests spawned by an event that are still open, cancelled when the event is cancelled. */
@@ -195,7 +134,7 @@ export class RequestsAdapter {
   }
 
   async reassignApproval(id: string, toUserId: string): Promise<void> {
-    await this.db.approval.update({ where: { id }, data: { approverId: toUserId } });
+    await this.engine.reassign(id, toUserId);
   }
 
   /** Ends the person's Delegations, given and received. Returns the ones ended. */

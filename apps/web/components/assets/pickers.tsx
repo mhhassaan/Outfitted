@@ -10,7 +10,7 @@ import type { Page } from '@/lib/api/types';
 import { useDebounced } from '@/lib/hooks/use-debounced';
 
 /** Async options for a picker: debounced search against one list endpoint, first page of matches. */
-function useLookup<T>(key: string, fetcher: (q: string) => Promise<Page<T>>, toOption: (row: T) => ComboboxOption, enabled = true) {
+export function useLookup<T>(key: string, fetcher: (q: string) => Promise<Page<T>>, toOption: (row: T) => ComboboxOption, enabled = true) {
   const [text, setText] = useState('');
   const q = useDebounced(text, 250);
   const query = useQuery({ queryKey: ['lookup', key, q], queryFn: () => fetcher(q), staleTime: 30_000, enabled });
