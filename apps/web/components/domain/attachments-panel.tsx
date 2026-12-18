@@ -89,7 +89,11 @@ export function AttachmentsPanel({
         <CardTitle className="flex items-center gap-2">
           <Paperclip className="size-4 text-fg-subtle" aria-hidden />
           {title}
-          {q.data && <span className="tnum text-xs font-normal text-fg-subtle">{items.length} of {maxPerOwner}</span>}
+          {q.data && (
+            <span className="tnum text-xs font-normal text-fg-subtle">
+              {items.length} of {maxPerOwner}
+            </span>
+          )}
         </CardTitle>
       </CardHeader>
       <CardBody className="flex flex-col gap-3">
@@ -108,9 +112,7 @@ export function AttachmentsPanel({
             className={`flex flex-wrap items-end gap-2 rounded-control border border-dashed p-3 transition-colors duration-150 ${drag ? 'border-accent bg-accent-soft' : 'border-border-strong'}`}
           >
             <div className="w-40">
-              <span className="mb-1 block text-xs font-medium text-fg-muted">
-                Document type
-              </span>
+              <span className="mb-1 block text-xs font-medium text-fg-muted">Document type</span>
               <Select aria-label="Document type" value={kind} onValueChange={(v) => setKind((v as AttachmentKind) ?? defaultKind)} options={kinds.map((k) => ({ value: k, label: sentenceCase(k) }))} />
             </div>
             <input ref={input} type="file" hidden accept={TYPES.join(',')} onChange={(e) => pick(e.target.files)} aria-label="Choose a file to upload" data-testid="attachment-input" />
@@ -164,7 +166,9 @@ export function AttachmentsPanel({
         description="The file is retired and no longer downloadable. The audit record stays."
         confirmLabel="Remove document"
         loading={del.isPending}
-        onConfirm={(reason) => { if (remove) del.mutate({ id: remove.id, reason }); }}
+        onConfirm={(reason) => {
+          if (remove) del.mutate({ id: remove.id, reason });
+        }}
       />
     </Card>
   );

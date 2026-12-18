@@ -32,7 +32,9 @@ export default function VendorsPage() {
       primary: true,
       cell: (r) => (
         <span className="flex min-w-0 max-w-80 items-center gap-2">
-          <span className="truncate font-medium" title={r.name}>{r.name}</span>
+          <span className="truncate font-medium" title={r.name}>
+            {r.name}
+          </span>
           {r.isRepairShop && <Badge tone="info">Repair shop</Badge>}
         </span>
       ),
@@ -45,7 +47,17 @@ export default function VendorsPage() {
   ];
   return (
     <>
-      <PageHeader title="Vendors" description="Suppliers and repair shops. Certificates, contracts and proofs are kept on each vendor." actions={manage && <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => router.push('/settings/vendors/new')}>Add vendor</Button>} />
+      <PageHeader
+        title="Vendors"
+        description="Suppliers and repair shops. Certificates, contracts and proofs are kept on each vendor."
+        actions={
+          manage && (
+            <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => router.push('/settings/vendors/new')}>
+              Add vendor
+            </Button>
+          )
+        }
+      />
       <ViewOnlyBanner manage="vendors.manage" />
       <DataTable
         caption="Vendors"
@@ -55,14 +67,36 @@ export default function VendorsPage() {
         rowKey={(r) => r.id}
         rowActions={(r) => [
           { key: 'open', label: manage ? 'Open and edit' : 'Open', icon: <ExternalLink className="size-3.5" aria-hidden />, href: `/settings/vendors/${r.id}` },
-          ...(manage ? (r.archivedAt ? [{ key: 'restore', label: 'Restore', icon: <RotateCcw className="size-3.5" aria-hidden />, onSelect: () => flow.restore(r) }] : [{ key: 'archive', label: 'Archive', danger: true, icon: <Archive className="size-3.5" aria-hidden />, onSelect: () => flow.ask(r) }]) : []),
+          ...(manage
+            ? r.archivedAt
+              ? [{ key: 'restore', label: 'Restore', icon: <RotateCcw className="size-3.5" aria-hidden />, onSelect: () => flow.restore(r) }]
+              : [{ key: 'archive', label: 'Archive', danger: true, icon: <Archive className="size-3.5" aria-hidden />, onSelect: () => flow.ask(r) }]
+            : []),
         ]}
         onRowClick={(r) => router.push(`/settings/vendors/${r.id}`)}
-        empty={{ title: 'No vendors yet', description: 'Add suppliers and repair shops.', action: manage ? <Button variant="primary" onClick={() => router.push('/settings/vendors/new')}>Add vendor</Button> : undefined }}
+        empty={{
+          title: 'No vendors yet',
+          description: 'Add suppliers and repair shops.',
+          action: manage ? (
+            <Button variant="primary" onClick={() => router.push('/settings/vendors/new')}>
+              Add vendor
+            </Button>
+          ) : undefined,
+        }}
         toolbar={
           <>
             <SearchFilter list={list} placeholder="Search vendors" />
-            <Select aria-label="Type" className="w-36" value={list.params.filters.isRepairShop?.[0] ?? null} placeholder="Type: any" onValueChange={(v) => list.setFilter('isRepairShop', v)} options={[{ value: 'true', label: 'Repair shops' }, { value: 'false', label: 'Suppliers' }]} />
+            <Select
+              aria-label="Type"
+              className="w-36"
+              value={list.params.filters.isRepairShop?.[0] ?? null}
+              placeholder="Type: any"
+              onValueChange={(v) => list.setFilter('isRepairShop', v)}
+              options={[
+                { value: 'true', label: 'Repair shops' },
+                { value: 'false', label: 'Suppliers' },
+              ]}
+            />
             <ArchivedFilter list={list} />
             <ClearFilters list={list} />
           </>

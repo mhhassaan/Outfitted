@@ -16,7 +16,8 @@ import { useListParams } from '@/lib/hooks/use-url-state';
 import { useCan } from '@/lib/session';
 import { ArchivedFilter, FormDrawer, ViewOnlyBanner, nullIfEmpty, useArchiveFlow, useCategoryOptions, useVendorOptions } from '../_components/kit';
 
-const intStr = (label: string, min: number, max: number) => z.string().refine((v) => v.trim() === '' || (/^\d+$/.test(v.trim()) && Number(v) >= min && Number(v) <= max), `${label} must be a whole number from ${min} to ${max}`);
+const intStr = (label: string, min: number, max: number) =>
+  z.string().refine((v) => v.trim() === '' || (/^\d+$/.test(v.trim()) && Number(v) >= min && Number(v) <= max), `${label} must be a whole number from ${min} to ${max}`);
 
 // Mirrors CreateItemModelBody (item-models.dto.ts).
 const schema = z.object({
@@ -69,7 +70,14 @@ function ModelDrawer({ editing, onClose }: { editing: ItemModel | null; onClose:
   const kind = cats.options.find((o) => o.value === categoryId)?.kind ?? editing?.categoryKind ?? null;
   const defs = useEffectiveFields(categoryId, 'ITEM_MODEL');
   return (
-    <FormDrawer open onClose={onClose} title={editing ? 'Edit item model' : 'Add item model'} formId="model-form" submitting={form.formState.isSubmitting} dirty={(form.formState.isDirty || cfDirty) && !form.formState.isSubmitSuccessful}>
+    <FormDrawer
+      open
+      onClose={onClose}
+      title={editing ? 'Edit item model' : 'Add item model'}
+      formId="model-form"
+      submitting={form.formState.isSubmitting}
+      dirty={(form.formState.isDirty || cfDirty) && !form.formState.isSubmitSuccessful}
+    >
       <Form
         id="model-form"
         form={form}
@@ -89,7 +97,9 @@ function ModelDrawer({ editing, onClose }: { editing: ItemModel | null; onClose:
             unit: v.unit.trim(),
             packSize: v.packSize.trim() === '' ? 1 : Number(v.packSize),
             purchaseUnit: nullIfEmpty(v.purchaseUnit),
-            ...(kind === 'CONSUMABLE' ? { reorderPoint: v.reorderPoint.trim() === '' ? null : Number(v.reorderPoint), reorderQuantity: v.reorderQuantity.trim() === '' ? null : Number(v.reorderQuantity) } : {}),
+            ...(kind === 'CONSUMABLE'
+              ? { reorderPoint: v.reorderPoint.trim() === '' ? null : Number(v.reorderPoint), reorderQuantity: v.reorderQuantity.trim() === '' ? null : Number(v.reorderQuantity) }
+              : {}),
             ...(editing?.costMasked ? {} : { defaultUnitCost: nullIfEmpty(v.defaultUnitCost) }),
             currency: v.currency,
             preferredVendorId: v.preferredVendorId || null,
@@ -106,7 +116,7 @@ function ModelDrawer({ editing, onClose }: { editing: ItemModel | null; onClose:
               const mine = e.fields.filter((f) => f.field.startsWith('customFields'));
               if (mine.length) {
                 setCfErrors(Object.fromEntries(mine.map((f) => [f.field.replace(/^customFields\.?/, ''), f.message])));
-                if (mine.length === e.fields.length) throw new Error('Some custom fields need attention.');
+                if (mine.length === e.fields.length) throw new Error('Some custom fields need attention.', { cause: e });
               }
             }
             throw e;
@@ -142,13 +152,21 @@ function ModelDrawer({ editing, onClose }: { editing: ItemModel | null; onClose:
             Last unit price: <Money value={editing.lastUnitPrice} currency={editing.currency} restricted={editing.costMasked} />
             {editing.lastUnitPriceAt && (
               <>
-                {' '}on <DateText value={editing.lastUnitPriceAt} />
+                {' '}
+                on <DateText value={editing.lastUnitPriceAt} />
               </>
             )}{' '}
             (read-only, from purchases)
           </p>
         )}
-        <ComboboxField name="preferredVendorId" label="Preferred vendor" options={vendors.options} onSearch={vendors.onSearch} loading={vendors.loading} selected={editing?.preferredVendorId ? { value: editing.preferredVendorId, label: 'Current vendor' } : undefined} />
+        <ComboboxField
+          name="preferredVendorId"
+          label="Preferred vendor"
+          options={vendors.options}
+          onSearch={vendors.onSearch}
+          loading={vendors.loading}
+          selected={editing?.preferredVendorId ? { value: editing.preferredVendorId, label: 'Current vendor' } : undefined}
+        />
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-[13px] font-medium">Flags</legend>
           <CheckboxField name="isSerialised" label="Serialised (each unit has a serial number)" />
@@ -192,7 +210,9 @@ export default function ItemModelsPage() {
       primary: true,
       cell: (r) => (
         <div className="min-w-0 max-w-72">
-          <p className="truncate font-medium" title={r.name}>{r.name}</p>
+          <p className="truncate font-medium" title={r.name}>
+            {r.name}
+          </p>
           {r.modelNumber && <p className="truncate font-mono text-xs text-fg-subtle">{r.modelNumber}</p>}
         </div>
       ),
@@ -202,17 +222,32 @@ export default function ItemModelsPage() {
     { key: 'sku', header: 'SKU', sortable: true, cell: (r) => (r.sku ? <span className="font-mono text-xs">{r.sku}</span> : <span className="text-fg-subtle">—</span>) },
     { key: 'unit', header: 'Unit', cell: (r) => <span className="tnum">{r.packSize > 1 ? `${r.packSize} ${r.unit} per ${r.purchaseUnit ?? 'pack'}` : r.unit}</span> },
     { key: 'price', header: 'Last price', align: 'right', cell: (r) => <Money value={r.lastUnitPrice ?? null} currency={r.currency} restricted={r.costMasked} /> },
-    { key: 'flags', header: 'Flags', hideOnCard: !0, cell: (r) => (
-      <span className="flex gap-1">
-        {r.isRequestable && <Badge tone="info">Requestable</Badge>}
-        {r.isSerialised && <Badge>Serialised</Badge>}
-        {r.archivedAt && <Badge>Archived</Badge>}
-      </span>
-    ) },
+    {
+      key: 'flags',
+      header: 'Flags',
+      hideOnCard: !0,
+      cell: (r) => (
+        <span className="flex gap-1">
+          {r.isRequestable && <Badge tone="info">Requestable</Badge>}
+          {r.isSerialised && <Badge>Serialised</Badge>}
+          {r.archivedAt && <Badge>Archived</Badge>}
+        </span>
+      ),
+    },
   ];
   return (
     <>
-      <PageHeader title="Item models" description="The catalogue of things the company buys, assigns and stocks." actions={manage && <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>Add item model</Button>} />
+      <PageHeader
+        title="Item models"
+        description="The catalogue of things the company buys, assigns and stocks."
+        actions={
+          manage && (
+            <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>
+              Add item model
+            </Button>
+          )
+        }
+      />
       <ViewOnlyBanner manage="catalogue.manage" />
       <DataTable
         caption="Item models"
@@ -230,12 +265,37 @@ export default function ItemModelsPage() {
                   { key: 'archive', label: 'Archive', danger: true, icon: <Archive className="size-3.5" aria-hidden />, onSelect: () => flow.ask(r) },
                 ]
         }
-        empty={{ title: 'No item models yet', description: 'Add the models you buy so requests and stock can refer to them.', action: manage ? <Button variant="primary" onClick={() => setDrawer({ editing: null })}>Add item model</Button> : undefined }}
+        empty={{
+          title: 'No item models yet',
+          description: 'Add the models you buy so requests and stock can refer to them.',
+          action: manage ? (
+            <Button variant="primary" onClick={() => setDrawer({ editing: null })}>
+              Add item model
+            </Button>
+          ) : undefined,
+        }}
         toolbar={
           <>
             <SearchFilter list={list} placeholder="Search models" />
-            <Select aria-label="Category" className="w-52" value={list.params.filters.categoryId?.[0] ?? null} placeholder="All categories" onValueChange={(v) => list.setFilter('categoryId', v)} options={cats.options} />
-            <Select aria-label="Requestable" className="w-40" value={list.params.filters.isRequestable?.[0] ?? null} placeholder="Requestable: any" onValueChange={(v) => list.setFilter('isRequestable', v)} options={[{ value: 'true', label: 'Requestable' }, { value: 'false', label: 'Not requestable' }]} />
+            <Select
+              aria-label="Category"
+              className="w-52"
+              value={list.params.filters.categoryId?.[0] ?? null}
+              placeholder="All categories"
+              onValueChange={(v) => list.setFilter('categoryId', v)}
+              options={cats.options}
+            />
+            <Select
+              aria-label="Requestable"
+              className="w-40"
+              value={list.params.filters.isRequestable?.[0] ?? null}
+              placeholder="Requestable: any"
+              onValueChange={(v) => list.setFilter('isRequestable', v)}
+              options={[
+                { value: 'true', label: 'Requestable' },
+                { value: 'false', label: 'Not requestable' },
+              ]}
+            />
             <ArchivedFilter list={list} />
             <ClearFilters list={list} />
           </>

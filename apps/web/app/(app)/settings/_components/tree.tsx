@@ -35,7 +35,6 @@ export function TreeList<T extends TreeNode<T>>({ nodes, render, openDepth = 1, 
     for (const { node, depth } of flatten(nodes)) if (depth < openDepth && node.children.length) s.add(node.id);
     return s;
     // only on first data: later refetches keep the user's expansion
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes.length === 0]);
   const [open, setOpen] = useState<Set<string>>(initial);
   useEffect(() => setOpen(initial), [initial]);
