@@ -106,6 +106,8 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   d('license.reclaimDays', 'number', 'licenses', 60, 'Days without use after which a seat is listed as a reclaim candidate.', { schema: posInt }),
   d('license.reclaimNoticeDays', 'number', 'licenses', 7, 'Days the holder has to answer a reclaim notice before IT gets a revoke task.', { schema: posInt }),
   d('repair.replaceRatio', 'number', 'maintenance', 0.5, 'Repair cost to book value ratio above which retirement is recommended.', { schema: z.number().min(0).max(10) }),
+  d('ticket.autoCloseDays', 'number', 'maintenance', 3, 'Days after RESOLVED before a ticket closes by itself (FR-MNT-021).', { schema: nonNegInt }),
+  d('ticket.reopenDays', 'number', 'maintenance', 7, 'Days after RESOLVED or CLOSED within which a ticket can be reopened (FR-MNT-022).', { schema: posInt }),
   d('loss.reportHours', 'number', 'loss', 24, 'Hours within which a loss or damage report is on time (BR-074).', { schema: posInt }),
   d('loss.hrReviewCount', 'number', 'loss', 2, 'Losses by one employee in the window that go to HR review (BR-078).', { schema: posInt }),
   d('loss.hrReviewMonths', 'number', 'loss', 12, 'Window in months for loss.hrReviewCount.', { schema: posInt }),
