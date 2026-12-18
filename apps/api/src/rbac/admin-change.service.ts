@@ -617,7 +617,12 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
       expiresAt: r.expiresAt.toISOString(),
       createdAt: r.createdAt.toISOString(),
       twoPerson: { skipped: !!tp.skipped, ...(tp.skipReason ? { skipReason: tp.skipReason } : {}), ...(tp.eligibleCount !== undefined ? { eligibleCount: tp.eligibleCount } : {}) },
-      detail: r.changeType === 'SETTING' ? { key: payload.key, value: payload.value, categoryId: payload.categoryId ?? null } : null,
+      detail:
+        r.changeType === 'SETTING'
+          ? { key: payload.key, value: payload.value, categoryId: payload.categoryId ?? null }
+          : r.changeType === 'APPROVAL_RULE'
+            ? { operation: payload.operation, ruleId: payload.ruleId ?? null, rule: payload.rule ?? null, before: payload.before ?? null }
+            : null,
     };
   }
 }
