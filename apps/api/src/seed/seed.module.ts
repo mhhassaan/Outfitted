@@ -20,6 +20,7 @@ import { SeedRequestsService } from './seed-requests.service';
 import { SeedRecorder } from './seed-recorder.service';
 import { SeedStockService } from './seed-stock.service';
 import { StockModule } from '../stock/stock.module';
+import { LicensesModule } from '../licenses/licenses.module';
 import { SeedUsersService } from './seed-users.service';
 import { SeedRunner } from './seed.runner';
 
@@ -43,6 +44,7 @@ import { SeedRunner } from './seed.runner';
     ApprovalsModule,
     RequestsModule,
     StockModule,
+    LicensesModule,
   ],
   providers: [SeedRecorder, SeedAssetsService, SeedMasterService, SeedCatalogueService, SeedUsersService, SeedPeopleEventsService, SeedRequestsService, SeedStockService, SeedRunner],
   exports: [SeedRunner, SeedUsersService],

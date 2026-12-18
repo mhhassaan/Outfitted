@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ApprovalsModule } from '../approvals/approvals.module';
 import { AssetsModule } from '../assets/assets.module';
-import { PrismaLicenseSeatPort } from './prisma-license-seat.port';
+import { LicensesModule } from '../licenses/licenses.module';
+import { LicenseSeatPortAdapter } from '../licenses/license-seat-port';
 import { RequestApprovalHandler } from './request-approval.handler';
 import { RequestCosts } from './request-costs.service';
 import { RequestsSystem } from './request-system.service';
@@ -16,7 +17,7 @@ import { RequestsService } from './requests.service';
  * Consumable lines are issued through STOCK_ISSUE_PORT, which the stock module binds (see request-ports.ts).
  */
 @Module({
-  imports: [ApprovalsModule, AssetsModule],
+  imports: [ApprovalsModule, AssetsModule, LicensesModule],
   controllers: [RequestsController, RequestTypesController],
   providers: [
     RequestCosts,
@@ -24,9 +25,8 @@ import { RequestsService } from './requests.service';
     RequestsService,
     RequestFulfilment,
     RequestsSystem,
-    PrismaLicenseSeatPort,
     { provide: STOCK_ISSUE_PORT, useClass: UnboundStockIssuePort },
-    { provide: LICENSE_SEAT_PORT, useExisting: PrismaLicenseSeatPort },
+    { provide: LICENSE_SEAT_PORT, useExisting: LicenseSeatPortAdapter },
   ],
   exports: [RequestsService, RequestsSystem, RequestFulfilment, RequestApprovalHandler, RequestCosts, STOCK_ISSUE_PORT, LICENSE_SEAT_PORT],
 })

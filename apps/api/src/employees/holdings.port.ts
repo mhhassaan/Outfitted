@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AssetCondition } from '@prisma/client';
+import { LicenseSeatsService } from '../licenses/license-seats.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -67,7 +68,10 @@ const RETURN_OK: AssetCondition[] = ['NEW', 'GOOD', 'FAIR'];
 
 @Injectable()
 export class HoldingsPort {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly seats: LicenseSeatsService,
+  ) {}
 
   private get db() {
     return this.prisma.client;
@@ -253,15 +257,10 @@ export class HoldingsPort {
    * Seat revocation is Phase 4. Until then IT ticks "removed in the vendor console" on the clearance line and the
    * seat is revoked here (frees the seat, keeps `seatsAssigned` in step).
    */
+  /** Revokes the seat through the license service (row lock, counter, version); the clearance closing a line is IT's tick, so access removed is set too. The caller writes the audit row. */
   async revokeSeat(seatId: string, o: { byUserId: string; now: Date }): Promise<{ licenseId: string; changed: boolean }> {
-    const s = await this.db.licenseSeat.findUniqueOrThrow({ where: { id: seatId } });
-    if (s.revokedAt) {
-      if (!s.accessRemovedAt) await this.db.licenseSeat.update({ where: { id: s.id }, data: { accessRemovedAt: o.now } });
-      return { licenseId: s.licenseId, changed: false };
-    }
-    await this.db.licenseSeat.update({ where: { id: s.id }, data: { revokedAt: o.now, revokedById: o.byUserId, accessRemovedAt: s.accessRemovedAt ?? o.now } });
-    await this.db.$executeRaw`UPDATE software_licenses SET seats_assigned = GREATEST(seats_assigned - 1, 0) WHERE id = ${s.licenseId}::uuid`;
-    return { licenseId: s.licenseId, changed: true };
+    const r = await this.seats.revokeRow(seatId, { byUserId: o.byUserId, now: o.now, accessRemoved: true });
+    return { licenseId: r.licenseId, changed: r.changed };
   }
 
   async seatAccessRemoved(seatId: string): Promise<boolean> {
