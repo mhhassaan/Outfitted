@@ -13,6 +13,7 @@ import { SeedCatalogueService } from './seed-catalogue.service';
 import { SeedMasterService, LocationRefs } from './seed-master.service';
 import { SeedPeopleEventsService } from './seed-people-events.service';
 import { headKeyOf, planUsers } from './seed-people';
+import { SeedLoansService } from './seed-loans.service';
 import { SeedRequestsService } from './seed-requests.service';
 import { SeedRecorder } from './seed-recorder.service';
 import { SeedStockService } from './seed-stock.service';
@@ -35,7 +36,7 @@ export interface SeedReport {
 }
 
 export const DEFERRED = [
-  'ON_LOAN, RETIRED and DISPOSED assets (loans and disposal phases); the register holds about a third of the 4.9.5 volumes',
+  'RETIRED and DISPOSED assets (disposal phase); the register holds about a third of the 4.9.5 volumes',
   'purchase request and quote data (their phases); the seeded requests cover item, license, consumable, return and executive cases but no transfer or laptop-loan request',
   'import batches (import phase)',
 ];
@@ -65,6 +66,7 @@ export class SeedRunner {
     private readonly stockSeed: SeedStockService,
     private readonly licenseSeed: SeedLicensesService,
     private readonly maintenanceSeed: SeedMaintenanceService,
+    private readonly loanSeed: SeedLoansService,
     private readonly rec: SeedRecorder,
     private readonly verifier: AuditVerifier,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -207,6 +209,8 @@ export class SeedRunner {
     await this.licenseSeed.run(options.mode, log);
     // Fault tickets in every status, a loaner, a warranty claim, a retirement recommendation and preventive schedules (4.9.12).
     await this.maintenanceSeed.run({ models: cat.models, users: ids }, log);
+    // Pool loans, a reservation queue, an overdue loan and one flagged for loss review (Phase 4).
+    await this.loanSeed.run({ mode: options.mode, users: ids }, log);
     return { created, total: plan.length };
   }
 }

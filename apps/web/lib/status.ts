@@ -67,6 +67,8 @@ const MAP: Record<string, [Tone, StatusIcon]> = {
   REJECTED: ['danger', 'x'],
   LOST: ['danger', 'alert'],
   OVERDUE: ['danger', 'alert'],
+  LOST_REVIEW: ['danger', 'alert'],
+  ON_HOLD: ['warning', 'clock'],
   DAMAGED: ['danger', 'alert'],
   RETURNED_DAMAGED: ['danger', 'alert'],
   FAILED: ['danger', 'x'],

@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { AssetCondition } from '@prisma/client';
 import { LicenseSeatsService } from '../licenses/license-seats.service';
+import { LoanReservationsService } from '../loans/loan-reservations.service';
+import { LoansService } from '../loans/loans.service';
+import type { Principal } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -72,6 +75,14 @@ export class HoldingsPort {
     private readonly prisma: PrismaService,
     private readonly seats: LicenseSeatsService,
   ) {}
+    private readonly loans: LoansService,
+    private readonly reservations: LoanReservationsService,
+  ) {}
+
+  /** The clearance already checked who may act; the loan services only need an acting user and the category limit lifted. */
+  private actingPrincipal(userId: string): Principal {
+    return { userId, name: 'Clearance', sessionId: null, permissions: new Set(['loans.manage']), roleCodes: ['SYSTEM_ADMIN'] };
+  }
 
   private get db() {
     return this.prisma.client;
@@ -217,39 +228,15 @@ export class HoldingsPort {
     await this.db.asset.update({ where: { id: assetId }, data: { lossReviewPending: true } });
   }
 
+  /** Returns the loan through the loans service (asset back in stock or in repair, the queue offered); the wipe record may follow (BR-043). */
   async returnLoan(loanId: string, o: { damaged: boolean; byUserId: string; now: Date; reason: string }): Promise<{ assetId: string }> {
-    const l = await this.db.loan.findUnique({ where: { id: loanId }, include: { asset: true } });
-    if (!l) throw new Error(`loan ${loanId} not found`);
-    if (l.status === 'RETURNED') return { assetId: l.assetId };
-    const condition: AssetCondition = o.damaged ? 'DAMAGED' : RETURN_OK.includes(l.asset.condition) ? l.asset.condition : 'GOOD';
-    await this.db.loan.update({ where: { id: l.id }, data: { status: 'RETURNED', returnedAt: o.now, conditionIn: condition, receivedById: o.byUserId } });
-    const toStatus = o.damaged ? 'IN_REPAIR' : 'IN_STOCK';
-    await this.db.asset.update({ where: { id: l.assetId }, data: { status: toStatus, currentHolderId: null, condition, statusChangedAt: o.now, version: { increment: 1 } } });
-    await this.db.assetHistory.create({
-      data: {
-        assetId: l.assetId,
-        eventType: 'HOLDER_CHANGE',
-        fromStatus: l.asset.status,
-        toStatus,
-        fromHolderId: l.borrowerId,
-        toHolderId: null,
-        fromCondition: l.asset.condition,
-        toCondition: condition,
-        actorId: o.byUserId,
-        reason: o.reason.slice(0, 500),
-        refType: 'loan',
-        refId: l.id,
-        occurredAt: o.now,
-      },
-    });
-    return { assetId: l.assetId };
+    return this.loans.returnForClearance(loanId, { damaged: o.damaged, byUserId: o.byUserId, reason: o.reason }, this.actingPrincipal(o.byUserId));
   }
 
   /** Loan that will not come back (waived or escalated): LOST pending loss review, as the overdue ladder does. */
-  async markLoanLost(loanId: string, o: { now: Date }): Promise<{ assetId: string }> {
-    const l = await this.db.loan.findUniqueOrThrow({ where: { id: loanId } });
-    if (l.status !== 'LOST') await this.db.loan.update({ where: { id: l.id }, data: { status: 'LOST' } });
-    await this.db.asset.update({ where: { id: l.assetId }, data: { lossReviewPending: true, statusChangedAt: o.now } });
+  async markLoanLost(loanId: string, _o: { now: Date }): Promise<{ assetId: string }> {
+    const l = await this.db.loan.findUniqueOrThrow({ where: { id: loanId }, select: { assetId: true, status: true } });
+    if (l.status !== 'LOST') await this.loans.flagLost(loanId, 'Not returned at the leaver clearance', null, { skipAudit: true }, 'mark_lost');
     return { assetId: l.assetId };
   }
 
@@ -333,7 +320,7 @@ export class HoldingsPort {
 
   /** Cancels a reservation. The next WAITING reservation of the model is offered the asset by the loans slice. */
   async cancelReservation(id: string): Promise<void> {
-    await this.db.loanReservation.update({ where: { id }, data: { status: 'CANCELLED' } });
+    await this.reservations.cancelSystem(id, { reason: 'Leaver' });
   }
 
   licensesOwnedBy(userId: string) {
