@@ -43,6 +43,6 @@ import { StockJobsController, StockReportsController } from './stock-reports.con
     { provide: STOCK_ISSUE_PORT, useExisting: StockIssueService },
     { provide: STOCK_APPROVAL_PORT, useClass: DirectStockApprovalPort },
   ],
-  exports: [StockIssueService, StockLedgerService, StockAdjustmentsService, StockAdjustmentApprovalHandler, StockJobsService, StockNotifier, STOCK_ISSUE_PORT, STOCK_APPROVAL_PORT],
+  exports: [StockIssueService, StockCountsService, StockLedgerService, StockAdjustmentsService, StockAdjustmentApprovalHandler, StockJobsService, StockNotifier, STOCK_ISSUE_PORT, STOCK_APPROVAL_PORT],
 })
 export class StockModule {}
