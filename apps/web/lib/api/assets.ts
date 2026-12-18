@@ -135,7 +135,19 @@ export interface MyItems {
     acknowledgedAt: string | null;
     needsAcknowledgement: boolean;
   }[];
-  loans: Record<string, unknown>[];
+  loans: {
+    loanId: string;
+    assetId: string;
+    tag: string;
+    model: string;
+    manufacturer: string | null;
+    status: string;
+    loanedAt: string;
+    dueAt: string | null;
+    extensionCount: number;
+    overdue: boolean;
+    holdExpiresAt: string | null;
+  }[];
   licenseSeats: Record<string, unknown>[];
 }
 

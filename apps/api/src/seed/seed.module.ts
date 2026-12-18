@@ -11,15 +11,21 @@ import { SettingsModule } from '../settings/settings.module';
 import { EmployeesModule } from '../employees/employees.module';
 import { ApprovalsModule } from '../approvals/approvals.module';
 import { RequestsModule } from '../requests/requests.module';
+import { LoansModule } from '../loans/loans.module';
 import { UsersModule } from '../users/users.module';
 import { SeedAssetsService } from './seed-assets.service';
 import { SeedCatalogueService } from './seed-catalogue.service';
 import { SeedMasterService } from './seed-master.service';
 import { SeedPeopleEventsService } from './seed-people-events.service';
+import { SeedLoansService } from './seed-loans.service';
 import { SeedRequestsService } from './seed-requests.service';
 import { SeedRecorder } from './seed-recorder.service';
 import { SeedStockService } from './seed-stock.service';
+import { SeedLicensesService } from './seed-licenses.service';
 import { StockModule } from '../stock/stock.module';
+import { LicensesModule } from '../licenses/licenses.module';
+import { MaintenanceModule } from '../maintenance/maintenance.module';
+import { SeedMaintenanceService } from './seed-maintenance.service';
 import { SeedUsersService } from './seed-users.service';
 import { SeedRunner } from './seed.runner';
 
@@ -43,8 +49,24 @@ import { SeedRunner } from './seed.runner';
     ApprovalsModule,
     RequestsModule,
     StockModule,
+    LicensesModule,
+    MaintenanceModule,
+    LoansModule,
   ],
-  providers: [SeedRecorder, SeedAssetsService, SeedMasterService, SeedCatalogueService, SeedUsersService, SeedPeopleEventsService, SeedRequestsService, SeedStockService, SeedRunner],
+  providers: [
+    SeedRecorder,
+    SeedAssetsService,
+    SeedMasterService,
+    SeedCatalogueService,
+    SeedUsersService,
+    SeedPeopleEventsService,
+    SeedRequestsService,
+    SeedStockService,
+    SeedLicensesService,
+    SeedMaintenanceService,
+    SeedLoansService,
+    SeedRunner,
+  ],
   exports: [SeedRunner, SeedUsersService],
 })
 export class SeedModule {}

@@ -29,7 +29,7 @@ export interface CatalogueItem {
   defaultUnitCost: string | null;
 }
 
-const catalogueItem = (r: Record<string, unknown>): CatalogueItem => {
+export const catalogueItem = (r: Record<string, unknown>): CatalogueItem => {
   const name = [str(r.manufacturer), str(r.name)].filter(Boolean).join(' ');
   return {
     id: text(r.id),
@@ -41,7 +41,7 @@ const catalogueItem = (r: Record<string, unknown>): CatalogueItem => {
   };
 };
 
-const catalogueOption = (m: CatalogueItem): ComboboxOption => ({ value: m.id, label: m.name, description: m.category ?? undefined });
+export const catalogueOption = (m: CatalogueItem): ComboboxOption => ({ value: m.id, label: m.name, description: m.category ?? undefined });
 
 /** Requestable catalogue for the new request form (no cost fields, any requester). */
 export function CatalogueField<T extends FieldValues>(p: { name: Path<T>; label: string; required?: boolean; hint?: React.ReactNode; selected?: ComboboxOption }) {

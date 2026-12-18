@@ -24,14 +24,30 @@ interface AdminChange {
   decisionReason: string | null;
   expiresAt: string;
   createdAt: string;
+  detail?: Record<string, unknown> | null;
 }
 
 type Action = { kind: 'confirm' | 'reject' | 'cancel'; change: AdminChange };
 
+const OPERATION: Record<string, string> = { create: 'Create', update: 'Change', archive: 'Archive' };
+
+/** Approval rule proposals say what changes: the rule name, the amount band and the steps (SCR-66). */
+function describeRule(c: AdminChange): string {
+  const d = (c.detail ?? {}) as {
+    operation?: string;
+    rule?: { name?: string; minAmount?: string | null; maxAmount?: string | null; priority?: number; steps?: { approverType: string; positionKey?: string | null }[] };
+  };
+  const steps = (d.rule?.steps ?? []).map((s) => (s.approverType === 'POSITION' ? (s.positionKey ?? 'Position') : s.approverType).replace(/_/g, ' ').toLowerCase()).join(' > ');
+  const band = d.rule?.minAmount || d.rule?.maxAmount ? `, PKR ${d.rule?.minAmount ?? '0'} to ${d.rule?.maxAmount ?? 'no limit'}` : '';
+  return `${OPERATION[d.operation ?? ''] ?? 'Change'} approval rule "${d.rule?.name ?? 'rule'}"${band}${steps ? `: ${steps}` : ''}`;
+}
+
 const describe = (c: AdminChange) =>
-  c.changeType === 'PASSWORD_RESET'
-    ? `Reset the password of ${c.targetName ?? 'an admin'}`
-    : `${c.change === 'GRANT' ? 'Grant' : 'Revoke'} ${c.roleCode?.replace('_', ' ').toLowerCase()} ${c.change === 'GRANT' ? 'to' : 'from'} ${c.targetName ?? 'a user'}`;
+  c.changeType === 'APPROVAL_RULE'
+    ? describeRule(c)
+    : c.changeType === 'PASSWORD_RESET'
+      ? `Reset the password of ${c.targetName ?? 'an admin'}`
+      : `${c.change === 'GRANT' ? 'Grant' : 'Revoke'} ${c.roleCode?.replace('_', ' ').toLowerCase()} ${c.change === 'GRANT' ? 'to' : 'from'} ${c.targetName ?? 'a user'}`;
 
 /** SCR-82: two-person changes to admin accounts. A different admin than the proposer confirms. */
 export default function AdminChangesPage() {

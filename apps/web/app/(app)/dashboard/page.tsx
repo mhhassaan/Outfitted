@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { WaitingBlock } from '@/components/approvals/waiting-block';
 import { NAV_ICONS, FALLBACK_ICON } from '@/components/shell/nav-icons';
 import { Badge, Card, CardBody, CardHeader, CardTitle, PageHeader, Skeleton } from '@/components/ui';
 import { approvalsApi } from '@/lib/api/requests';
@@ -41,6 +42,7 @@ export default function DashboardPage() {
         title={first ? `Welcome, ${first}` : 'Dashboard'}
         description={me ? `You can open ${plural(me.menu.length, 'screen')} with your ${me.roles.length === 1 ? 'role' : 'roles'}.` : undefined}
       />
+      <WaitingBlock />
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardHeader>

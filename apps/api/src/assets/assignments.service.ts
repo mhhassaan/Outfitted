@@ -8,6 +8,7 @@ import { Page, parsePagination, toPage } from '../common/pagination';
 import type { Principal } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { noticeStatus } from '../licenses/license-math';
 import { AssetLifecycle } from './asset-lifecycle.service';
 import { AssetPerm } from './asset-permissions';
 import { assetScopeWhere } from './asset-scope';
@@ -583,7 +584,30 @@ export class AssignmentsService {
     );
   }
 
-  /** My items: hardware the caller holds now. Loans and license seats are listed empty until their phases (SCR-09). */
+  /** The caller's pool loans in hand or on hold (SCR-09 Loans tab). */
+  private async myLoans(userId: string) {
+    const rows = await this.db.loan.findMany({
+      where: { borrowerId: userId, OR: [{ status: { in: ['RESERVED', 'ACTIVE', 'EXTENDED', 'OVERDUE'] } }, { status: 'LOST', lostConfirmedAt: null, asset: { lossReviewPending: true } }] },
+      include: { asset: { select: { id: true, tag: true, itemModel: { select: { name: true, manufacturer: true } } } }, reservation: { select: { expiresAt: true } } },
+      orderBy: { loanedAt: 'desc' },
+    });
+    const todayYmd = this.clock.now().toISOString().slice(0, 10);
+    return rows.map((l) => ({
+      loanId: l.id,
+      assetId: l.assetId,
+      tag: l.asset.tag,
+      model: l.asset.itemModel.name,
+      manufacturer: l.asset.itemModel.manufacturer,
+      status: l.status,
+      loanedAt: l.loanedAt.toISOString(),
+      dueAt: dateOnly(l.dueAt),
+      extensionCount: l.extensionCount,
+      overdue: l.status === 'OVERDUE' || (!!l.dueAt && ['ACTIVE', 'EXTENDED'].includes(l.status) && dateOnly(l.dueAt)! < todayYmd),
+      holdExpiresAt: l.status === 'RESERVED' ? (l.reservation?.expiresAt?.toISOString() ?? null) : null,
+    }));
+  }
+
+  /** My items: hardware, license seats and pool loans the caller holds now (SCR-09). */
   async myItems(principal: Principal) {
     const rows = await this.db.assignment.findMany({
       where: { userId: principal.userId, returnedAt: null },
@@ -602,6 +626,11 @@ export class AssignmentsService {
       },
       orderBy: { assignedAt: 'desc' },
     });
+    const seats = await this.db.licenseSeat.findMany({
+      where: { userId: principal.userId, revokedAt: null },
+      include: { license: { select: { id: true, name: true, licenseType: true, vendor: { select: { name: true } } } } },
+      orderBy: { assignedAt: 'desc' },
+    });
     return {
       hardware: rows.map((r) => ({
         assignmentId: r.id,
@@ -618,8 +647,20 @@ export class AssignmentsService {
         acknowledgedAt: r.acknowledgedAt?.toISOString() ?? null,
         needsAcknowledgement: r.acknowledgedAt === null,
       })),
-      loans: [],
-      licenseSeats: [],
+      loans: await this.myLoans(principal.userId),
+      licenseSeats: seats.map((s) => ({
+        seatId: s.id,
+        licenseId: s.licenseId,
+        product: s.license.name,
+        licenseType: s.license.licenseType,
+        vendor: s.license.vendor?.name ?? null,
+        assignedAt: s.assignedAt.toISOString(),
+        accessGrantedAt: s.accessGrantedAt?.toISOString() ?? null,
+        lastUsedAt: s.lastUsedAt?.toISOString() ?? null,
+        reclaim: noticeStatus(s),
+        reclaimNoticeAt: s.reclaimNoticeAt?.toISOString() ?? null,
+        reclaimReply: s.reclaimReply,
+      })),
     };
   }
 }

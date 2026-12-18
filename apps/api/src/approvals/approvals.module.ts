@@ -9,6 +9,8 @@ import { ChainPortFactory } from './chain-port';
 import { DelegationsController } from './delegations.controller';
 import { DelegationsService } from './delegations.service';
 import { ApprovalJobsController } from './jobs.controller';
+import { ApprovalRulesController } from './rules/approval-rules.controller';
+import { ApprovalRulesService } from './rules/approval-rules.service';
 
 /**
  * The generic approval engine (SRS 3.7): chain builder, decide, delegation, escalation, executive decision and
@@ -16,8 +18,8 @@ import { ApprovalJobsController } from './jobs.controller';
  * `ApprovalSubjectHandler` with `ApprovalSubjectRegistry` (see approval-subject.ts for the contract and an example).
  */
 @Module({
-  controllers: [ApprovalsController, DelegationsController, ApprovalJobsController],
-  providers: [ApprovalSubjectRegistry, ApprovalNotifier, ChainPortFactory, ApprovalEngine, ApprovalQueries, DelegationsService, ApprovalRemindersJob],
+  controllers: [ApprovalsController, DelegationsController, ApprovalJobsController, ApprovalRulesController],
+  providers: [ApprovalSubjectRegistry, ApprovalNotifier, ChainPortFactory, ApprovalEngine, ApprovalQueries, DelegationsService, ApprovalRemindersJob, ApprovalRulesService],
   exports: [ApprovalSubjectRegistry, ApprovalNotifier, ApprovalEngine, ApprovalQueries, DelegationsService, ApprovalRemindersJob],
 })
 export class ApprovalsModule {}

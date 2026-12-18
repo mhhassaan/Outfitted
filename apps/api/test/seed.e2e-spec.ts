@@ -86,7 +86,7 @@ describe('seed (small mode, NODE_ENV=test)', () => {
     expect(await n('SELECT count(*) AS n FROM approval_rule_steps')).toBe(15);
     expect(await n('SELECT count(*) AS n FROM stock_locations')).toBe(4);
     // The assets phase seeds about 60 assets with their assignments and history; the other phases create nothing yet.
-    expect(await n("SELECT count(*) AS n FROM assets WHERE tag NOT IN ('OFT-LAP-98001', 'OFT-MON-98002', 'OFT-LAP-98003')")).toBe(60);
+    expect(await n("SELECT count(*) AS n FROM assets WHERE tag NOT IN ('OFT-LAP-98001', 'OFT-MON-98002', 'OFT-LAP-98003')")).toBe(61); // 60 from the assets phase plus the spare laptop the maintenance seed registers as a loaner
     expect(await n('SELECT count(*) AS n FROM assignments WHERE returned_at IS NULL')).toBeGreaterThan(25);
     expect(await n('SELECT count(*) AS n FROM asset_history')).toBeGreaterThan(120);
     expect(await n('SELECT count(*) AS n FROM requests WHERE employee_event_id IS NULL')).toBeGreaterThanOrEqual(8);
@@ -187,7 +187,11 @@ describe('seed (small mode, NODE_ENV=test)', () => {
       expect([table, created]).toEqual([table, await n(`SELECT count(*) AS n FROM ${table}`)]);
     }
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'setting.update'")).toBeGreaterThanOrEqual(SETTING_DEFINITIONS.length);
-    expect(await n("SELECT count(*) AS n FROM audit_logs WHERE (actor_type <> 'IMPORT' OR job_name <> 'seed') AND job_name IS DISTINCT FROM 'approval-reminders'")).toBe(0);
+    expect(
+      await n(
+        "SELECT count(*) AS n FROM audit_logs WHERE (actor_type <> 'IMPORT' OR job_name <> 'seed') AND job_name IS DISTINCT FROM 'approval-reminders' AND job_name NOT IN ('maintenance-schedules', 'ticket-auto-close', 'loan-ladder', 'reservation-expiry', 'license-renewals', 'license-reclaim', 'license-unused-report')",
+      ),
+    ).toBe(0);
     expect(await n(`SELECT count(*) AS n FROM audit_logs WHERE request_id <> '${first.requestId}'`)).toBe(0);
     expect(first.requestId).toMatch(/^seed-[0-9a-f]{12}$/);
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'user.role.change'")).toBeGreaterThanOrEqual(30);

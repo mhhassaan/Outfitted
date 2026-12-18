@@ -213,6 +213,19 @@ export interface FulfilLineBody {
   quantity: number;
 }
 
+export interface LicenseChoice {
+  id: string;
+  name: string;
+  vendor: string | null;
+  licenseType: string;
+  hasFreeSeats: boolean;
+}
+
+export interface HeldThings {
+  assets: { id: string; tag: string; model: string }[];
+  seats: { licenseId: string; product: string }[];
+}
+
 export const requestsApi = {
   list: async (query: QueryParams): Promise<Page<RequestRow>> => toPage(await api.get<unknown>('/requests', query), requestRowOf),
   get: async (id: string): Promise<RequestDetail> => requestDetailOf(rec(await api.get<unknown>(`/requests/${id}`))),
@@ -223,6 +236,30 @@ export const requestsApi = {
   lineCost: (id: string, lineId: string, body: { estimatedUnitCost: string; reason: string }) => api.patch<Rec>(`/requests/${id}/lines/${lineId}/cost`, body),
   comments: async (id: string): Promise<RequestComment[]> => toPage(await api.get<unknown>(`/requests/${id}/comments`), commentOf).items,
   addComment: (id: string, body: string) => api.post<Rec>(`/requests/${id}/comments`, { body }),
+  /** Licenses a requester can ask for (no cost, open to every requester). */
+  licenseCatalogue: async (q: string): Promise<Page<LicenseChoice>> =>
+    toPage(await api.get<unknown>('/licenses/catalogue', { q, page: 1, pageSize: 25 }), (r) => ({
+      id: text(r.id),
+      name: text(r.name),
+      vendor: str(r.vendor),
+      licenseType: text(r.licenseType, 'PER_SEAT'),
+      hasFreeSeats: r.hasFreeSeats === undefined ? true : bool(r.hasFreeSeats),
+    })),
+  /** What a person holds now: the assets and license seats a RETURN, TRANSFER, FAULT or REPLACEMENT request can name. */
+  holdings: async (userId: string, self: boolean): Promise<HeldThings> => {
+    if (self) {
+      const r = rec(await api.get<unknown>('/my/items'));
+      return {
+        assets: arr(r.hardware).map((h) => ({ id: text(h.assetId), tag: text(h.tag), model: [str(h.manufacturer), str(h.model)].filter(Boolean).join(' ') })),
+        seats: arr(r.licenseSeats).map((x) => ({ licenseId: text(x.licenseId), product: text(x.product) })),
+      };
+    }
+    const r = rec(await api.get<unknown>(`/employees/${userId}/holdings`));
+    return {
+      assets: arr(r.assets).map((h) => ({ id: text(h.assetId), tag: text(h.tag), model: text(h.itemModel) })),
+      seats: arr(r.seats).map((x) => ({ licenseId: text(x.licenseId), product: text(x.product) })),
+    };
+  },
   types: async (): Promise<RequestTypeLite[]> =>
     toPage(await api.get<unknown>('/request-types', { pageSize: 100, 'filter[active]': 'true' }), (r) => ({
       id: text(r.id),
@@ -354,16 +391,27 @@ export interface WaitingItem {
   label: string;
   detail: string | null;
   href: string | null;
+  /** Working days it has waited; null for a deadline such as a contract end date. */
   ageDays: number | null;
+  /** Older than the escalation threshold (or past its deadline): highlight it. */
   overdue: boolean;
+  escalated: boolean;
 }
 export interface WaitingGroup {
   key: string;
   title: string;
   items: WaitingItem[];
+  /** Items the API counted for this source (may exceed the items listed). */
+  count: number;
+}
+export interface Waiting {
+  groups: WaitingGroup[];
+  total: number;
+  overdueCount: number;
+  escalationDays: number;
 }
 
-const WAITING_TITLES: Record<string, string> = {
+export const WAITING_TITLES: Record<string, string> = {
   approvals: 'Approvals to decide',
   fulfilments: 'Requests to fulfil',
   acknowledgements: 'Items to acknowledge',
@@ -375,19 +423,26 @@ const WAITING_TITLES: Record<string, string> = {
 };
 
 export const waitingApi = {
-  get: async (): Promise<WaitingGroup[]> => {
+  get: async (): Promise<Waiting> => {
     const raw = rec(await api.get<unknown>('/me/waiting'));
-    return Object.keys(WAITING_TITLES).map((key) => ({
-      key,
-      title: WAITING_TITLES[key],
-      items: arr(raw[key]).map((r) => ({
+    const counts = rec(raw.counts);
+    const groups = Object.keys(WAITING_TITLES).map((key) => {
+      const items = arr(raw[key]).map((r) => ({
         id: text(r.id ?? r.subjectId ?? r.link),
         label: text(r.label ?? r.title ?? r.summary ?? r.name ?? r.number, WAITING_TITLES[key]),
         detail: str(r.detail ?? r.description ?? r.requester),
         href: str(r.href ?? r.link ?? r.url),
         ageDays: r.ageDays === undefined || r.ageDays === null ? null : num(r.ageDays),
         overdue: bool(r.overdue ?? r.flagged ?? r.escalated),
-      })),
-    }));
+        escalated: bool(r.escalated),
+      }));
+      return { key, title: WAITING_TITLES[key], items, count: counts[key] === undefined ? items.length : num(counts[key]) };
+    });
+    return {
+      groups,
+      total: raw.total === undefined ? groups.reduce((n, g) => n + g.count, 0) : num(raw.total),
+      overdueCount: raw.overdueCount === undefined ? groups.reduce((n, g) => n + g.items.filter((i) => i.overdue).length, 0) : num(raw.overdueCount),
+      escalationDays: num(raw.escalationDays, 4),
+    };
   },
 };
