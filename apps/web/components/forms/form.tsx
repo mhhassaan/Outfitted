@@ -51,7 +51,7 @@ export function Form<T extends FieldValues>({
   return (
     <FormProvider {...(form as unknown as UseFormReturn<FieldValues>)}>
       {guardUnsaved && <UnsavedChangesGuard dirty={dirty} />}
-      <form id={id} noValidate className={className} onSubmit={(e: FormEvent) => void submit(e)}>
+      <form id={id} method="post" noValidate className={className} onSubmit={(e: FormEvent) => void submit(e)}>
         <FormRootError />
         {children}
       </form>

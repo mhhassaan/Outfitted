@@ -25,6 +25,8 @@ export function setupApp(app: INestApplication): void {
   app.setGlobalPrefix(API_PREFIX);
   app.use(helmet({ referrerPolicy: { policy: 'same-origin' }, frameguard: { action: 'deny' } }));
   app.use(cookieParser(config.cookie.secret));
+  app.use(`/${API_PREFIX}/auth`, noStore); // sign-in, session and profile responses are never cached by browsers or proxies
+  if (config.rateLimitPerMinute > 0) app.use(`/${API_PREFIX}`, rateLimit(config.rateLimitPerMinute));
   app.enableCors({
     origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, !origin || config.allowedOrigins.includes(origin.replace(/\/+$/, ''))),
     credentials: true,
@@ -32,6 +34,35 @@ export function setupApp(app: INestApplication): void {
   });
   app.useGlobalPipes(createValidationPipe());
   setupDocs(app, config);
+}
+
+function noStore(_req: Request, res: Response, next: NextFunction): void {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+}
+
+/** Fixed-window request limit per client IP over the whole API (a floor under the stricter sign-in throttle). */
+export function rateLimit(perMinute: number, windowMs = 60_000) {
+  const hits = new Map<string, { n: number; resetAt: number }>();
+  const sweep = setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k);
+  }, windowMs);
+  sweep.unref();
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const now = Date.now();
+    const key = req.ip ?? 'unknown';
+    let e = hits.get(key);
+    if (!e || e.resetAt <= now) hits.set(key, (e = { n: 0, resetAt: now + windowMs }));
+    e.n += 1;
+    if (e.n > perMinute) {
+      const retry = Math.max(1, Math.ceil((e.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retry));
+      res.status(429).json({ statusCode: 429, code: 'RATE_LIMITED', message: 'Too many requests, slow down', details: { retryAfterSeconds: retry } });
+      return;
+    }
+    next();
+  };
 }
 
 function basicAuth(user: string, password: string) {

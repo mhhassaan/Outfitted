@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { z } from 'zod';
 import { AuthCard } from '@/components/forms/auth-card';
@@ -15,7 +16,14 @@ const schema = z.object({ newPassword: newPasswordSchema, confirm: z.string() })
 
 export function ResetForm() {
   const router = useRouter();
-  const token = useSearchParams().get('token') ?? '';
+  const urlToken = useSearchParams().get('token') ?? '';
+  // Keep the one-time token in memory and take it out of the address bar, history and later Referer values.
+  const [token, setToken] = useState(urlToken);
+  useEffect(() => {
+    if (!urlToken) return;
+    setToken(urlToken);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [urlToken]);
   const form = useApiForm(schema, { defaultValues: { newPassword: '', confirm: '' } });
   if (token.length < 20) {
     return (
