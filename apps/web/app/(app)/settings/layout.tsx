@@ -29,7 +29,10 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
                 <Link
                   href={a.href}
                   aria-current={on ? 'page' : undefined}
-                  className={cn('flex h-8 items-center gap-2 whitespace-nowrap rounded-control px-2.5 text-[13px] font-medium text-fg-muted transition-colors duration-100 hover:bg-surface-2 hover:text-fg', 'aria-[current=page]:bg-accent-soft aria-[current=page]:text-fg')}
+                  className={cn(
+                    'flex h-8 items-center gap-2 whitespace-nowrap rounded-control px-2.5 text-[13px] font-medium text-fg-muted transition-colors duration-100 hover:bg-surface-2 hover:text-fg',
+                    'aria-[current=page]:bg-accent-soft aria-[current=page]:text-fg',
+                  )}
                 >
                   <a.icon className="size-4 shrink-0" aria-hidden />
                   {a.label}

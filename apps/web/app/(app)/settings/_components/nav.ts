@@ -20,5 +20,11 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   { href: '/settings/users', label: 'Users', description: 'Accounts, lock state and temporary passwords.', icon: Users, perms: ['users.manage'] },
   { href: '/settings/tag-prefixes', label: 'Tag prefixes', description: 'Asset tag prefix per category and the next number.', icon: Hash, perms: ['settings.manage', 'settings.read'] },
   { href: '/settings/limits', label: 'Limits and approvers', description: 'Thresholds, reminder days, loan rules and approver positions.', icon: Gauge, perms: ['settings.manage', 'settings.read'] },
-  { href: '/imports/new', label: 'CSV import', description: 'Load users, vendors, locations and more in bulk.', icon: BookUser, perms: ['users.manage', 'employees.manage', 'vendors.manage', 'settings.manage', 'licenses.manage', 'stock.issue', 'assets.import'] },
+  {
+    href: '/imports/new',
+    label: 'CSV import',
+    description: 'Load users, vendors, locations and more in bulk.',
+    icon: BookUser,
+    perms: ['users.manage', 'employees.manage', 'vendors.manage', 'settings.manage', 'licenses.manage', 'stock.issue', 'assets.import'],
+  },
 ];

@@ -27,7 +27,10 @@ const schema = z
   .object({
     name: z.string().trim().min(2, 'Enter at least 2 characters').max(100, 'At most 100 characters'),
     email: z.string().trim().min(1, 'Enter an email').max(254, 'At most 254 characters').email('Enter a valid email'),
-    employeeCode: z.string().trim().regex(/^[A-Za-z0-9-]{3,20}$/, '3 to 20 letters, digits or hyphen'),
+    employeeCode: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9-]{3,20}$/, '3 to 20 letters, digits or hyphen'),
     departmentId: z.string(),
     managerId: z.string(),
     floorLocationId: z.string().min(1, 'Choose the floor'),
@@ -51,16 +54,43 @@ function CreateDrawer({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const [mtext, setMtext] = useState('');
   const depts = useQuery({ queryKey: ['departments', 'all'], queryFn: departmentsApi.all, staleTime: 60_000 });
   const floors = useQuery({ queryKey: ['locations', 'floors'], queryFn: () => api.get<Page<Location>>('/locations', { 'filter[type]': 'FLOOR', pageSize: 100, sort: 'path:asc' }), staleTime: 60_000 });
-  const managers = useQuery({ queryKey: ['users', 'managers', mtext], queryFn: () => api.get<Page<UserRow>>('/users', { q: mtext, status: 'ACTIVE', pageSize: 20 }), placeholderData: (p) => p, staleTime: 30_000 });
+  const managers = useQuery({
+    queryKey: ['users', 'managers', mtext],
+    queryFn: () => api.get<Page<UserRow>>('/users', { q: mtext, status: 'ACTIVE', pageSize: 20 }),
+    placeholderData: (p) => p,
+    staleTime: 30_000,
+  });
   const roles = useQuery({ queryKey: ['roles', 'all'], queryFn: rolesApi.list, enabled: canRoles, staleTime: 60_000 });
   const form = useApiForm(schema, {
-    defaultValues: { name: '', email: '', employeeCode: '', departmentId: '', managerId: '', floorLocationId: '', jobTitle: '', phone: '', joinedAt: new Date().toISOString().slice(0, 10), employmentType: 'EMPLOYEE', contractEndsAt: '', roleIds: [] },
+    defaultValues: {
+      name: '',
+      email: '',
+      employeeCode: '',
+      departmentId: '',
+      managerId: '',
+      floorLocationId: '',
+      jobTitle: '',
+      phone: '',
+      joinedAt: new Date().toISOString().slice(0, 10),
+      employmentType: 'EMPLOYEE',
+      contractEndsAt: '',
+      roleIds: [],
+    },
   });
   const type = form.watch('employmentType');
   const chosen = form.watch('roleIds');
   const grantable = (roles.data?.items ?? []).filter((r) => !r.archived && !ADMIN_ROLES.includes(r.code));
   return (
-    <FormDrawer open onClose={onClose} title="Create user" description="A one-time temporary password is generated. The person must change it at first sign-in." submitLabel="Create user" formId="user-form" submitting={form.formState.isSubmitting} dirty={form.formState.isDirty && !form.formState.isSubmitSuccessful}>
+    <FormDrawer
+      open
+      onClose={onClose}
+      title="Create user"
+      description="A one-time temporary password is generated. The person must change it at first sign-in."
+      submitLabel="Create user"
+      formId="user-form"
+      submitting={form.formState.isSubmitting}
+      dirty={form.formState.isDirty && !form.formState.isSubmitSuccessful}
+    >
       <Form
         id="user-form"
         form={form}
@@ -96,16 +126,30 @@ function CreateDrawer({ onClose, onCreated }: { onClose: () => void; onCreated: 
         <SelectField name="employmentType" label="Employment type" required options={EMPLOYMENT_TYPES.map((t) => ({ value: t, label: sentenceCase(t) }))} />
         {type !== 'EMPLOYEE' && <TextField name="contractEndsAt" label="Contract ends" type="date" required />}
         <ComboboxField name="departmentId" label="Department" options={(depts.data?.items ?? []).map((d) => ({ value: d.id, label: d.name }))} loading={depts.isLoading} />
-        <ComboboxField name="managerId" label="Manager" options={(managers.data?.items ?? []).map((u) => ({ value: u.id, label: u.name, description: u.employeeCode }))} onSearch={setMtext} loading={managers.isFetching} hint="An active user." />
+        <ComboboxField
+          name="managerId"
+          label="Manager"
+          options={(managers.data?.items ?? []).map((u) => ({ value: u.id, label: u.name, description: u.employeeCode }))}
+          onSearch={setMtext}
+          loading={managers.isFetching}
+          hint="An active user."
+        />
         <ComboboxField name="floorLocationId" label="Floor" required options={(floors.data?.items ?? []).map((f) => ({ value: f.id, label: f.path }))} loading={floors.isLoading} />
         {canRoles && (
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-[13px] font-medium">Roles</legend>
-            {roles.isLoading ? <Skeleton className="h-16 w-full" /> : (
+            {roles.isLoading ? (
+              <Skeleton className="h-16 w-full" />
+            ) : (
               <div className="grid gap-1.5 sm:grid-cols-2">
                 {grantable.map((r) => (
                   <label key={r.id} className="flex cursor-pointer items-center gap-2 text-[13px]">
-                    <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={chosen.includes(r.id)} onChange={(e) => form.setValue('roleIds', e.target.checked ? [...chosen, r.id] : chosen.filter((x) => x !== r.id), { shouldDirty: true })} />
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-[var(--accent)]"
+                      checked={chosen.includes(r.id)}
+                      onChange={(e) => form.setValue('roleIds', e.target.checked ? [...chosen, r.id] : chosen.filter((x) => x !== r.id), { shouldDirty: true })}
+                    />
                     {r.name}
                   </label>
                 ))}
@@ -122,8 +166,18 @@ function CreateDrawer({ onClose, onCreated }: { onClose: () => void; onCreated: 
 type ActionKind = 'unlock' | 'reset' | 'deactivate' | 'revoke';
 const COPY: Record<ActionKind, { title: (n: string) => string; description: string; confirm: string; destructive: boolean }> = {
   unlock: { title: (n) => `Unlock ${n}?`, description: 'Clears the failed sign-in counters so the person can try again.', confirm: 'Unlock account', destructive: false },
-  reset: { title: (n) => `Reset the password of ${n}?`, description: 'A new temporary password is issued and all sessions end. The person must change it at next sign-in.', confirm: 'Reset password', destructive: true },
-  deactivate: { title: (n) => `Deactivate ${n}?`, description: 'The account is kept, never deleted. Sessions end at once. Refused for the last administrator.', confirm: 'Deactivate user', destructive: true },
+  reset: {
+    title: (n) => `Reset the password of ${n}?`,
+    description: 'A new temporary password is issued and all sessions end. The person must change it at next sign-in.',
+    confirm: 'Reset password',
+    destructive: true,
+  },
+  deactivate: {
+    title: (n) => `Deactivate ${n}?`,
+    description: 'The account is kept, never deleted. Sessions end at once. Refused for the last administrator.',
+    confirm: 'Deactivate user',
+    destructive: true,
+  },
   revoke: { title: (n) => `Sign ${n} out everywhere?`, description: 'Every session of this person ends.', confirm: 'Sign out everywhere', destructive: true },
 };
 
@@ -174,16 +228,40 @@ function UsersInner() {
       primary: true,
       cell: (r) => (
         <div className="min-w-0 max-w-72">
-          <p className="truncate font-medium" title={r.name}>{r.name}</p>
-          <p className="truncate text-xs text-fg-subtle" title={r.email}>{r.email}</p>
+          <p className="truncate font-medium" title={r.name}>
+            {r.name}
+          </p>
+          <p className="truncate text-xs text-fg-subtle" title={r.email}>
+            {r.email}
+          </p>
         </div>
       ),
     },
     { key: 'employeeCode', header: 'Code', sortable: true, cell: (r) => <span className="font-mono text-xs">{r.employeeCode}</span> },
     { key: 'department', header: 'Department', cell: (r) => deptName(r.departmentId) ?? <span className="text-fg-subtle">—</span> },
-    { key: 'roles', header: 'Roles', cell: (r) => <span className="flex max-w-60 flex-wrap gap-1">{r.roles.map((x) => <Badge key={x.id}>{x.name}</Badge>)}</span> },
+    {
+      key: 'roles',
+      header: 'Roles',
+      cell: (r) => (
+        <span className="flex max-w-60 flex-wrap gap-1">
+          {r.roles.map((x) => (
+            <Badge key={x.id}>{x.name}</Badge>
+          ))}
+        </span>
+      ),
+    },
     { key: 'type', header: 'Type', cell: (r) => sentenceCase(r.employmentType) },
-    { key: 'status', header: 'Status', cell: (r) => (<span className="flex flex-wrap gap-1"><StatusBadge value={r.status} />{r.locked && <Badge tone="danger">Locked</Badge>}{r.mustChangePassword && <Badge tone="warning">Must change password</Badge>}</span>) },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (r) => (
+        <span className="flex flex-wrap gap-1">
+          <StatusBadge value={r.status} />
+          {r.locked && <Badge tone="danger">Locked</Badge>}
+          {r.mustChangePassword && <Badge tone="warning">Must change password</Badge>}
+        </span>
+      ),
+    },
     { key: 'lastLoginAt', header: 'Last sign-in', hideOnCard: !0, cell: (r) => <DateText value={r.lastLoginAt} withTime /> },
   ];
 
@@ -215,22 +293,117 @@ function UsersInner() {
           !manage
             ? []
             : [
-                ...(r.locked ? [{ key: 'unlock', label: 'Unlock', icon: <Unlock className="size-3.5" aria-hidden />, onSelect: () => { setBlocked(null); setAction({ kind: 'unlock', user: r }); } }] : []),
-                { key: 'reset', label: 'Reset password', icon: <KeyRound className="size-3.5" aria-hidden />, onSelect: () => { setBlocked(null); setAction({ kind: 'reset', user: r }); } },
-                { key: 'revoke', label: 'Sign out everywhere', icon: <LogOut className="size-3.5" aria-hidden />, onSelect: () => { setBlocked(null); setAction({ kind: 'revoke', user: r }); } },
-                ...(r.status !== 'INACTIVE' ? [{ key: 'deactivate', label: 'Deactivate', danger: true, icon: <UserX className="size-3.5" aria-hidden />, onSelect: () => { setBlocked(null); setAction({ kind: 'deactivate', user: r }); } }] : []),
+                ...(r.locked
+                  ? [
+                      {
+                        key: 'unlock',
+                        label: 'Unlock',
+                        icon: <Unlock className="size-3.5" aria-hidden />,
+                        onSelect: () => {
+                          setBlocked(null);
+                          setAction({ kind: 'unlock', user: r });
+                        },
+                      },
+                    ]
+                  : []),
+                {
+                  key: 'reset',
+                  label: 'Reset password',
+                  icon: <KeyRound className="size-3.5" aria-hidden />,
+                  onSelect: () => {
+                    setBlocked(null);
+                    setAction({ kind: 'reset', user: r });
+                  },
+                },
+                {
+                  key: 'revoke',
+                  label: 'Sign out everywhere',
+                  icon: <LogOut className="size-3.5" aria-hidden />,
+                  onSelect: () => {
+                    setBlocked(null);
+                    setAction({ kind: 'revoke', user: r });
+                  },
+                },
+                ...(r.status !== 'INACTIVE'
+                  ? [
+                      {
+                        key: 'deactivate',
+                        label: 'Deactivate',
+                        danger: true,
+                        icon: <UserX className="size-3.5" aria-hidden />,
+                        onSelect: () => {
+                          setBlocked(null);
+                          setAction({ kind: 'deactivate', user: r });
+                        },
+                      },
+                    ]
+                  : []),
               ]
         }
-        empty={{ title: 'No users yet', description: 'Create the first account.', action: manage ? <Button variant="primary" onClick={() => setCreating(true)}>Create user</Button> : undefined }}
+        empty={{
+          title: 'No users yet',
+          description: 'Create the first account.',
+          action: manage ? (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              Create user
+            </Button>
+          ) : undefined,
+        }}
         toolbar={
           <>
             <SearchFilter list={list} placeholder="Search name, code or email" />
-            <Select aria-label="Status" className="w-32" value={status || null} placeholder="Status" onValueChange={(v) => url.set({ status: v, page: null })} options={[{ value: 'ACTIVE', label: 'Active' }, { value: 'NOTICE', label: 'On notice' }, { value: 'INACTIVE', label: 'Inactive' }]} />
-            <Select aria-label="Role" className="w-40" value={role || null} placeholder="Role" onValueChange={(v) => url.set({ role: v, page: null })} options={(roles.data?.items ?? []).filter((r) => !r.archived).map((r) => ({ value: r.code, label: r.name }))} />
-            <Select aria-label="Department" className="w-40" value={dept || null} placeholder="Department" onValueChange={(v) => url.set({ departmentId: v, page: null })} options={(depts.data?.items ?? []).map((d) => ({ value: d.id, label: d.name }))} />
-            <Select aria-label="Employment type" className="w-36" value={emp || null} placeholder="Type" onValueChange={(v) => url.set({ employmentType: v, page: null })} options={EMPLOYMENT_TYPES.map((t) => ({ value: t, label: sentenceCase(t) }))} />
-            <Select aria-label="Lock state" className="w-32" value={locked || null} placeholder="Lock state" onValueChange={(v) => url.set({ locked: v, page: null })} options={[{ value: 'true', label: 'Locked' }, { value: 'false', label: 'Not locked' }]} />
-            {(status || role || emp || locked || dept) && <Button variant="ghost" onClick={() => url.set({ status: null, role: null, employmentType: null, locked: null, departmentId: null, page: null })}>Clear selections</Button>}
+            <Select
+              aria-label="Status"
+              className="w-32"
+              value={status || null}
+              placeholder="Status"
+              onValueChange={(v) => url.set({ status: v, page: null })}
+              options={[
+                { value: 'ACTIVE', label: 'Active' },
+                { value: 'NOTICE', label: 'On notice' },
+                { value: 'INACTIVE', label: 'Inactive' },
+              ]}
+            />
+            <Select
+              aria-label="Role"
+              className="w-40"
+              value={role || null}
+              placeholder="Role"
+              onValueChange={(v) => url.set({ role: v, page: null })}
+              options={(roles.data?.items ?? []).filter((r) => !r.archived).map((r) => ({ value: r.code, label: r.name }))}
+            />
+            <Select
+              aria-label="Department"
+              className="w-40"
+              value={dept || null}
+              placeholder="Department"
+              onValueChange={(v) => url.set({ departmentId: v, page: null })}
+              options={(depts.data?.items ?? []).map((d) => ({ value: d.id, label: d.name }))}
+            />
+            <Select
+              aria-label="Employment type"
+              className="w-36"
+              value={emp || null}
+              placeholder="Type"
+              onValueChange={(v) => url.set({ employmentType: v, page: null })}
+              options={EMPLOYMENT_TYPES.map((t) => ({ value: t, label: sentenceCase(t) }))}
+            />
+            <Select
+              aria-label="Lock state"
+              className="w-32"
+              value={locked || null}
+              placeholder="Lock state"
+              onValueChange={(v) => url.set({ locked: v, page: null })}
+              options={[
+                { value: 'true', label: 'Locked' },
+                { value: 'false', label: 'Not locked' },
+              ]}
+            />
+            {(status || role || emp || locked || dept) && (
+              <Button variant="ghost" onClick={() => url.set({ status: null, role: null, employmentType: null, locked: null, departmentId: null, page: null })}>
+                Clear selections
+              </Button>
+            )}
             <ClearFilters list={list} />
           </>
         }
@@ -253,7 +426,11 @@ function UsersInner() {
           description={
             <>
               {COPY[action.kind].description}
-              {blocked && <span role="alert" className="mt-2 block rounded-control bg-danger-bg p-2 text-danger-fg">{blocked}</span>}
+              {blocked && (
+                <span role="alert" className="mt-2 block rounded-control bg-danger-bg p-2 text-danger-fg">
+                  {blocked}
+                </span>
+              )}
             </>
           }
           confirmLabel={COPY[action.kind].confirm}

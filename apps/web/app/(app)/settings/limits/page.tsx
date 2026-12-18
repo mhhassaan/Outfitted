@@ -12,8 +12,44 @@ import { useCan } from '@/lib/session';
 import { sentenceCase } from '@/lib/utils';
 import { ViewOnlyBanner } from '../_components/kit';
 
-const GROUPS = ['approvals', 'assets', 'loans', 'stock', 'alerts', 'purchasing', 'finance', 'licenses', 'maintenance', 'loss', 'people', 'attachments', 'import', 'calendar', 'company', 'security', 'retention'];
-const GROUP_LABEL: Record<string, string> = { approvals: 'Approvals and approver positions', assets: 'Assets', loans: 'Loans', stock: 'Stock', alerts: 'Alerts', purchasing: 'Purchasing', finance: 'Finance', licenses: 'Licenses', maintenance: 'Maintenance', loss: 'Loss and damage', people: 'People', attachments: 'Attachments', import: 'Imports', calendar: 'Calendar', company: 'Company', security: 'Security', retention: 'Retention' };
+const GROUPS = [
+  'approvals',
+  'assets',
+  'loans',
+  'stock',
+  'alerts',
+  'purchasing',
+  'finance',
+  'licenses',
+  'maintenance',
+  'loss',
+  'people',
+  'attachments',
+  'import',
+  'calendar',
+  'company',
+  'security',
+  'retention',
+];
+const GROUP_LABEL: Record<string, string> = {
+  approvals: 'Approvals and approver positions',
+  assets: 'Assets',
+  loans: 'Loans',
+  stock: 'Stock',
+  alerts: 'Alerts',
+  purchasing: 'Purchasing',
+  finance: 'Finance',
+  licenses: 'Licenses',
+  maintenance: 'Maintenance',
+  loss: 'Loss and damage',
+  people: 'People',
+  attachments: 'Attachments',
+  import: 'Imports',
+  calendar: 'Calendar',
+  company: 'Company',
+  security: 'Security',
+  retention: 'Retention',
+};
 const isApprover = (k: string) => k.startsWith('approver.');
 
 function useUserName(id: string | null | undefined) {
@@ -40,7 +76,13 @@ function EditDialog({ row, onClose }: { row: SettingRow; onClose: () => void }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const current = useUserName(row.valueType === 'userId' ? (row.value as string | null) : null);
-  const users = useQuery({ queryKey: ['users', 'approvers', search], queryFn: () => api.get<Page<UserRow>>('/users', { q: search, status: 'ACTIVE', pageSize: 20 }), enabled: row.valueType === 'userId', placeholderData: (p) => p, staleTime: 30_000 });
+  const users = useQuery({
+    queryKey: ['users', 'approvers', search],
+    queryFn: () => api.get<Page<UserRow>>('/users', { q: search, status: 'ACTIVE', pageSize: 20 }),
+    enabled: row.valueType === 'userId',
+    placeholderData: (p) => p,
+    staleTime: 30_000,
+  });
   const approver = isApprover(row.key);
   const chosen = user ?? (current.data ? { value: current.data.id, label: current.data.name } : null);
 
@@ -92,28 +134,55 @@ function EditDialog({ row, onClose }: { row: SettingRow; onClose: () => void }) 
       description={row.description}
       footer={
         <>
-          <Button onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button variant="primary" onClick={() => void save()} loading={busy}>{approver ? 'Propose change' : 'Save'}</Button>
+          <Button onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={() => void save()} loading={busy}>
+            {approver ? 'Propose change' : 'Save'}
+          </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3">
-        {approver && <p className="rounded-control bg-info-bg p-2 text-[13px] text-info-fg">An approver position change needs a second administrator to confirm. The fallback must be an active user who can decide approvals.</p>}
+        {approver && (
+          <p className="rounded-control bg-info-bg p-2 text-[13px] text-info-fg">
+            An approver position change needs a second administrator to confirm. The fallback must be an active user who can decide approvals.
+          </p>
+        )}
         {row.valueType === 'boolean' ? (
           <Switch label={bool ? 'On' : 'Off'} checked={bool} onCheckedChange={setBool} />
         ) : row.valueType === 'userId' ? (
           <Field label="Person" required>
-            {({ id }) => <Combobox id={id} value={chosen} onValueChange={setUser} options={(users.data?.items ?? []).map((u) => ({ value: u.id, label: u.name, description: u.employeeCode }))} onSearch={setSearch} loading={users.isFetching} clearable={false} placeholder="Search active users" />}
+            {({ id }) => (
+              <Combobox
+                id={id}
+                value={chosen}
+                onValueChange={setUser}
+                options={(users.data?.items ?? []).map((u) => ({ value: u.id, label: u.name, description: u.employeeCode }))}
+                onSearch={setSearch}
+                loading={users.isFetching}
+                clearable={false}
+                placeholder="Search active users"
+              />
+            )}
           </Field>
         ) : row.valueType === 'json' ? (
-          <Field label="Value (JSON)" required>{({ id }) => <Textarea id={id} rows={3} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />}</Field>
+          <Field label="Value (JSON)" required>
+            {({ id }) => <Textarea id={id} rows={3} value={text} onChange={(e) => setText(e.target.value)} className="font-mono" />}
+          </Field>
         ) : (
           <Field label={row.valueType === 'money' ? 'Amount (PKR)' : 'Value'} required>
             {({ id }) => <Input id={id} value={text} onChange={(e) => setText(e.target.value)} inputMode={row.valueType === 'string' ? 'text' : 'decimal'} className="tnum" />}
           </Field>
         )}
-        <Field label="Reason" required hint="At least 10 characters. Kept in the audit log.">{({ id, describedBy }) => <Textarea id={id} aria-describedby={describedBy} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />}</Field>
-        {error && <p role="alert" className="rounded-control bg-danger-bg p-2 text-[13px] text-danger-fg">{error}</p>}
+        <Field label="Reason" required hint="At least 10 characters. Kept in the audit log.">
+          {({ id, describedBy }) => <Textarea id={id} aria-describedby={describedBy} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />}
+        </Field>
+        {error && (
+          <p role="alert" className="rounded-control bg-danger-bg p-2 text-[13px] text-danger-fg">
+            {error}
+          </p>
+        )}
       </div>
     </Dialog>
   );
@@ -129,14 +198,26 @@ export default function LimitsPage() {
   const nameQs = useQueries({ queries: userIds.map((id) => ({ queryKey: ['users', 'name', id], queryFn: () => api.get<UserRow>(`/users/${id}`), staleTime: 60_000 })) });
   const names = new Map(userIds.map((id, i) => [id, nameQs[i]?.data?.name ?? '…']));
   const f = filter.trim().toLowerCase();
-  const grouped = GROUPS.map((g) => ({ g, items: rows.filter((r) => r.group === g && (!f || r.key.toLowerCase().includes(f) || r.description.toLowerCase().includes(f))) })).filter((x) => x.items.length);
+  const grouped = GROUPS.map((g) => ({ g, items: rows.filter((r) => r.group === g && (!f || r.key.toLowerCase().includes(f) || r.description.toLowerCase().includes(f))) })).filter(
+    (x) => x.items.length,
+  );
   return (
     <>
-      <PageHeader title="Limits and approver positions" description="Thresholds, reminder days, loan rules and who holds each approver position. Every change needs a reason and is written to the audit log." />
+      <PageHeader
+        title="Limits and approver positions"
+        description="Thresholds, reminder days, loan rules and who holds each approver position. Every change needs a reason and is written to the audit log."
+      />
       <ViewOnlyBanner manage="settings.manage" />
       <div className="relative mb-4 max-w-xs">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-        <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a setting" aria-label="Find a setting" className="h-8 w-full rounded-control border border-border-strong bg-surface pr-2 pl-8 text-[13px] placeholder:text-fg-subtle" />
+        <input
+          type="search"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Find a setting"
+          aria-label="Find a setting"
+          className="h-8 w-full rounded-control border border-border-strong bg-surface pr-2 pl-8 text-[13px] placeholder:text-fg-subtle"
+        />
       </div>
       {q.error ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />

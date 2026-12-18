@@ -29,7 +29,19 @@ export function flatten<T extends TreeNode<T>>(nodes: T[], depth = 0, out: { nod
 }
 
 /** Nested list with expand and collapse (aria-expanded on the toggle). `forceOpen` expands everything while searching. */
-export function TreeList<T extends TreeNode<T>>({ nodes, render, openDepth = 1, forceOpen, label }: { nodes: T[]; render: (node: T, depth: number) => ReactNode; openDepth?: number; forceOpen?: boolean; label: string }) {
+export function TreeList<T extends TreeNode<T>>({
+  nodes,
+  render,
+  openDepth = 1,
+  forceOpen,
+  label,
+}: {
+  nodes: T[];
+  render: (node: T, depth: number) => ReactNode;
+  openDepth?: number;
+  forceOpen?: boolean;
+  label: string;
+}) {
   const initial = useMemo(() => {
     const s = new Set<string>();
     for (const { node, depth } of flatten(nodes)) if (depth < openDepth && node.children.length) s.add(node.id);
@@ -45,7 +57,13 @@ export function TreeList<T extends TreeNode<T>>({ nodes, render, openDepth = 1, 
       else n.add(id);
       return n;
     });
-  const all = useMemo(() => flatten(nodes).filter((x) => x.node.children.length).map((x) => x.node.id), [nodes]);
+  const all = useMemo(
+    () =>
+      flatten(nodes)
+        .filter((x) => x.node.children.length)
+        .map((x) => x.node.id),
+    [nodes],
+  );
 
   const renderLevel = (list: T[], depth: number): ReactNode => (
     <ul className={cn(depth > 0 && 'border-l border-border ml-3')} role={depth === 0 ? 'list' : undefined} aria-label={depth === 0 ? label : undefined}>

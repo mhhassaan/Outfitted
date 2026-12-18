@@ -20,7 +20,12 @@ const CHILD_TYPE: Record<LocationType, LocationType> = { SITE: 'BUILDING', BUILD
 
 // Mirrors CreateLocationBody (locations.dto.ts).
 const schema = z.object({
-  name: z.string().trim().min(2, 'Enter at least 2 characters').max(100, 'At most 100 characters').refine((v) => !v.includes('/'), 'The name must not contain "/"'),
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Enter at least 2 characters')
+    .max(100, 'At most 100 characters')
+    .refine((v) => !v.includes('/'), 'The name must not contain "/"'),
   type: z.enum(LOCATION_TYPES),
   parentId: z.string(),
   code: z.string().max(30, 'At most 30 characters'),
@@ -49,7 +54,14 @@ function LocationDrawer({ editing, parent, nodes, onClose }: { editing: Location
   });
   const type = form.watch('type');
   return (
-    <FormDrawer open onClose={onClose} title={editing ? 'Edit location' : parent ? `Add inside ${parent.name}` : 'Add location'} formId="location-form" submitting={form.formState.isSubmitting} dirty={form.formState.isDirty && !form.formState.isSubmitSuccessful}>
+    <FormDrawer
+      open
+      onClose={onClose}
+      title={editing ? 'Edit location' : parent ? `Add inside ${parent.name}` : 'Add location'}
+      formId="location-form"
+      submitting={form.formState.isSubmitting}
+      dirty={form.formState.isDirty && !form.formState.isSubmitSuccessful}
+    >
       <Form
         id="location-form"
         form={form}
@@ -63,9 +75,19 @@ function LocationDrawer({ editing, parent, nodes, onClose }: { editing: Location
           }
           const common = { name: v.name.trim(), type: v.type, parentId: v.parentId || null };
           if (editing) {
-            await locationsApi.update(editing.id, { ...common, code: nullIfEmpty(v.code), ...(v.site.trim() ? { site: v.site.trim() } : {}), floorNumber: v.floorNumber.trim() === '' ? null : Number(v.floorNumber) });
+            await locationsApi.update(editing.id, {
+              ...common,
+              code: nullIfEmpty(v.code),
+              ...(v.site.trim() ? { site: v.site.trim() } : {}),
+              floorNumber: v.floorNumber.trim() === '' ? null : Number(v.floorNumber),
+            });
           } else {
-            await locationsApi.create({ ...common, ...(v.code.trim() ? { code: v.code.trim() } : {}), ...(v.site.trim() ? { site: v.site.trim() } : {}), ...(v.floorNumber.trim() !== '' ? { floorNumber: Number(v.floorNumber) } : {}) });
+            await locationsApi.create({
+              ...common,
+              ...(v.code.trim() ? { code: v.code.trim() } : {}),
+              ...(v.site.trim() ? { site: v.site.trim() } : {}),
+              ...(v.floorNumber.trim() !== '' ? { floorNumber: Number(v.floorNumber) } : {}),
+            });
           }
           await qc.invalidateQueries({ queryKey: ['locations'] });
           onClose();
@@ -73,7 +95,14 @@ function LocationDrawer({ editing, parent, nodes, onClose }: { editing: Location
       >
         <TextField name="name" label="Name" required maxLength={100} />
         <SelectField name="type" label="Type" required options={LOCATION_TYPES.map((t) => ({ value: t, label: sentenceCase(t) }))} />
-        <ComboboxField name="parentId" label="Inside" required={type !== 'SITE'} options={parentOptions(nodes, editing?.id)} placeholder={type === 'SITE' ? 'None (a site is a top level place)' : 'Search places'} hint={editing ? 'Change this to move the location with everything inside it.' : undefined} />
+        <ComboboxField
+          name="parentId"
+          label="Inside"
+          required={type !== 'SITE'}
+          options={parentOptions(nodes, editing?.id)}
+          placeholder={type === 'SITE' ? 'None (a site is a top level place)' : 'Search places'}
+          hint={editing ? 'Change this to move the location with everything inside it.' : undefined}
+        />
         <div className="grid grid-cols-2 gap-3">
           <TextField name="code" label="Code" maxLength={30} />
           <TextField name="floorNumber" label="Floor number" inputMode="numeric" />
@@ -82,9 +111,19 @@ function LocationDrawer({ editing, parent, nodes, onClose }: { editing: Location
         {editing && (
           <div className="rounded-control bg-surface-2 p-2 text-[13px]">
             <p className="font-medium">Linked stock locations</p>
-            {detail.isLoading ? <p className="text-fg-subtle">Loading…</p> : detail.data?.stockLocations.length ? (
-              <ul className="mt-1 list-disc pl-4">{detail.data.stockLocations.map((s) => <li key={s.id}>{s.name} <span className="text-fg-subtle">({sentenceCase(s.kind)})</span></li>)}</ul>
-            ) : <p className="text-fg-subtle">None.</p>}
+            {detail.isLoading ? (
+              <p className="text-fg-subtle">Loading…</p>
+            ) : detail.data?.stockLocations.length ? (
+              <ul className="mt-1 list-disc pl-4">
+                {detail.data.stockLocations.map((s) => (
+                  <li key={s.id}>
+                    {s.name} <span className="text-fg-subtle">({sentenceCase(s.kind)})</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-fg-subtle">None.</p>
+            )}
           </div>
         )}
       </Form>
@@ -133,7 +172,11 @@ function MoveDialog({ node, nodes, onClose }: { node: LocationNode; nodes: Locat
     >
       <span className="mb-1 block text-[13px] font-medium">New parent</span>
       <Combobox aria-label="New parent" value={value} onValueChange={setValue} options={options} clearable={false} placeholder="Search places" />
-      {error && <p role="alert" className="mt-2 rounded-control bg-danger-bg p-2 text-[13px] text-danger-fg">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 rounded-control bg-danger-bg p-2 text-[13px] text-danger-fg">
+          {error}
+        </p>
+      )}
     </Dialog>
   );
 }
@@ -154,7 +197,10 @@ export default function LocationsPage() {
   });
   const nodes = q.data ?? [];
   const total = flatten(nodes).length;
-  const filtered = useMemo(() => (search.trim() ? filterTree(nodes, (n) => n.name.toLowerCase().includes(search.trim().toLowerCase()) || (n.code ?? '').toLowerCase().includes(search.trim().toLowerCase())) : nodes), [nodes, search]);
+  const filtered = useMemo(
+    () => (search.trim() ? filterTree(nodes, (n) => n.name.toLowerCase().includes(search.trim().toLowerCase()) || (n.code ?? '').toLowerCase().includes(search.trim().toLowerCase())) : nodes),
+    [nodes, search],
+  );
   const sliced = search.trim() ? filtered : nodes;
 
   return (
@@ -179,18 +225,39 @@ export default function LocationsPage() {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or code" aria-label="Search locations" className="h-8 w-full rounded-control border border-border-strong bg-surface pr-2 pl-8 text-[13px] placeholder:text-fg-subtle" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by name or code"
+            aria-label="Search locations"
+            className="h-8 w-full rounded-control border border-border-strong bg-surface pr-2 pl-8 text-[13px] placeholder:text-fg-subtle"
+          />
         </div>
         {q.data && <span className="text-xs text-fg-muted">{plural(total, 'location')}</span>}
       </div>
       <Card>
         <CardBody className="p-2">
           {q.isLoading ? (
-            <div className="flex flex-col gap-2 p-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-7 w-full" />)}</div>
+            <div className="flex flex-col gap-2 p-2">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <Skeleton key={i} className="h-7 w-full" />
+              ))}
+            </div>
           ) : q.error ? (
             <ErrorState error={q.error} onRetry={() => void q.refetch()} />
           ) : sliced.length === 0 ? (
-            <EmptyState title={search ? 'No locations match' : 'No locations yet'} description={search ? 'Try a different search.' : manage ? 'Add a site, then the buildings and floors inside it.' : undefined} action={manage && !search ? <Button variant="primary" onClick={() => setDrawer({ editing: null, parent: null })}>Add location</Button> : undefined} />
+            <EmptyState
+              title={search ? 'No locations match' : 'No locations yet'}
+              description={search ? 'Try a different search.' : manage ? 'Add a site, then the buildings and floors inside it.' : undefined}
+              action={
+                manage && !search ? (
+                  <Button variant="primary" onClick={() => setDrawer({ editing: null, parent: null })}>
+                    Add location
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
             <TreeList
               label="Locations"
@@ -199,7 +266,9 @@ export default function LocationsPage() {
               forceOpen={!!search.trim()}
               render={(l) => (
                 <>
-                  <span className="min-w-0 truncate text-[13px] font-medium" title={l.path}>{l.name}</span>
+                  <span className="min-w-0 truncate text-[13px] font-medium" title={l.path}>
+                    {l.name}
+                  </span>
                   <Badge>{sentenceCase(l.type)}</Badge>
                   {l.code && <span className="hidden font-mono text-xs text-fg-muted sm:inline">{l.code}</span>}
                   {l.floorNumber !== null && l.type !== 'DESK' && <span className="tnum hidden text-xs text-fg-subtle md:inline">Floor {l.floorNumber}</span>}
@@ -207,13 +276,19 @@ export default function LocationsPage() {
                   <span className="flex-1" />
                   {manage && (
                     <DropdownMenu
-                      trigger={<IconButton label={`Actions for ${l.name}`} size="sm"><MoreHorizontal className="size-4" aria-hidden /></IconButton>}
+                      trigger={
+                        <IconButton label={`Actions for ${l.name}`} size="sm">
+                          <MoreHorizontal className="size-4" aria-hidden />
+                        </IconButton>
+                      }
                       entries={
                         l.archivedAt
                           ? [{ key: 'restore', label: 'Restore', icon: <RotateCcw className="size-3.5" aria-hidden />, onSelect: () => flow.restore(l) }]
                           : [
                               { key: 'edit', label: 'Edit', icon: <Pencil className="size-3.5" aria-hidden />, onSelect: () => setDrawer({ editing: l, parent: null }) },
-                              ...(l.type !== 'DESK' ? [{ key: 'add', label: 'Add inside', icon: <Plus className="size-3.5" aria-hidden />, onSelect: () => setDrawer({ editing: null, parent: l }) }] : []),
+                              ...(l.type !== 'DESK'
+                                ? [{ key: 'add', label: 'Add inside', icon: <Plus className="size-3.5" aria-hidden />, onSelect: () => setDrawer({ editing: null, parent: l }) }]
+                                : []),
                               ...(l.type !== 'SITE' ? [{ key: 'move', label: 'Move…', icon: <FolderInput className="size-3.5" aria-hidden />, onSelect: () => setMoving(l) }] : []),
                               'separator' as const,
                               { key: 'archive', label: 'Archive', danger: true, icon: <Archive className="size-3.5" aria-hidden />, onSelect: () => flow.ask(l) },

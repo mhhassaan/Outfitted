@@ -19,7 +19,10 @@ import { ArchivedFilter, FormDrawer, ViewOnlyBanner, useArchiveFlow } from '../_
 // Mirrors CreateDepartmentBody (departments.dto.ts).
 const schema = z.object({
   name: z.string().trim().min(2, 'Enter at least 2 characters').max(100, 'At most 100 characters'),
-  code: z.string().trim().refine((v) => v === '' || /^[A-Za-z0-9_-]{2,20}$/.test(v), 'Use 2 to 20 letters, digits, hyphen or underscore'),
+  code: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || /^[A-Za-z0-9_-]{2,20}$/.test(v), 'Use 2 to 20 letters, digits, hyphen or underscore'),
   headId: z.string(),
   parentId: z.string(),
   isProductTeam: z.boolean(),
@@ -39,7 +42,14 @@ function DepartmentDrawer({ editing, onClose }: { editing: Department | null; on
     defaultValues: { name: editing?.name ?? '', code: editing?.code ?? '', headId: editing?.headId ?? '', parentId: editing?.parentId ?? '', isProductTeam: editing?.isProductTeam ?? false },
   });
   return (
-    <FormDrawer open onClose={onClose} title={editing ? 'Edit department' : 'Add department'} formId="dept-form" submitting={form.formState.isSubmitting} dirty={form.formState.isDirty && !form.formState.isSubmitSuccessful}>
+    <FormDrawer
+      open
+      onClose={onClose}
+      title={editing ? 'Edit department' : 'Add department'}
+      formId="dept-form"
+      submitting={form.formState.isSubmitting}
+      dirty={form.formState.isDirty && !form.formState.isSubmitSuccessful}
+    >
       <Form
         id="dept-form"
         form={form}
@@ -65,7 +75,13 @@ function DepartmentDrawer({ editing, onClose }: { editing: Department | null; on
           selected={editing?.headId && editing.headName ? { value: editing.headId, label: editing.headName } : undefined}
           hint="An active user."
         />
-        <ComboboxField name="parentId" label="Parent department" options={(depts.data?.items ?? []).filter((d) => d.id !== editing?.id).map((d) => ({ value: d.id, label: d.name }))} loading={depts.isLoading} placeholder="None" />
+        <ComboboxField
+          name="parentId"
+          label="Parent department"
+          options={(depts.data?.items ?? []).filter((d) => d.id !== editing?.id).map((d) => ({ value: d.id, label: d.name }))}
+          loading={depts.isLoading}
+          placeholder="None"
+        />
         <CheckboxField name="isProductTeam" label="Product team" hint="Product team members can request pool assets for project work." />
       </Form>
     </FormDrawer>
@@ -83,18 +99,51 @@ export default function DepartmentsPage() {
     archive: departmentsApi.archive,
     restore: departmentsApi.restore,
     invalidate: ['departments'],
-    description: (d) => (d.activeUserCount ? `${d.name} still has ${d.activeUserCount} active ${d.activeUserCount === 1 ? 'person' : 'people'}. Move them first or the archive is refused.` : 'Archived departments are hidden from forms.'),
+    description: (d) =>
+      d.activeUserCount
+        ? `${d.name} still has ${d.activeUserCount} active ${d.activeUserCount === 1 ? 'person' : 'people'}. Move them first or the archive is refused.`
+        : 'Archived departments are hidden from forms.',
   });
   const columns: Column<Department>[] = [
-    { key: 'name', header: 'Name', sortable: true, primary: true, cell: (r) => <span className="block max-w-72 truncate font-medium" title={r.name}>{r.name}</span> },
+    {
+      key: 'name',
+      header: 'Name',
+      sortable: true,
+      primary: true,
+      cell: (r) => (
+        <span className="block max-w-72 truncate font-medium" title={r.name}>
+          {r.name}
+        </span>
+      ),
+    },
     { key: 'code', header: 'Code', sortable: true, cell: (r) => <span className="font-mono text-xs">{r.code}</span> },
     { key: 'head', header: 'Head', cell: (r) => r.headName ?? <span className="text-fg-subtle">—</span> },
     { key: 'people', header: 'People', align: 'right', cell: (r) => <span className="tnum">{r.activeUserCount}</span> },
-    { key: 'flags', header: 'Flags', hideOnCard: !0, cell: (r) => (<span className="flex gap-1">{r.isProductTeam && <Badge tone="info">Product team</Badge>}{r.archivedAt && <Badge>Archived</Badge>}</span>) },
+    {
+      key: 'flags',
+      header: 'Flags',
+      hideOnCard: !0,
+      cell: (r) => (
+        <span className="flex gap-1">
+          {r.isProductTeam && <Badge tone="info">Product team</Badge>}
+          {r.archivedAt && <Badge>Archived</Badge>}
+        </span>
+      ),
+    },
   ];
   return (
     <>
-      <PageHeader title="Departments" description="Who heads each department and how many people are in it." actions={manage && <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>Add department</Button>} />
+      <PageHeader
+        title="Departments"
+        description="Who heads each department and how many people are in it."
+        actions={
+          manage && (
+            <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>
+              Add department
+            </Button>
+          )
+        }
+      />
       <ViewOnlyBanner manage="settings.manage" />
       <DataTable
         caption="Departments"
@@ -112,7 +161,15 @@ export default function DepartmentsPage() {
                   { key: 'archive', label: 'Archive', danger: true, icon: <Archive className="size-3.5" aria-hidden />, onSelect: () => flow.ask(r) },
                 ]
         }
-        empty={{ title: 'No departments yet', description: 'Add the departments people belong to.', action: manage ? <Button variant="primary" onClick={() => setDrawer({ editing: null })}>Add department</Button> : undefined }}
+        empty={{
+          title: 'No departments yet',
+          description: 'Add the departments people belong to.',
+          action: manage ? (
+            <Button variant="primary" onClick={() => setDrawer({ editing: null })}>
+              Add department
+            </Button>
+          ) : undefined,
+        }}
         toolbar={
           <>
             <SearchFilter list={list} placeholder="Search departments" />

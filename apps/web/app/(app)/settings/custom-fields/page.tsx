@@ -30,7 +30,10 @@ const schema = z
   })
   .superRefine((v, ctx) => {
     if (v.type !== 'DROPDOWN') return;
-    const opts = v.options.split('\n').map((o) => o.trim()).filter(Boolean);
+    const opts = v.options
+      .split('\n')
+      .map((o) => o.trim())
+      .filter(Boolean);
     if (opts.length < 1) ctx.addIssue({ code: 'custom', path: ['options'], message: 'Add at least one option' });
     else if (opts.length > 50) ctx.addIssue({ code: 'custom', path: ['options'], message: 'At most 50 options' });
     else if (opts.some((o) => o.length > 60)) ctx.addIssue({ code: 'custom', path: ['options'], message: 'Each option is at most 60 characters' });
@@ -42,12 +45,29 @@ function FieldDrawer({ editing, defaultCategory, onClose }: { editing: CustomFie
   const cats = useCategoryOptions();
   const form = useApiForm(schema, {
     defaultValues: editing
-      ? { categoryId: editing.categoryId, target: editing.target, key: editing.key, label: editing.label, type: editing.type, options: (editing.options ?? []).join('\n'), required: editing.required, helpText: editing.helpText ?? '', sortOrder: String(editing.sortOrder) }
+      ? {
+          categoryId: editing.categoryId,
+          target: editing.target,
+          key: editing.key,
+          label: editing.label,
+          type: editing.type,
+          options: (editing.options ?? []).join('\n'),
+          required: editing.required,
+          helpText: editing.helpText ?? '',
+          sortOrder: String(editing.sortOrder),
+        }
       : { categoryId: defaultCategory, target: 'ASSET', key: '', label: '', type: 'TEXT', options: '', required: false, helpText: '', sortOrder: '' },
   });
   const type = form.watch('type');
   return (
-    <FormDrawer open onClose={onClose} title={editing ? 'Edit custom field' : 'Add custom field'} formId="field-form" submitting={form.formState.isSubmitting} dirty={form.formState.isDirty && !form.formState.isSubmitSuccessful}>
+    <FormDrawer
+      open
+      onClose={onClose}
+      title={editing ? 'Edit custom field' : 'Add custom field'}
+      formId="field-form"
+      submitting={form.formState.isSubmitting}
+      dirty={form.formState.isDirty && !form.formState.isSubmitSuccessful}
+    >
       <Form
         id="field-form"
         form={form}
@@ -55,8 +75,21 @@ function FieldDrawer({ editing, defaultCategory, onClose }: { editing: CustomFie
         successMessage={editing ? 'Field saved' : 'Field created'}
         className="flex flex-col gap-3"
         onSubmit={async (v) => {
-          const options = v.type === 'DROPDOWN' ? v.options.split('\n').map((o) => o.trim()).filter(Boolean) : undefined;
-          const common = { label: v.label.trim(), type: v.type, ...(options ? { options } : {}), required: v.required, helpText: nullIfEmpty(v.helpText), ...(v.sortOrder.trim() !== '' ? { sortOrder: Number(v.sortOrder) } : {}) };
+          const options =
+            v.type === 'DROPDOWN'
+              ? v.options
+                  .split('\n')
+                  .map((o) => o.trim())
+                  .filter(Boolean)
+              : undefined;
+          const common = {
+            label: v.label.trim(),
+            type: v.type,
+            ...(options ? { options } : {}),
+            required: v.required,
+            helpText: nullIfEmpty(v.helpText),
+            ...(v.sortOrder.trim() !== '' ? { sortOrder: Number(v.sortOrder) } : {}),
+          };
           if (editing) await customFieldsApi.update(editing.id, { ...common, key: v.key });
           else await customFieldsApi.create({ ...common, categoryId: v.categoryId, target: v.target, key: v.key });
           await qc.invalidateQueries({ queryKey: ['custom-fields'] });
@@ -70,7 +103,9 @@ function FieldDrawer({ editing, defaultCategory, onClose }: { editing: CustomFie
         ) : (
           <ComboboxField name="categoryId" label="Category" required options={cats.options} loading={cats.query.isLoading} hint="Child categories inherit the field." />
         )}
-        {!editing && <SelectField name="target" label="Used on" required options={FIELD_TARGETS.map((t) => ({ value: t, label: t === 'ITEM_MODEL' ? 'Item models' : t === 'ASSET' ? 'Assets' : 'Licenses' }))} />}
+        {!editing && (
+          <SelectField name="target" label="Used on" required options={FIELD_TARGETS.map((t) => ({ value: t, label: t === 'ITEM_MODEL' ? 'Item models' : t === 'ASSET' ? 'Assets' : 'Licenses' }))} />
+        )}
         <TextField name="label" label="Label" required maxLength={80} />
         <TextField name="key" label="Key" required maxLength={40} hint="Used in imports and exports. The key and type cannot change once values exist." />
         <SelectField name="type" label="Type" required options={FIELD_TYPES.map((t) => ({ value: t, label: sentenceCase(t) }))} />
@@ -111,7 +146,17 @@ export default function CustomFieldsPage() {
   ];
   return (
     <>
-      <PageHeader title="Custom fields" description="Extra fields that appear on asset, item model and license forms for a category and its children." actions={manage && <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>Add field</Button>} />
+      <PageHeader
+        title="Custom fields"
+        description="Extra fields that appear on asset, item model and license forms for a category and its children."
+        actions={
+          manage && (
+            <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>
+              Add field
+            </Button>
+          )
+        }
+      />
       <ViewOnlyBanner manage="settings.manage" />
       <DataTable
         caption="Custom field definitions"
@@ -127,12 +172,27 @@ export default function CustomFieldsPage() {
               ]
             : []
         }
-        empty={{ title: 'No custom fields yet', description: 'Add a field to collect extra details, for example warranty vendor or IMEI.', action: manage ? <Button variant="primary" onClick={() => setDrawer({ editing: null })}>Add field</Button> : undefined }}
+        empty={{
+          title: 'No custom fields yet',
+          description: 'Add a field to collect extra details, for example warranty vendor or IMEI.',
+          action: manage ? (
+            <Button variant="primary" onClick={() => setDrawer({ editing: null })}>
+              Add field
+            </Button>
+          ) : undefined,
+        }}
         toolbar={
           <>
             <SearchFilter list={list} placeholder="Search fields" />
             <Select aria-label="Category" className="w-52" value={category || null} placeholder="All categories" onValueChange={(v) => list.setFilter('categoryId', v)} options={cats.options} />
-            <Select aria-label="Used on" className="w-36" value={list.params.filters.target?.[0] ?? null} placeholder="Used on: any" onValueChange={(v) => list.setFilter('target', v)} options={FIELD_TARGETS.map((t) => ({ value: t, label: sentenceCase(t) }))} />
+            <Select
+              aria-label="Used on"
+              className="w-36"
+              value={list.params.filters.target?.[0] ?? null}
+              placeholder="Used on: any"
+              onValueChange={(v) => list.setFilter('target', v)}
+              options={FIELD_TARGETS.map((t) => ({ value: t, label: sentenceCase(t) }))}
+            />
             <ArchivedFilter list={list} />
             <ClearFilters list={list} />
           </>

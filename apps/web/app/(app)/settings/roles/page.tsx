@@ -22,7 +22,10 @@ const SUPER = 'SUPER_ADMIN';
 
 const newRole = z.object({
   name: z.string().trim().min(2, 'Enter at least 2 characters').max(80, 'At most 80 characters'),
-  code: z.string().trim().refine((v) => v === '' || /^[A-Z][A-Z0-9_]{1,39}$/.test(v), 'Capital letters, digits and underscore, starting with a letter'),
+  code: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || /^[A-Z][A-Z0-9_]{1,39}$/.test(v), 'Capital letters, digits and underscore, starting with a letter'),
   description: z.string().max(1000, 'At most 1,000 characters'),
   reason: z.string().trim().min(10, 'Give a reason of at least 10 characters').max(1000, 'At most 1,000 characters'),
 });
@@ -30,7 +33,12 @@ const newRole = z.object({
 function NewRoleDialog({ source, onClose, onDone }: { source: Role | null; onClose: () => void; onDone: (r: Role) => void }) {
   const form = useApiForm(newRole, { defaultValues: { name: source ? `${source.name} copy` : '', code: '', description: source?.description ?? '', reason: '' } });
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title={source ? `Clone ${source.name}` : 'New role'} description={source ? 'Copies the permissions. Protected permissions are not copied.' : 'Starts with no permissions. Choose them after it is created.'}>
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={source ? `Clone ${source.name}` : 'New role'}
+      description={source ? 'Copies the permissions. Protected permissions are not copied.' : 'Starts with no permissions. Choose them after it is created.'}
+    >
       <Form
         form={form}
         guardUnsaved={false}
@@ -177,11 +185,25 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
           </p>
         )}
         {role.isSystem && !isSuper && <p className="text-[13px] text-fg-muted">A system role keeps its name. Its permissions can be changed. Protected permissions stay with the Super Admin.</p>}
-        {isSuper && <p className="flex items-center gap-2 text-[13px] text-fg-muted"><Lock className="size-4" aria-hidden />The protected permissions are locked on this role.</p>}
+        {isSuper && (
+          <p className="flex items-center gap-2 text-[13px] text-fg-muted">
+            <Lock className="size-4" aria-hidden />
+            The protected permissions are locked on this role.
+          </p>
+        )}
         {!role.isSystem && (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Name" required>
-              {({ id }) => <input id={id} value={name} onChange={(e) => setName(e.target.value)} disabled={!editable} maxLength={80} className="h-8 w-full rounded-control border border-border-strong bg-surface px-2.5 text-[13px] disabled:bg-surface-2 disabled:opacity-60" />}
+              {({ id }) => (
+                <input
+                  id={id}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  disabled={!editable}
+                  maxLength={80}
+                  className="h-8 w-full rounded-control border border-border-strong bg-surface px-2.5 text-[13px] disabled:bg-surface-2 disabled:opacity-60"
+                />
+              )}
             </Field>
             <Field label="Description">{({ id }) => <Textarea id={id} rows={1} value={description} onChange={(e) => setDescription(e.target.value)} disabled={!editable} maxLength={1000} />}</Field>
           </div>
@@ -189,7 +211,14 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-48 flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />
-            <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a permission" aria-label="Find a permission" className="h-8 w-full rounded-control border border-border-strong bg-surface pr-2 pl-8 text-[13px] placeholder:text-fg-subtle" />
+            <input
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Find a permission"
+              aria-label="Find a permission"
+              className="h-8 w-full rounded-control border border-border-strong bg-surface pr-2 pl-8 text-[13px] placeholder:text-fg-subtle"
+            />
           </div>
           <span className="tnum text-xs text-fg-muted">{plural(Object.keys(draft).length, 'permission')} granted</span>
         </div>
@@ -205,7 +234,9 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
                 <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2 px-3 py-1.5">
                   <h3 className="text-[13px] font-semibold">{mod}</h3>
                   <div className="flex items-center gap-3">
-                    <span className="tnum text-xs text-fg-muted">{granted} of {list.length}</span>
+                    <span className="tnum text-xs text-fg-muted">
+                      {granted} of {list.length}
+                    </span>
                     {editable && grantable.length > 0 && (
                       <Checkbox
                         aria-label={`Grant all in ${mod}`}
@@ -268,10 +299,44 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
           </div>
         )}
       </CardBody>
-      <ReasonDialog open={dialog === 'save'} onOpenChange={(o) => !o && setDialog(null)} destructive={false} title={`Save changes to ${role.name}?`} description="People holding this role get the new permissions at once. The change is written to the audit log." confirmLabel="Save changes" loading={saving} onConfirm={save} />
-      <ReasonDialog open={dialog === 'deactivate'} onOpenChange={(o) => !o && setDialog(null)} title={`Deactivate ${role.name}?`} description="The role stops granting permissions. People and history stay." confirmLabel="Deactivate role" loading={act.isPending} onConfirm={(reason) => act.mutate({ kind: 'deactivate', reason })} />
-      <ReasonDialog open={dialog === 'delete'} onOpenChange={(o) => !o && setDialog(null)} title={`Delete ${role.name}?`} description="Only a role nobody holds and nothing refers to can be deleted. This cannot be undone." confirmLabel="Delete role" loading={act.isPending} onConfirm={(reason) => act.mutate({ kind: 'delete', reason })} />
-      {dialog === 'clone' && <NewRoleDialog source={role} onClose={() => setDialog(null)} onDone={(r) => { setDialog(null); onChanged(r); }} />}
+      <ReasonDialog
+        open={dialog === 'save'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        destructive={false}
+        title={`Save changes to ${role.name}?`}
+        description="People holding this role get the new permissions at once. The change is written to the audit log."
+        confirmLabel="Save changes"
+        loading={saving}
+        onConfirm={save}
+      />
+      <ReasonDialog
+        open={dialog === 'deactivate'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title={`Deactivate ${role.name}?`}
+        description="The role stops granting permissions. People and history stay."
+        confirmLabel="Deactivate role"
+        loading={act.isPending}
+        onConfirm={(reason) => act.mutate({ kind: 'deactivate', reason })}
+      />
+      <ReasonDialog
+        open={dialog === 'delete'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title={`Delete ${role.name}?`}
+        description="Only a role nobody holds and nothing refers to can be deleted. This cannot be undone."
+        confirmLabel="Delete role"
+        loading={act.isPending}
+        onConfirm={(reason) => act.mutate({ kind: 'delete', reason })}
+      />
+      {dialog === 'clone' && (
+        <NewRoleDialog
+          source={role}
+          onClose={() => setDialog(null)}
+          onDone={(r) => {
+            setDialog(null);
+            onChanged(r);
+          }}
+        />
+      )}
     </Card>
   );
 }
@@ -294,10 +359,26 @@ function RolesInner() {
   };
   return (
     <>
-      <PageHeader title="Roles and permissions" description="What each role may do, and whether it applies to own records, the team or everything." actions={canEdit && <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>New role</Button>} />
+      <PageHeader
+        title="Roles and permissions"
+        description="What each role may do, and whether it applies to own records, the team or everything."
+        actions={
+          canEdit && (
+            <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>
+              New role
+            </Button>
+          )
+        }
+      />
       <ViewOnlyBanner manage="roles.manage" />
       {roles.error || perms.error ? (
-        <ErrorState error={roles.error ?? perms.error} onRetry={() => { void roles.refetch(); void perms.refetch(); }} />
+        <ErrorState
+          error={roles.error ?? perms.error}
+          onRetry={() => {
+            void roles.refetch();
+            void perms.refetch();
+          }}
+        />
       ) : roles.isLoading || perms.isLoading ? (
         <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
           <Skeleton className="h-64" />
@@ -313,7 +394,10 @@ function RolesInner() {
                     type="button"
                     onClick={() => select(r.id)}
                     aria-current={r.id === selected?.id ? 'true' : undefined}
-                    className={cn('press flex w-full min-w-40 items-center justify-between gap-2 rounded-control border px-2.5 py-1.5 text-left transition-colors duration-100', r.id === selected?.id ? 'border-accent bg-accent-soft' : 'border-border bg-surface hover:bg-surface-2')}
+                    className={cn(
+                      'press flex w-full min-w-40 items-center justify-between gap-2 rounded-control border px-2.5 py-1.5 text-left transition-colors duration-100',
+                      r.id === selected?.id ? 'border-accent bg-accent-soft' : 'border-border bg-surface hover:bg-surface-2',
+                    )}
                   >
                     <span className="min-w-0">
                       <span className={cn('block truncate text-[13px] font-medium', r.archived && 'text-fg-muted line-through')}>{r.name}</span>
@@ -325,10 +409,33 @@ function RolesInner() {
               ))}
             </ul>
           </nav>
-          {selected && perms.data ? <Editor key={selected.id} role={selected} perms={perms.data} canEdit={canEdit} onChanged={(r) => void refresh(r)} onDeleted={() => { void refresh(); router.replace('/settings/roles'); }} /> : <EmptyState title="Choose a role" />}
+          {selected && perms.data ? (
+            <Editor
+              key={selected.id}
+              role={selected}
+              perms={perms.data}
+              canEdit={canEdit}
+              onChanged={(r) => void refresh(r)}
+              onDeleted={() => {
+                void refresh();
+                router.replace('/settings/roles');
+              }}
+            />
+          ) : (
+            <EmptyState title="Choose a role" />
+          )}
         </div>
       )}
-      {creating && <NewRoleDialog source={null} onClose={() => setCreating(false)} onDone={(r) => { setCreating(false); void refresh(r); }} />}
+      {creating && (
+        <NewRoleDialog
+          source={null}
+          onClose={() => setCreating(false)}
+          onDone={(r) => {
+            setCreating(false);
+            void refresh(r);
+          }}
+        />
+      )}
     </>
   );
 }

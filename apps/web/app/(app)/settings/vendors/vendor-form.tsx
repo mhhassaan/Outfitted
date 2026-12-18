@@ -13,7 +13,10 @@ const schema = z.object({
   name: z.string().trim().min(2, 'Enter at least 2 characters').max(150, 'At most 150 characters'),
   contactName: z.string().max(100, 'At most 100 characters'),
   phone: z.string().refine((v) => v.trim() === '' || /^[0-9 +-]{7,20}$/.test(v.trim()), 'Use 7 to 20 digits, spaces, plus or hyphen'),
-  email: z.string().max(150, 'At most 150 characters').refine((v) => v.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()), 'Enter a valid email'),
+  email: z
+    .string()
+    .max(150, 'At most 150 characters')
+    .refine((v) => v.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()), 'Enter a valid email'),
   address: z.string().max(1000, 'At most 1,000 characters'),
   taxNumber: z.string().max(30, 'At most 30 characters'),
   strn: z.string().max(30, 'At most 30 characters'),

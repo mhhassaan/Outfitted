@@ -11,7 +11,13 @@ import { useApiForm } from '@/lib/forms';
 import { useCan } from '@/lib/session';
 import { ViewOnlyBanner } from '../_components/kit';
 
-const schema = z.object({ tagPrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,6}$/, 'Use 2 to 6 letters or digits') });
+const schema = z.object({
+  tagPrefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{2,6}$/, 'Use 2 to 6 letters or digits'),
+});
 const TAG_ROOT = 'OFT';
 const preview = (prefix: string, next: string) => `${TAG_ROOT}-${prefix}-${next.padStart(5, '0')}`;
 
@@ -55,7 +61,10 @@ export default function TagPrefixesPage() {
   const [editing, setEditing] = useState<Category | null>(null);
   const rows = useMemo(() => {
     const next = new Map((seqs.data ?? []).map((s) => [s.prefix, s.nextValue]));
-    return (cats.data?.items ?? []).filter((c) => c.kind === 'ASSET').map((c) => ({ c, next: c.tagPrefix ? (next.get(c.tagPrefix) ?? '1') : null })).sort((a, b) => (a.c.tagPrefix ?? '~').localeCompare(b.c.tagPrefix ?? '~'));
+    return (cats.data?.items ?? [])
+      .filter((c) => c.kind === 'ASSET')
+      .map((c) => ({ c, next: c.tagPrefix ? (next.get(c.tagPrefix) ?? '1') : null }))
+      .sort((a, b) => (a.c.tagPrefix ?? '~').localeCompare(b.c.tagPrefix ?? '~'));
   }, [cats.data, seqs.data]);
   const error = cats.error ?? seqs.error;
   return (
@@ -64,9 +73,19 @@ export default function TagPrefixesPage() {
       <ViewOnlyBanner manage="settings.manage" />
       <Card>
         {error ? (
-          <ErrorState error={error} onRetry={() => { void cats.refetch(); void seqs.refetch(); }} />
+          <ErrorState
+            error={error}
+            onRetry={() => {
+              void cats.refetch();
+              void seqs.refetch();
+            }}
+          />
         ) : cats.isLoading || seqs.isLoading ? (
-          <div className="flex flex-col gap-2 p-4">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
+          <div className="flex flex-col gap-2 p-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-8 w-full" />
+            ))}
+          </div>
         ) : rows.length === 0 ? (
           <EmptyState title="No asset categories yet" description="Add an asset category to give it a tag prefix." />
         ) : (
@@ -75,17 +94,31 @@ export default function TagPrefixesPage() {
               <caption className="sr-only">Tag prefix per asset category</caption>
               <thead className="border-b border-border bg-surface-2 text-xs text-fg-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-2 font-medium">Category</th>
-                  <th scope="col" className="px-4 py-2 font-medium">Prefix</th>
-                  <th scope="col" className="px-4 py-2 text-right font-medium">Next number</th>
-                  <th scope="col" className="px-4 py-2 font-medium">Next tag</th>
-                  {manage && <th scope="col" className="w-12 px-2 py-2"><span className="sr-only">Actions</span></th>}
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Category
+                  </th>
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Prefix
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right font-medium">
+                    Next number
+                  </th>
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Next tag
+                  </th>
+                  {manage && (
+                    <th scope="col" className="w-12 px-2 py-2">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {rows.map(({ c, next }) => (
                   <tr key={c.id}>
-                    <td className="max-w-64 truncate px-4 py-2 font-medium" title={c.name}>{c.name}</td>
+                    <td className="max-w-64 truncate px-4 py-2 font-medium" title={c.name}>
+                      {c.name}
+                    </td>
                     <td className="px-4 py-2">{c.tagPrefix ? <span className="font-mono text-xs">{c.tagPrefix}</span> : <Badge tone="warning">No prefix</Badge>}</td>
                     <td className="tnum px-4 py-2 text-right">{next ?? '—'}</td>
                     <td className="px-4 py-2">{c.tagPrefix && next ? <span className="font-mono text-xs">{preview(c.tagPrefix, next)}</span> : <span className="text-fg-subtle">—</span>}</td>

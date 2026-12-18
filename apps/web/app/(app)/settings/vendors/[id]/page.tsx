@@ -33,7 +33,17 @@ export default function VendorPage() {
   return (
     <>
       <PageHeader
-        title={v ? <span className="flex flex-wrap items-center gap-2 break-words">{v.name}{v.archivedAt && <Badge>Archived</Badge>}{v.isRepairShop && <Badge tone="info">Repair shop</Badge>}</span> : 'Vendor'}
+        title={
+          v ? (
+            <span className="flex flex-wrap items-center gap-2 break-words">
+              {v.name}
+              {v.archivedAt && <Badge>Archived</Badge>}
+              {v.isRepairShop && <Badge tone="info">Repair shop</Badge>}
+            </span>
+          ) : (
+            'Vendor'
+          )
+        }
         breadcrumbs={[{ label: 'Settings', href: '/settings' }, { label: 'Vendors', href: '/settings/vendors' }, { label: v?.name ?? '…' }]}
       />
       <ViewOnlyBanner manage="vendors.manage" />

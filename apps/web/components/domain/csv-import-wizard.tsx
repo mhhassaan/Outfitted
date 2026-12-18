@@ -28,7 +28,14 @@ function Steps({ step }: { step: Step }) {
   return (
     <ol className="mb-4 flex flex-wrap gap-2" aria-label="Steps">
       {names.map((n, i) => (
-        <li key={n} aria-current={step === i + 1 ? 'step' : undefined} className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs', step === i + 1 ? 'border-accent bg-accent-soft font-medium' : step > i + 1 ? 'border-success-border bg-success-bg text-success-fg' : 'border-border text-fg-muted')}>
+        <li
+          key={n}
+          aria-current={step === i + 1 ? 'step' : undefined}
+          className={cn(
+            'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs',
+            step === i + 1 ? 'border-accent bg-accent-soft font-medium' : step > i + 1 ? 'border-success-border bg-success-bg text-success-fg' : 'border-border text-fg-muted',
+          )}
+        >
           <span className="tnum">{i + 1}</span> {n}
         </li>
       ))}
@@ -137,7 +144,17 @@ export function CsvImportWizard({ entity: fixed, entities, onDone }: { entity?: 
           {!fixed && (
             <div className="max-w-xs">
               <span className="mb-1 block text-[13px] font-medium">What are you importing?</span>
-              <Select aria-label="Record type" value={entity} onValueChange={(v) => { setEntity(v as ImportEntity | null); reset(); }} options={options} placeholder="Choose a record type" disabled={!!dry || !!applied} />
+              <Select
+                aria-label="Record type"
+                value={entity}
+                onValueChange={(v) => {
+                  setEntity(v as ImportEntity | null);
+                  reset();
+                }}
+                options={options}
+                placeholder="Choose a record type"
+                disabled={!!dry || !!applied}
+              />
             </div>
           )}
           <p className="max-w-[65ch] text-[13px] text-fg-muted">Download the template, fill one row per record and save it as CSV (UTF-8). Up to 5,000 rows and 5 MB.</p>
@@ -215,10 +232,18 @@ export function CsvImportWizard({ entity: fixed, entities, onDone }: { entity?: 
                     <caption className="sr-only">Errors found in the file</caption>
                     <thead className="sticky top-0 bg-surface-2 text-xs text-fg-muted">
                       <tr>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Row</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Column</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Value</th>
-                        <th scope="col" className="px-2 py-1.5 font-medium">Problem</th>
+                        <th scope="col" className="px-2 py-1.5 font-medium">
+                          Row
+                        </th>
+                        <th scope="col" className="px-2 py-1.5 font-medium">
+                          Column
+                        </th>
+                        <th scope="col" className="px-2 py-1.5 font-medium">
+                          Value
+                        </th>
+                        <th scope="col" className="px-2 py-1.5 font-medium">
+                          Problem
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -226,7 +251,9 @@ export function CsvImportWizard({ entity: fixed, entities, onDone }: { entity?: 
                         <tr key={`${e.row}-${e.column}-${i}`}>
                           <td className="tnum px-2 py-1.5">{e.row}</td>
                           <td className="px-2 py-1.5 font-mono text-xs">{e.column ?? '—'}</td>
-                          <td className="max-w-40 truncate px-2 py-1.5 font-mono text-xs" title={e.value ?? ''}>{e.value ?? '—'}</td>
+                          <td className="max-w-40 truncate px-2 py-1.5 font-mono text-xs" title={e.value ?? ''}>
+                            {e.value ?? '—'}
+                          </td>
                           <td className="px-2 py-1.5">{e.message}</td>
                         </tr>
                       ))}
@@ -258,14 +285,18 @@ export function CsvImportWizard({ entity: fixed, entities, onDone }: { entity?: 
         <Card>
           <CardHeader>
             <CardTitle>4. Done</CardTitle>
-            <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>Applied</Badge>
+            <Badge tone="success" icon={<CheckCircle2 className="size-3" aria-hidden />}>
+              Applied
+            </Badge>
           </CardHeader>
           <CardBody className="flex flex-col gap-3">
             <p className="text-[13px]">
-              <span className="tnum font-semibold">{(applied.created ?? 0).toLocaleString('en-US')}</span> created, <span className="tnum font-semibold">{(applied.updated ?? 0).toLocaleString('en-US')}</span> updated
+              <span className="tnum font-semibold">{(applied.created ?? 0).toLocaleString('en-US')}</span> created,{' '}
+              <span className="tnum font-semibold">{(applied.updated ?? 0).toLocaleString('en-US')}</span> updated
               {applied.appliedAt && (
                 <>
-                  {' '}on <DateText value={applied.appliedAt} withTime />
+                  {' '}
+                  on <DateText value={applied.appliedAt} withTime />
                 </>
               )}
               .

@@ -13,7 +13,19 @@ type Session = Awaited<ReturnType<typeof authApi.listSessions>>[number];
 /** "Chrome on Windows" from a user agent string. Unknown agents show as "Unknown browser". */
 function describeAgent(ua: string | null): { label: string; mobile: boolean } {
   if (!ua) return { label: 'Unknown browser', mobile: false };
-  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /curl/i.test(ua) ? 'Command line' : null;
+  const browser = /Edg\//.test(ua)
+    ? 'Edge'
+    : /OPR\/|Opera/.test(ua)
+      ? 'Opera'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Chrome\//.test(ua)
+          ? 'Chrome'
+          : /Safari\//.test(ua)
+            ? 'Safari'
+            : /curl/i.test(ua)
+              ? 'Command line'
+              : null;
   const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iOS/.test(ua) ? 'iOS' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : null;
   return { label: browser && os ? `${browser} on ${os}` : (browser ?? os ?? 'Unknown browser'), mobile: /Android|iPhone|iPad|Mobile/.test(ua) };
 }
@@ -59,7 +71,11 @@ export default function SessionsPage() {
         }
       />
       {q.isLoading ? (
-        <div className="flex flex-col gap-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}</div>
+        <div className="flex flex-col gap-2">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 w-full" />
+          ))}
+        </div>
       ) : q.error ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : items.length === 0 ? (
