@@ -49,6 +49,7 @@ import { StockJobsController, StockReportsController } from './stock-reports.con
     { provide: STOCK_APPROVAL_PORT, useClass: EngineStockApprovalPort },
   ],
   exports: [
+    StockQueryService,
     StockIssueService,
     StockCountsService,
     StockLedgerService,
