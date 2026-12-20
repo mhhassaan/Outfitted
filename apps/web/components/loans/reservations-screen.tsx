@@ -86,7 +86,7 @@ function Screen() {
       <PageHeader
         title="Reservations"
         description={
-          canManage ? 'The queue for each laptop model, first come first served. A returned laptop is held for the first in line for two working days.' : 'Your place in the queue for a pool laptop.'
+          canManage ? 'The queue for each asset model, first come first served. A returned asset is held for the first in line for two working days.' : 'Your place in the queue for a pool asset.'
         }
         actions={
           <>
@@ -115,7 +115,7 @@ function Screen() {
             ...(own || canManage ? [{ key: 'cancel', label: 'Cancel reservation', danger: true, onSelect: () => setCancelling(r) }] : []),
           ];
         }}
-        empty={{ title: 'Nobody is waiting', description: 'When no pool laptop of a model is free, people queue here.' }}
+        empty={{ title: 'Nobody is waiting', description: 'When no pool asset of a model is free, people queue here.' }}
         toolbar={
           <>
             <MultiFilter
@@ -135,7 +135,7 @@ function Screen() {
         title="Cancel this reservation?"
         description={
           cancelling
-            ? `${cancelling.itemModel.name} for ${cancelling.user.name}. ${cancelling.status === 'OFFERED' ? 'The held laptop goes to the next person in the queue.' : 'Everyone behind moves up one place.'}`
+            ? `${cancelling.itemModel.name} for ${cancelling.user.name}. ${cancelling.status === 'OFFERED' ? 'The held asset goes to the next person in the queue.' : 'Everyone behind moves up one place.'}`
             : undefined
         }
         confirmLabel="Cancel reservation"

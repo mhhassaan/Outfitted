@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { vendorReturnHref } from '../../receipts/receipt-support';
 import { waitingItem } from '../waiting-rules';
 import { SOURCE_LIMIT, WaitingContext, WaitingItem, WaitingSource } from '../waiting.types';
 
@@ -23,7 +24,7 @@ export class VendorReturnsWaitingSource implements WaitingSource {
         id: v.id,
         label: `Vendor return ${v.number} to ${v.vendor.name}`,
         detail: v.status === 'OPEN' ? 'Not sent yet' : 'Sent, waiting for the credit or replacement',
-        href: null,
+        href: vendorReturnHref(v.id),
         since: v.sentAt ?? v.createdAt,
       }),
     );

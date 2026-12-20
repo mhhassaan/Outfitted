@@ -124,6 +124,9 @@ export interface MyItems {
     assignmentId: string;
     assetId: string;
     tag: string;
+    disposalPending?: boolean;
+    lossReviewPending?: boolean;
+    pendingDisposalId?: string | null;
     status: AssetStatus;
     condition: AssetCondition;
     model: string;
@@ -139,6 +142,9 @@ export interface MyItems {
     loanId: string;
     assetId: string;
     tag: string;
+    disposalPending?: boolean;
+    lossReviewPending?: boolean;
+    pendingDisposalId?: string | null;
     model: string;
     manufacturer: string | null;
     status: string;

@@ -40,3 +40,11 @@ export function toApprovalView(a: ApprovalRow) {
   };
 }
 export type ApprovalView = ReturnType<typeof toApprovalView>;
+
+export function hideApprovalCost(subject: ApprovalRow['subjectType'], principal: import('../common/permissions').Principal) {
+  return ['PURCHASE', 'PO_SHORT_CLOSE', 'DISPOSAL', 'WRITE_OFF'].includes(subject) && !principal.permissions.has('assets.cost.read');
+}
+export function approvalForCaller(row: ApprovalRow, principal: import('../common/permissions').Principal) {
+  const view = toApprovalView(row);
+  return hideApprovalCost(row.subjectType, principal) ? { ...view, amountSnapshot: null } : view;
+}

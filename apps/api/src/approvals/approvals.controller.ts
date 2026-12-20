@@ -37,6 +37,15 @@ export class ApprovalsController {
     return this.queries.inbox(raw, principal);
   }
 
+  @Get('chain/:subject/:id')
+  @RequirePermission('purchases.read', 'disposals.read', APPROVE_PERM, DECIDE_ANY)
+  @ApiOperation({ summary: 'Saved purchase or disposal approval history and actions available to the caller' })
+  @ApiOkResponse({ description: 'Ordered approval steps and current step' })
+  @ApiErrorResponses(401, 403, 404)
+  chain(@Param('subject') subject: string, @Param('id', ParseUUIDPipe) id: string, @CurrentPrincipal() principal: Principal) {
+    return this.queries.chain(subject, id, principal);
+  }
+
   @Get(':id')
   @Authenticated()
   @ApiOperation({ summary: 'One approval step with its subject summary and the whole saved chain' })

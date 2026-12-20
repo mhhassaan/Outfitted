@@ -51,6 +51,7 @@ export function LicenseDetail({ id }: { id: string }) {
   const params = useSearchParams();
   const qc = useQueryClient();
   const canManage = useCan('licenses.manage');
+  const canPurchase = useCan('purchases.create');
   const canAssign = useCan('licenses.assign');
   const canRenew = useCan('licenses.renew');
   const canAudit = useCan('audit.read');
@@ -127,6 +128,11 @@ export function LicenseDetail({ id }: { id: string }) {
         description={[l.vendor?.name, sentenceCase(l.licenseType), l.category.name].filter(Boolean).join(' · ')}
         actions={
           <>
+            {canPurchase && live && l.seatsFree === 0 && (
+              <Link className="text-sm font-medium text-accent hover:underline" href={`/purchases/requests/new?sourceSoftwareLicenseId=${l.id}`}>
+                Purchase seats
+              </Link>
+            )}
             {canAssign && live && (
               <Button variant="primary" leftIcon={<UserPlus className="size-3.5" aria-hidden />} disabled={l.seatsFree === 0} onClick={() => setDialog('assign')}>
                 Assign seat

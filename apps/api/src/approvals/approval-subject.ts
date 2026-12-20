@@ -41,6 +41,9 @@ export interface ApprovalSubjectInfo {
   departmentId: string | null;
   /** Matched against ApprovalRule.categoryId or one of its ancestors. */
   categoryId: string | null;
+  categoryIds?: readonly string[];
+  /** For a loss the holder's manager reviews the report, even when IT filed it. */
+  managerSubjectId?: string | null;
   /** Matched against ApprovalRule.requestTypeId. */
   requestTypeId: string | null;
   /** Amount the rule bands are compared with: gross for purchases, estimated value for requests. */
@@ -75,6 +78,7 @@ export interface ApprovalSubjectHandler {
   readonly subject: ApprovalSubject;
   /** Permission needed on top of `requests.approve` to decide this subject (for example `purchases.approve`). */
   readonly approveCode?: string;
+  approveCodeFor?(type: ApproverType): string | undefined;
   /** The subject as the engine needs it, or null when it does not exist. Read-only, never locks. */
   load(subjectId: string): Promise<ApprovalSubjectInfo | null>;
   /**

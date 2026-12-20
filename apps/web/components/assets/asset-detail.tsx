@@ -1,5 +1,7 @@
 'use client';
 
+import { ReportLostDialog } from '@/components/disposals/report-lost-dialog';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
 import { AssetTicketsTab } from '@/components/maintenance/asset-tickets-tab';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRightLeft, Ban, FileWarning, KeyRound, ListChecks, MoreHorizontal, Pencil, Printer, RotateCcw, Trash2, UserRoundPlus, Wrench } from 'lucide-react';
@@ -26,7 +28,7 @@ import {
 } from '@/components/ui';
 import { assetsApi, type Asset, type Assignment } from '@/lib/api/assets';
 import { ApiError } from '@/lib/api/errors';
-import { useCan } from '@/lib/session';
+import { useCan, useSession } from '@/lib/session';
 import { cn, sentenceCase } from '@/lib/utils';
 import { AssetAttachments } from './attachments';
 import { AssignDialog, ReturnDialog, ReturnReceiptDialog, TransferDialog, VoidDialog, WipeDialog } from './assignment-dialogs';
@@ -34,7 +36,7 @@ import { CustomFieldsView, useCustomFieldDefs } from './custom-fields';
 import { MoveDialog, StatusDialog } from './move-status-dialogs';
 import { AssetTimeline } from './timeline';
 
-type Open = 'assign' | 'transfer' | 'return' | 'void' | 'move' | 'status' | 'wipe' | null;
+type Open = 'assign' | 'transfer' | 'return' | 'void' | 'move' | 'status' | 'report-lost' | 'wipe' | null;
 
 function Item({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -47,6 +49,7 @@ function Item({ label, children }: { label: string; children: ReactNode }) {
 
 export function AssetDetail({ id }: { id: string }) {
   const router = useRouter();
+  const { me } = useSession();
   const params = useSearchParams();
   const canCost = useCan(['assets.cost.read', 'reports.finance']);
   const canAssign = useCan('assets.assign');
@@ -55,6 +58,7 @@ export function AssetDetail({ id }: { id: string }) {
   const canTickets = useCan('tickets.read');
   const canFault = useCan(['tickets.create']);
   const canDispose = useCan('disposals.propose');
+  const canReadDisposal = useCan('disposals.read');
   const query = useQuery({ queryKey: ['assets', 'detail', id], queryFn: () => assetsApi.get(id) });
   const a = query.data;
   const assignments = useQuery({ queryKey: ['assets', 'assignments', id], queryFn: () => assetsApi.assignments(id, { pageSize: 50 }), enabled: !!a });
@@ -106,12 +110,16 @@ export function AssetDetail({ id }: { id: string }) {
   if (canAssign && a.status === 'ASSIGNED' && !pending) menu.push({ key: 'transfer', label: 'Transfer…', icon: <ArrowRightLeft />, onSelect: () => setDialog('transfer') });
   if (canAssign && !a.currentHolder) menu.push({ key: 'move', label: 'Move…', icon: <ArrowRightLeft />, onSelect: () => setDialog('move') });
   if (canAssign && open) menu.push({ key: 'void', label: 'Void assignment…', icon: <Ban />, danger: true, onSelect: () => setDialog('void') });
-  if (canUpdate) menu.push({ key: 'status', label: 'Change status…', icon: <ListChecks />, onSelect: () => setDialog('status') });
-  if (canUpdate && ['IN_STOCK', 'ASSIGNED', 'ON_LOAN'].includes(a.status)) menu.push({ key: 'lost', label: 'Report lost…', icon: <FileWarning />, onSelect: () => setDialog('status') });
-  menu.push('separator');
+  if (canUpdate && !pending && !a.lossReviewPending) menu.push({ key: 'status', label: 'Change status…', icon: <ListChecks />, onSelect: () => setDialog('status') });
+  if ((canUpdate || a.currentHolder?.id === me?.user.id) && ['IN_STOCK', 'ASSIGNED'].includes(a.status) && !a.lossReviewPending && !pending) {
+    menu.push({ key: 'lost', label: 'Report lost…', icon: <FileWarning />, onSelect: () => setDialog('report-lost') });
+  }
+  if (menu.length && (canFault || canLabel || canDispose || (canReadDisposal && a.pendingDisposalId))) menu.push('separator');
   if (canFault) menu.push({ key: 'fault', label: 'Report fault', icon: <Wrench />, onSelect: () => router.push(`/tickets/new?assetId=${a.id}`) });
   if (canLabel) menu.push({ key: 'label', label: 'Print label', icon: <Printer />, onSelect: () => router.push(`/assets/labels?ids=${a.id}`) });
-  if (canDispose) menu.push({ key: 'dispose', label: 'Propose disposal', icon: <Trash2 />, disabled: pending, onSelect: () => router.push(`/disposals/new?assetId=${a.id}`) });
+  if (canDispose && ['IN_STOCK', 'IN_REPAIR'].includes(a.status))
+    menu.push({ key: 'dispose', label: 'Propose disposal', icon: <Trash2 />, disabled: pending || a.lossReviewPending, onSelect: () => router.push(`/disposals/new?assetId=${a.id}`) });
+  if (canReadDisposal && a.pendingDisposalId) menu.push({ key: 'open-disposal', label: 'View disposal', onSelect: () => router.push(`/disposals/${a.pendingDisposalId}`) });
 
   const tabs = [
     { value: 'overview', label: 'Overview', content: <Overview a={a} canCost={canCost} /> },
@@ -148,7 +156,7 @@ export function AssetDetail({ id }: { id: string }) {
     },
     ...(canTickets ? [{ value: 'tickets', label: 'Tickets', content: <AssetTicketsTab assetId={a.id} /> }] : []),
     { value: 'attachments', label: 'Attachments', content: <AssetAttachments assetId={a.id} canWrite={canUpdate} /> },
-    ...(canCost ? [{ value: 'depreciation', label: 'Depreciation', content: <DepreciationTab id={a.id} /> }] : []),
+    ...(canCost ? [{ value: 'depreciation', label: 'Depreciation', content: <DepreciationTab asset={a} /> }] : []),
   ];
 
   return (
@@ -159,11 +167,7 @@ export function AssetDetail({ id }: { id: string }) {
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-mono">{a.tag}</span>
             <StatusBadge value={a.status} />
-            {pending && (
-              <Badge tone="warning" icon={<AlertTriangle className="size-3" aria-hidden />}>
-                Disposal pending
-              </Badge>
-            )}
+            {pending && <DisposalPendingBadge />}
             {a.lossReviewPending && (
               <Badge tone="warning" icon={<AlertTriangle className="size-3" aria-hidden />}>
                 Loss under review
@@ -175,12 +179,12 @@ export function AssetDetail({ id }: { id: string }) {
         actions={
           <>
             {canAssign && a.status === 'IN_STOCK' && (
-              <Button variant="primary" leftIcon={<UserRoundPlus className="size-3.5" aria-hidden />} disabled={pending} onClick={() => setDialog('assign')}>
+              <Button variant="primary" leftIcon={<UserRoundPlus className="size-3.5" aria-hidden />} disabled={pending || a.lossReviewPending} onClick={() => setDialog('assign')}>
                 Assign
               </Button>
             )}
             {canAssign && a.status === 'ASSIGNED' && (
-              <Button variant="primary" leftIcon={<RotateCcw className="size-3.5" aria-hidden />} disabled={pending} onClick={() => setDialog('return')}>
+              <Button variant="primary" leftIcon={<RotateCcw className="size-3.5" aria-hidden />} disabled={pending || a.lossReviewPending} onClick={() => setDialog('return')}>
                 Return
               </Button>
             )}
@@ -192,14 +196,16 @@ export function AssetDetail({ id }: { id: string }) {
                 <Pencil className="size-3.5" aria-hidden /> Edit
               </Link>
             )}
-            <DropdownMenu
-              trigger={
-                <Button aria-label="More actions" leftIcon={<MoreHorizontal className="size-4" aria-hidden />}>
-                  More
-                </Button>
-              }
-              entries={menu}
-            />
+            {menu.length > 0 && (
+              <DropdownMenu
+                trigger={
+                  <Button aria-label="More actions" leftIcon={<MoreHorizontal className="size-4" aria-hidden />}>
+                    More
+                  </Button>
+                }
+                entries={menu}
+              />
+            )}
           </>
         }
       />
@@ -232,6 +238,7 @@ export function AssetDetail({ id }: { id: string }) {
       <VoidDialog asset={a} assignment={open} open={dialog === 'void'} onOpenChange={close} />
       <MoveDialog assets={[a]} open={dialog === 'move'} onOpenChange={close} />
       <StatusDialog assets={[a]} open={dialog === 'status'} onOpenChange={close} />
+      {dialog === 'report-lost' && <ReportLostDialog asset={a} onClose={() => setDialog(null)} />}
       <WipeDialog assignmentId={wipeFor?.id ?? null} tag={a.tag} onOpenChange={(o) => !o && setWipeFor(null)} />
       <ReturnReceiptDialog asset={a} assignment={receipt} onOpenChange={() => setReceipt(null)} />
     </>
@@ -407,8 +414,8 @@ function AssignmentsTab({
   );
 }
 
-function DepreciationTab({ id }: { id: string }) {
-  const q = useQuery({ queryKey: ['assets', 'depreciation', id], queryFn: () => assetsApi.depreciation(id, true) });
+function DepreciationTab({ asset }: { asset: Asset }) {
+  const q = useQuery({ queryKey: ['assets', 'depreciation', asset.id], queryFn: () => assetsApi.depreciation(asset.id, true) });
   if (q.isPending) return <Skeleton className="h-48 w-full" />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const d = q.data;
@@ -419,6 +426,9 @@ function DepreciationTab({ id }: { id: string }) {
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
             <Item label="Method">{sentenceCase(d.method)}</Item>
             <Item label="Useful life">{d.usefulLifeMonths ? `${d.usefulLifeMonths} months` : '—'}</Item>
+            <Item label="In-service date">
+              <DateText value={asset.inServiceDate} />
+            </Item>
             <Item label="Months in service">
               <span className="tnum">{d.monthsInService}</span>
             </Item>
@@ -426,16 +436,19 @@ function DepreciationTab({ id }: { id: string }) {
               <DateText value={d.asOf} />
             </Item>
             <Item label="Purchase cost">
-              <Money value={d.purchaseCost} />
+              <Money value={d.purchaseCost} currency={asset.currency} />
             </Item>
             <Item label="Salvage value">
-              <Money value={d.salvageValue} />
+              <Money value={d.salvageValue} currency={asset.currency} />
             </Item>
             <Item label="Monthly charge">
-              <Money value={d.monthlyCharge} />
+              <Money value={d.monthlyCharge} currency={asset.currency} />
+            </Item>
+            <Item label="Accumulated depreciation">
+              <Money value={d.accumulated} currency={asset.currency} />
             </Item>
             <Item label="Book value to date">
-              <Money value={d.bookValue} />
+              <Money value={d.bookValue} currency={asset.currency} />
             </Item>
           </dl>
         </CardBody>
@@ -459,13 +472,13 @@ function DepreciationTab({ id }: { id: string }) {
                   <td className="border-b border-border px-3 py-1.5 tnum">{r.month}</td>
                   <td className="border-b border-border px-3 py-1.5 tnum">{r.period}</td>
                   <td className="border-b border-border px-3 py-1.5 text-right">
-                    <Money value={r.charge} />
+                    <Money value={r.charge} currency={asset.currency} />
                   </td>
                   <td className="border-b border-border px-3 py-1.5 text-right">
-                    <Money value={r.accumulated} />
+                    <Money value={r.accumulated} currency={asset.currency} />
                   </td>
                   <td className="border-b border-border px-3 py-1.5 text-right">
-                    <Money value={r.bookValue} />
+                    <Money value={r.bookValue} currency={asset.currency} />
                   </td>
                 </tr>
               ))}

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DisposalsModule } from '../disposals/disposals.module';
 import { AssetsModule } from '../assets/assets.module';
 import { LoanJobsService } from './loan-jobs.service';
 import { LoanNotifier } from './loan-notifier';
@@ -16,7 +17,7 @@ import { LoansService } from './loans.service';
  * `markLost`, and cancels queue places through `LoanReservationsService.cancelSystem` (see employees/holdings.port.ts).
  */
 @Module({
-  imports: [AssetsModule],
+  imports: [AssetsModule, DisposalsModule],
   controllers: [LoansController, LoanReservationsController, LoanJobsController],
   providers: [LoanNotifier, LoanRulesService, LoanReservationsService, LoansService, LoanJobsService],
   exports: [LoansService, LoanReservationsService, LoanJobsService, LoanRulesService],

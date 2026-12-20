@@ -7,6 +7,7 @@ import { ClockService } from '../common/clock.service';
 import { Page, parsePagination, toPage } from '../common/pagination';
 import type { Principal } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
+import { DisposalsService } from '../disposals/disposals.service';
 import { SettingsService } from '../settings/settings.service';
 import { noticeStatus } from '../licenses/license-math';
 import { AssetLifecycle } from './asset-lifecycle.service';
@@ -61,6 +62,7 @@ export class AssignmentsService {
     private readonly life: AssetLifecycle,
     private readonly clock: ClockService,
     private readonly settings: SettingsService,
+    private readonly disposals: DisposalsService,
   ) {}
 
   private get db() {
@@ -400,6 +402,23 @@ export class AssignmentsService {
       const damaged = lineStatus === 'RETURNED_DAMAGED' || (lineStatus === 'RETURNED' && DAMAGED.includes(dto.conditionIn));
       const notBack = (NOT_RETURNED as readonly string[]).includes(lineStatus);
       const category = asset.itemModel.category;
+      if (!notBack && asset.disposalPending) {
+        if (!(await this.disposals.cancelFound(asset, note || 'Asset physically returned', principal.userId))) {
+          throw new ApiError('DISPOSAL_PENDING', 'The asset has a pending disposal', { disposalId: asset.pendingDisposalId });
+        }
+      }
+      if (notBack) {
+        const disposal = await this.disposals.openLoss(asset, principal, { reason: note });
+        await this.life.audit.record({
+          action: AuditAction.ASSIGNMENT_RETURN,
+          entityType: 'assignment',
+          entityId: a.id,
+          reason: note,
+          before: { state: 'OPEN', userId: a.userId, locationId: a.locationId },
+          after: { state: 'LOST', assetId, tag: asset.tag, lineStatus, assetStatus: 'LOST', disposalId: disposal.id },
+        });
+        return { id: a.id, asset, lineStatus, target: 'LOST' as const, ticket: null };
+      }
 
       // Wipe gate (BR-216, FR-ASG-023): the method is checked before the asset can be IN_STOCK again.
       let wipe: { method: Prisma.AssignmentUncheckedUpdateInput['dataWipeMethod']; by: string | null; at: Date | null } = { method: null, by: null, at: null };
@@ -415,13 +434,13 @@ export class AssignmentsService {
         throw ApiError.businessRule('BR-216', 'A data wipe record (method, who and when) is required before this device can go back to stock', { category: category.name, needsWipe: true });
       }
 
-      const closeReason = notBack ? 'LOST' : 'RETURNED';
+      const closeReason = 'RETURNED';
       await this.db.assignment.update({
         where: { id: a.id },
         data: {
           returnedAt: now,
           closeReason,
-          conditionIn: notBack ? null : dto.conditionIn,
+          conditionIn: dto.conditionIn,
           receivedById: principal.userId,
           dataWipeMethod: wipe.method,
           wipedById: wipe.by,
@@ -430,14 +449,18 @@ export class AssignmentsService {
         },
       });
 
-      const target: AssetStatus = notBack ? 'LOST' : damaged ? 'IN_REPAIR' : 'IN_STOCK';
-      const data: Prisma.AssetUncheckedUpdateInput = { currentHolderId: null };
-      if (!notBack) data.condition = dto.conditionIn;
-      if (lineStatus !== 'RETURNED') data.lossReviewPending = notBack;
+      const target: AssetStatus = damaged ? 'IN_REPAIR' : 'IN_STOCK';
+      const data: Prisma.AssetUncheckedUpdateInput = {
+        currentHolderId: null,
+        condition: dto.conditionIn,
+        lossReviewPending: false,
+        disposalPending: false,
+        pendingDisposalId: null,
+      };
       const label = `Return ${lineStatus}${note ? `: ${note}` : ''}`;
       await this.life.setStatus(asset, target, { reason: label, actorId: principal.userId, data, refType: 'assignment', refId: a.id });
       if (a.userId) await this.life.history({ assetId, eventType: 'HOLDER_CHANGE', fromHolderId: a.userId, toHolderId: null, reason: label, refType: 'assignment', refId: a.id }, principal.userId);
-      if (!notBack && dto.conditionIn !== asset.condition) {
+      if (dto.conditionIn !== asset.condition) {
         await this.life.history(
           { assetId, eventType: 'CONDITION_CHANGE', fromCondition: asset.condition, toCondition: dto.conditionIn, reason: label, refType: 'assignment', refId: a.id },
           principal.userId,
@@ -486,7 +509,7 @@ export class AssignmentsService {
         before: { state: 'OPEN', userId: a.userId, locationId: a.locationId },
         after: { state: closeReason, assetId, tag: asset.tag, lineStatus, conditionIn: dto.conditionIn, assetStatus: target, dataWipeMethod: wipe.method, ticketNumber: ticket?.number ?? null },
       });
-      return { id: a.id, asset, lineStatus, target, ticket, wiped: wipe };
+      return { id: a.id, asset, lineStatus, target, ticket };
     });
     const closed = await this.getAssignment(result.id);
     const receiver = await this.db.user.findUnique({ where: { id: principal.userId }, select: { name: true } });
@@ -587,8 +610,14 @@ export class AssignmentsService {
   /** The caller's pool loans in hand or on hold (SCR-09 Loans tab). */
   private async myLoans(userId: string) {
     const rows = await this.db.loan.findMany({
-      where: { borrowerId: userId, OR: [{ status: { in: ['RESERVED', 'ACTIVE', 'EXTENDED', 'OVERDUE'] } }, { status: 'LOST', lostConfirmedAt: null, asset: { lossReviewPending: true } }] },
-      include: { asset: { select: { id: true, tag: true, itemModel: { select: { name: true, manufacturer: true } } } }, reservation: { select: { expiresAt: true } } },
+      where: {
+        borrowerId: userId,
+        OR: [{ status: { in: ['RESERVED', 'ACTIVE', 'EXTENDED', 'OVERDUE'] } }, { status: 'LOST', asset: { OR: [{ lossReviewPending: true }, { disposalPending: true }] } }],
+      },
+      include: {
+        asset: { select: { id: true, tag: true, disposalPending: true, pendingDisposalId: true, lossReviewPending: true, itemModel: { select: { name: true, manufacturer: true } } } },
+        reservation: { select: { expiresAt: true } },
+      },
       orderBy: { loanedAt: 'desc' },
     });
     const todayYmd = this.clock.now().toISOString().slice(0, 10);
@@ -599,6 +628,9 @@ export class AssignmentsService {
       model: l.asset.itemModel.name,
       manufacturer: l.asset.itemModel.manufacturer,
       status: l.status,
+      lossReviewPending: l.asset.lossReviewPending,
+      disposalPending: l.asset.disposalPending,
+      pendingDisposalId: l.asset.pendingDisposalId,
       loanedAt: l.loanedAt.toISOString(),
       dueAt: dateOnly(l.dueAt),
       extensionCount: l.extensionCount,
@@ -619,6 +651,9 @@ export class AssignmentsService {
             tag: true,
             status: true,
             condition: true,
+            disposalPending: true,
+            pendingDisposalId: true,
+            lossReviewPending: true,
             itemModel: { select: { name: true, manufacturer: true, modelNumber: true, category: { select: { name: true } } } },
             warrantyEnd: true,
           },
@@ -637,6 +672,9 @@ export class AssignmentsService {
         assetId: r.assetId,
         tag: r.asset.tag,
         status: r.asset.status,
+        disposalPending: r.asset.disposalPending,
+        pendingDisposalId: r.asset.pendingDisposalId,
+        lossReviewPending: r.asset.lossReviewPending,
         condition: r.asset.condition,
         model: r.asset.itemModel.name,
         manufacturer: r.asset.itemModel.manufacturer,

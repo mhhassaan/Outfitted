@@ -14,6 +14,7 @@ import { SeedConfigError, SeedModule, SeedRunner, SeedUsersService, assertNoDemo
 import { DEMO_PASSWORD } from '../src/seed/seed.data';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { PasswordService } from '../src/auth/password.service';
+import { PurchaseQuotesService } from '../src/purchases/purchase-quotes.service';
 import { createAuthApp } from './auth-helpers';
 import { ORIGIN, REPO_ROOT, ownerClient, resetDatabase, testConfig } from './helpers';
 
@@ -56,10 +57,25 @@ describe('seed (small mode, NODE_ENV=test)', () => {
   });
 
   let first: Awaited<ReturnType<SeedRunner['run']>>;
+  let interruptedRequestId: string | null = null;
   let auditAfterFirst = 0;
 
-  it('loads the Phase 1 data set with the small counts', async () => {
-    first = await mod.get(SeedRunner).run(resolveSeedOptions({ NODE_ENV: 'test' }), quiet);
+  it('resumes the small seed after interruption between adding and selecting the purchase quotes', async () => {
+    const runner = mod.get(SeedRunner);
+    const options = resolveSeedOptions({ NODE_ENV: 'test' });
+    const select = jest.spyOn(mod.get(PurchaseQuotesService), 'select').mockImplementationOnce(async () => {
+      interruptedRequestId = mod.get(RequestContext).meta.requestId;
+      throw new Error('interrupted before quote selection');
+    });
+    try {
+      await expect(runner.run(options, quiet)).rejects.toThrow('interrupted before quote selection');
+    } finally {
+      select.mockRestore();
+    }
+    expect(await n("SELECT count(*) AS n FROM purchase_requests WHERE status = 'DRAFT' AND selected_quote_id IS NULL")).toBe(1);
+    expect(await n('SELECT count(*) AS n FROM purchase_quotes')).toBe(3);
+
+    first = await runner.run(options, quiet);
     expect(first.ok).toBe(true);
     expect(first.mode).toBe('small');
     expect(await n('SELECT count(*) AS n FROM permissions')).toBe(PERMISSION_CATALOGUE.length);
@@ -85,11 +101,59 @@ describe('seed (small mode, NODE_ENV=test)', () => {
     expect(await n('SELECT count(*) AS n FROM approval_rules')).toBe(11);
     expect(await n('SELECT count(*) AS n FROM approval_rule_steps')).toBe(15);
     expect(await n('SELECT count(*) AS n FROM stock_locations')).toBe(4);
-    // The assets phase seeds about 60 assets with their assignments and history; the other phases create nothing yet.
-    expect(await n("SELECT count(*) AS n FROM assets WHERE tag NOT IN ('OFT-LAP-98001', 'OFT-MON-98002', 'OFT-LAP-98003')")).toBe(61); // 60 from the assets phase plus the spare laptop the maintenance seed registers as a loaner
+    // Register assets, the maintenance loaner, one receipt asset and three disposal assets.
+    expect(await n("SELECT count(*) AS n FROM assets WHERE tag NOT IN ('OFT-LAP-98001', 'OFT-MON-98002', 'OFT-LAP-98003')")).toBe(65);
     expect(await n('SELECT count(*) AS n FROM assignments WHERE returned_at IS NULL')).toBeGreaterThan(25);
     expect(await n('SELECT count(*) AS n FROM asset_history')).toBeGreaterThan(120);
     expect(await n('SELECT count(*) AS n FROM requests WHERE employee_event_id IS NULL')).toBeGreaterThanOrEqual(8);
+  }, 180_000);
+
+  it('seeds purchasing through quotes, approvals, a mixed goods receipt and an open vendor return', async () => {
+    expect(await n('SELECT count(*) AS n FROM purchase_requests')).toBe(4);
+    expect(await n('SELECT count(*) AS n FROM purchase_quotes WHERE attachment_id IS NOT NULL')).toBe(3);
+    expect(await n('SELECT count(*) AS n FROM purchase_quotes WHERE is_selected AND amount = 300000')).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM purchase_orders WHERE status = 'PARTIALLY_RECEIVED' AND total = 300000")).toBe(1);
+    expect(await n('SELECT count(*) AS n FROM assets WHERE goods_receipt_line_id IS NOT NULL')).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM stock_movements WHERE goods_receipt_line_id IS NOT NULL AND type = 'RECEIVE' AND quantity = 10")).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM vendor_returns WHERE status = 'OPEN' AND quantity = 1 AND debit_note_ref = 'DEMO-TRAINING-DN'")).toBe(1);
+    expect(await n("SELECT count(*) AS n FROM purchase_requests WHERE status = 'REJECTED'")).toBe(1);
+    expect(
+      await n(
+        "SELECT count(*) AS n FROM approvals a JOIN users u ON u.id = a.approver_id JOIN purchase_requests r ON r.id = a.subject_id WHERE a.subject_type = 'PURCHASE' AND r.status = 'PENDING_APPROVAL' AND u.email = 'cto@outfitted.demo' AND a.status = 'PENDING'",
+      ),
+    ).toBe(1);
+    const approvals = await owner.$queryRaw<{ email: string; status: string; is_override: boolean }[]>`
+      SELECT u.email, a.status::text, a.is_override
+      FROM approvals a JOIN users u ON u.id = a.approver_id JOIN purchase_requests r ON r.id = a.subject_id
+      WHERE a.subject_type = 'PURCHASE' AND r.total_estimate = 650000
+      ORDER BY a.step_order`;
+    expect(approvals).toEqual([
+      { email: 'admin.head@outfitted.demo', status: 'SKIPPED_BY_OVERRIDE', is_override: false },
+      { email: 'finance.head@outfitted.demo', status: 'SKIPPED_BY_OVERRIDE', is_override: false },
+      { email: 'ceo@outfitted.demo', status: 'APPROVED', is_override: false },
+      { email: 'cto@outfitted.demo', status: 'SKIPPED_BY_OVERRIDE', is_override: false },
+      { email: 'ceo@outfitted.demo', status: 'APPROVED', is_override: true },
+    ]);
+  });
+
+  it('seeds a proposed laptop disposal, a certified scrap and a write-off awaiting Finance', async () => {
+    expect(
+      await n("SELECT count(*) AS n FROM disposals d JOIN assets a ON a.id = d.asset_id WHERE d.status = 'PROPOSED' AND d.method = 'RESALE' AND a.disposal_pending AND a.status = 'IN_STOCK'"),
+    ).toBe(1);
+    expect(
+      await n(
+        "SELECT count(*) AS n FROM disposals d JOIN assets a ON a.id = d.asset_id JOIN attachments c ON c.id = d.certificate_attachment_id WHERE d.status = 'COMPLETED' AND d.method = 'SCRAP' AND a.status = 'DISPOSED' AND d.book_value_at_disposal = a.salvage_value AND c.kind = 'CERTIFICATE'",
+      ),
+    ).toBe(1);
+    const steps = await owner.$queryRaw<{ email: string; status: string }[]>`
+      SELECT u.email, a.status::text FROM approvals a JOIN users u ON u.id = a.approver_id
+      JOIN disposals d ON d.id = a.subject_id JOIN assets ast ON ast.id = d.asset_id
+      WHERE a.subject_type = 'WRITE_OFF' AND d.status = 'PROPOSED' AND ast.status = 'ASSIGNED' AND ast.current_holder_id IS NOT NULL AND ast.disposal_pending
+      ORDER BY a.step_order`;
+    expect(steps).toEqual([
+      { email: 'lead@outfitted.demo', status: 'APPROVED' },
+      { email: 'finance.head@outfitted.demo', status: 'PENDING' },
+    ]);
   });
 
   it('creates a joiner, a leaver in notice with clearance lines and a mover through the people services', async () => {
@@ -164,7 +228,7 @@ describe('seed (small mode, NODE_ENV=test)', () => {
     ]);
   });
 
-  it('wrote an audit row for every business row, as actor IMPORT seed with request id seed-<runid>', async () => {
+  it('audits reference data and business workflows under the request IDs of the two seed runs', async () => {
     const perEntity: [string, string][] = [
       ['departments', 'department'],
       ['locations', 'location'],
@@ -192,8 +256,10 @@ describe('seed (small mode, NODE_ENV=test)', () => {
         "SELECT count(*) AS n FROM audit_logs WHERE (actor_type <> 'IMPORT' OR job_name <> 'seed') AND job_name IS DISTINCT FROM 'approval-reminders' AND job_name NOT IN ('maintenance-schedules', 'ticket-auto-close', 'loan-ladder', 'reservation-expiry', 'license-renewals', 'license-reclaim', 'license-unused-report')",
       ),
     ).toBe(0);
-    expect(await n(`SELECT count(*) AS n FROM audit_logs WHERE request_id <> '${first.requestId}'`)).toBe(0);
+    expect(interruptedRequestId).toMatch(/^seed-[0-9a-f]{12}$/);
+    expect(await n(`SELECT count(*) AS n FROM audit_logs WHERE request_id NOT IN ('${first.requestId}', '${interruptedRequestId}')`)).toBe(0);
     expect(first.requestId).toMatch(/^seed-[0-9a-f]{12}$/);
+    expect(await n("SELECT count(*) AS n FROM audit_logs WHERE actor_type = 'USER' AND action IN ('purchase.request.create', 'disposal.complete', 'writeoff.request')")).toBe(6);
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'user.role.change'")).toBeGreaterThanOrEqual(30);
     expect(await n("SELECT count(*) AS n FROM audit_logs WHERE action = 'superadmin.role.grant'")).toBe(1);
     expect(JSON.stringify(await owner.$queryRawUnsafe('SELECT "after" FROM audit_logs WHERE action = \'user.create\''))).not.toContain(DEMO_PASSWORD);
@@ -288,6 +354,8 @@ describe('seed in production (SEED_MODE=none)', () => {
     expect(await n('SELECT count(*) AS n FROM kits')).toBe(3);
     expect(await n("SELECT count(*) AS n FROM item_models WHERE category_id IN (SELECT id FROM categories WHERE kind = 'CONSUMABLE')")).toBe(0);
     expect(await n('SELECT count(*) AS n FROM vendors')).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM purchase_requests')).toBe(0);
+    expect(await n('SELECT count(*) AS n FROM disposals')).toBe(0);
     expect(await n("SELECT count(*) AS n FROM locations WHERE type IN ('ROOM','DESK')")).toBe(0);
     expect(await n("SELECT count(*) AS n FROM settings WHERE key LIKE 'approver.%'")).toBe(0);
     expect((await mod.get(AuditVerifier).verifyChain()).ok).toBe(true);

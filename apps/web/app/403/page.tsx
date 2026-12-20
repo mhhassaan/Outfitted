@@ -10,8 +10,8 @@ export default function Forbidden() {
     <div className="flex min-h-dvh items-center justify-center">
       <EmptyState
         icon={<ShieldAlert aria-hidden />}
-        title="You do not have access to this"
-        description="Your role does not include this screen. If you need it, ask an administrator."
+        title="You don't have access"
+        description="Ask your admin."
         action={
           <Link href="/dashboard">
             <Button variant="primary">Go to dashboard</Button>

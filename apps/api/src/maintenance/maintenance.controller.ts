@@ -6,6 +6,7 @@ import { Audited } from '../audit/audited.decorator';
 import { CurrentPrincipal } from '../auth/current-principal.decorator';
 import { ApiErrorResponses } from '../common/api-docs';
 import { Principal, RequirePermission } from '../common/permissions';
+import { ReportLossBody } from '../disposals/disposals.dto';
 import { flatQuery } from '../assets/flat-query';
 import { MaintenanceJobsService } from './maintenance-jobs.service';
 import { MaintPerm } from './maintenance-permissions';
@@ -97,6 +98,14 @@ export class TicketsController {
   @ApiErrorResponses(400, 401, 403, 404, 409)
   update(@Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateTicketBody, @CurrentPrincipal() p: Principal) {
     return this.tickets.update(id, body, p);
+  }
+
+  @Post(':id/report-lost')
+  @RequirePermission(MaintPerm.MANAGE)
+  @Audited('writeoff.request')
+  @ApiOperation({ summary: 'Report a loss from a maintenance ticket and open a write-off' })
+  reportLost(@Param('id', ParseUUIDPipe) id: string, @Body() body: ReportLossBody, @CurrentPrincipal() p: Principal) {
+    return this.tickets.reportLost(id, body, p);
   }
 
   @Post(':id/loaner')

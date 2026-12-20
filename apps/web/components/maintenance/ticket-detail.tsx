@@ -4,6 +4,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Clock, LifeBuoy, RotateCcw, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
+import { ReportLostDialog } from '@/components/disposals/report-lost-dialog';
 import { AttachmentsPanel } from '@/components/domain/attachments-panel';
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, ConfirmDialog, DateText, EmptyState, ErrorState, Money, PageHeader, Skeleton, StatusBadge, Textarea, notify } from '@/components/ui';
 import { ApiError } from '@/lib/api';
@@ -151,6 +153,8 @@ function Advice({ t }: { t: TicketDetail }) {
 export function TicketDetailScreen({ id }: { id: string }) {
   const { me } = useSession();
   const canDispose = useCan('disposals.propose');
+  const canReadDisposal = useCan('disposals.read');
+  const [reportLost, setReportLost] = useState(false);
   const query = useQuery({ queryKey: ['tickets', 'detail', id], queryFn: () => ticketsApi.get(id) });
   const refresh = useRefreshTicket(id);
   const [dialog, setDialog] = useState<TicketDialog>(null);
@@ -220,6 +224,7 @@ export function TicketDetailScreen({ id }: { id: string }) {
         </Button>
       )}
       {can('edit') && <Button onClick={() => setDialog('edit')}>Update</Button>}
+      {can('report-lost') && <Button onClick={() => setReportLost(true)}>Report asset lost</Button>}
       {can('loaner:issue') && <Button onClick={() => setDialog('loaner')}>Issue loaner</Button>}
       {can('reopen') && (
         <Button leftIcon={<RotateCcw className="size-3.5" aria-hidden />} onClick={() => setConfirm('reopen')}>
@@ -266,7 +271,24 @@ export function TicketDetailScreen({ id }: { id: string }) {
             </p>
           </div>
         )}
-        {t.recommendRetire && (
+        {t.asset.disposalPending && (
+          <div className="flex flex-wrap items-center gap-2 text-[13px]">
+            <DisposalPendingBadge />
+            {canReadDisposal && t.asset.pendingDisposalId && (
+              <Link href={`/disposals/${t.asset.pendingDisposalId}`} className="text-accent hover:underline">
+                View disposal
+              </Link>
+            )}
+          </div>
+        )}
+        {t.loanerOffered && (can('loaner:issue') || (!t.loaner && t.repairLoan?.borrower.id === me?.user.id && ['OPEN', 'IN_PROGRESS', 'WAITING_VENDOR'].includes(t.status))) && (
+          <p className="rounded-control border border-border bg-surface-2 px-3 py-2 text-[13px]">
+            {t.repairLoan?.borrower.id === me?.user.id
+              ? 'Your loan ended when the asset went into repair. Contact IT if you need the temporary loaner.'
+              : `The loan ended when the asset went into repair. A loaner was offered to ${t.loanerRecipient?.name ?? 'the borrower'}.`}
+          </p>
+        )}
+        {t.recommendRetire && !t.asset.disposalPending && t.asset.status === 'IN_REPAIR' && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-warning/40 bg-warning-soft px-3 py-2 text-[13px] text-warning-fg">
             <p className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -443,6 +465,7 @@ export function TicketDetailScreen({ id }: { id: string }) {
         </div>
       </div>
 
+      {reportLost && <ReportLostDialog asset={t.asset} ticketId={t.id} submit={(body) => ticketsApi.reportLost(t.id, body)} onClose={() => setReportLost(false)} />}
       <EditDialog t={t} open={dialog === 'edit'} onOpenChange={(o) => !o && setDialog(null)} />
       <VendorDialog t={t} open={dialog === 'vendor'} onOpenChange={(o) => !o && setDialog(null)} />
       <ResolveDialog t={t} open={dialog === 'resolve'} onOpenChange={(o) => !o && setDialog(null)} />

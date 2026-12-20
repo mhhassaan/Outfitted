@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Suspense, useState } from 'react';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
 import { DataTable, type Column } from '@/components/data-table';
 import { PersonLink } from '@/components/domain/people/shared';
 import { Button, DateText, PageHeader } from '@/components/ui';
@@ -20,7 +21,17 @@ function Screen() {
   const [found, setFound] = useState<Loan | null>(null);
   const [lost, setLost] = useState<Loan | null>(null);
   const columns: Column<Loan>[] = [
-    { key: 'tag', header: 'Laptop', primary: true, cell: (r) => <span className="font-mono text-[12.5px] font-medium">{r.assetTag}</span> },
+    {
+      key: 'tag',
+      header: 'Asset',
+      primary: true,
+      cell: (r) => (
+        <span className="font-mono text-[12.5px] font-medium">
+          {r.assetTag}
+          {r.disposalPending && <DisposalPendingBadge />}
+        </span>
+      ),
+    },
     { key: 'model', header: 'Model', cell: (r) => [r.itemModel.manufacturer, r.itemModel.name].filter(Boolean).join(' ') },
     { key: 'borrower', header: 'Borrower', cell: (r) => <PersonLink id={r.borrower.id} name={r.borrower.name} code={r.borrower.employeeCode} /> },
     { key: 'dueAt', header: 'Was due', sortable: true, cell: (r) => <DateText value={r.dueAt} /> },
@@ -29,7 +40,7 @@ function Screen() {
   ];
   return (
     <>
-      <PageHeader title="Lost review" description="Loans that stayed out for 14 working days past the due date, or were reported lost. The laptop stays on loan until you decide." />
+      <PageHeader title="Lost review" description="Loans that stayed out for 14 working days past the due date, or were reported lost. The asset stays on loan until you confirm the outcome." />
       <LoansNav />
       <DataTable
         caption="Loans waiting for a loss review"

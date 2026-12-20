@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Paperclip, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState } from 'react';
@@ -47,6 +47,7 @@ function AssetField() {
 /** SCR-45: report a fault. `?assetId=` comes from the scan page, the asset page and My items. */
 function Screen() {
   const router = useRouter();
+  const qc = useQueryClient();
   const params = useSearchParams();
   const preset = params.get('assetId') ?? '';
   const asset = useQuery({ queryKey: ['assets', 'detail', preset], queryFn: () => assetsApi.get(preset), enabled: !!preset });
@@ -83,6 +84,7 @@ function Screen() {
                   notify.error(e);
                 }
               }
+              await Promise.all(['tickets', 'loans', 'assets', 'my-items', 'waiting'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
               notify.success(`Ticket ${t.displayNumber} opened`);
               router.push(`/tickets/${t.id}`);
             }}
@@ -90,7 +92,8 @@ function Screen() {
             {preset && a ? (
               <div className="rounded-control border border-border bg-surface-2 px-3 py-2 text-[13px]">
                 <span className="font-mono">{a.tag}</span> <span className="text-fg-muted">{[a.itemModel.manufacturer, a.itemModel.name].filter(Boolean).join(' ')}</span>
-                {a.currentHolder && <span className="text-fg-muted"> - held by {a.currentHolder.name}</span>}
+                {a.currentHolder && <span className="text-fg-muted"> · held by {a.currentHolder.name}</span>}
+                {a.status === 'ON_LOAN' && <p className="mt-1 text-xs text-fg-muted">Sending this asset for repair ends the loan. IT can offer the borrower a loaner.</p>}
               </div>
             ) : (
               <AssetField />

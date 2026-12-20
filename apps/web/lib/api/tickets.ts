@@ -1,5 +1,6 @@
 import { api, type QueryParams } from './client';
 import type { Page } from './types';
+import type { Disposal, LossReportInput } from './disposals';
 
 // Typed from SRS 5.2 "Tickets and maintenance schedules" and the API in apps/api/src/maintenance.
 
@@ -23,7 +24,7 @@ export interface Ticket {
   priority: Priority;
   title: string;
   issue: string;
-  asset: { id: string; tag: string; status: string; model: string; category: string; holder: Ref | null };
+  asset: { id: string; tag: string; status: string; model: string; category: string; holder: Ref | null; disposalPending?: boolean; pendingDisposalId?: string | null };
   warrantyEnd: string | null;
   warrantyActive: boolean;
   reportedBy: Ref;
@@ -54,6 +55,9 @@ export interface Ticket {
 }
 
 export interface TicketDetail extends Omit<Ticket, 'loaner' | 'schedule'> {
+  loanerRecipient: Ref | null;
+  repairLoan: { id: string; borrower: Ref } | null;
+  loanerOffered: boolean;
   loaner: { assetId: string; tag: string; model: string; assignmentId: string | null; issuedAt: string | null; returnedAt: string | null; out: boolean; holder: Ref | null } | null;
   schedule: { id: string; title: string; checklist: string | null; intervalDays: number } | null;
   comments: { id: string; body: string; createdAt: string; author: Ref }[];
@@ -136,6 +140,7 @@ export const ticketsApi = {
   create: (body: { assetId: string; title?: string; description: string; priority: Priority; type?: 'CORRECTIVE' | 'PREVENTIVE' }) => api.post<TicketDetail>('/tickets', body),
   update: (id: string, body: UpdateTicketInput) => api.patch<TicketDetail>(`/tickets/${id}`, body),
   issueLoaner: (id: string, assetId: string) => api.post<TicketDetail>(`/tickets/${id}/loaner`, { assetId }),
+  reportLost: (id: string, body: LossReportInput) => api.post<Disposal>(`/tickets/${id}/report-lost`, body),
   returnLoaner: (id: string) => api.post<TicketDetail>(`/tickets/${id}/loaner/return`, {}),
   close: (id: string, body: { resolution?: string; returnTo?: 'HOLDER' | 'STOCK'; dataWipeMethod?: UpdateTicketInput['dataWipeMethod'] }) => api.post<TicketDetail>(`/tickets/${id}/close`, body),
   cancel: (id: string, reason: string) => api.post<TicketDetail>(`/tickets/${id}/cancel`, { reason }),

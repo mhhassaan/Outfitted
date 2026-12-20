@@ -124,9 +124,9 @@ export class AssetLifecycle {
   async setStatus(
     row: AssetRow,
     to: AssetStatus,
-    o: { reason: string | null; actorId: string | null; manual?: boolean; data?: Prisma.AssetUncheckedUpdateInput; refType?: string; refId?: string },
+    o: { reason: string | null; actorId: string | null; manual?: boolean; flow?: 'writeoff'; data?: Prisma.AssetUncheckedUpdateInput; refType?: string; refId?: string },
   ): Promise<AssetRow> {
-    assertTransition(row.status, to, o.manual ?? false, row.id);
+    assertTransition(row.status, to, o.manual ?? false, row.id, o.flow);
     await this.db.asset.update({ where: { id: row.id }, data: { ...o.data, status: to, statusChangedAt: this.clock.now(), version: { increment: 1 } } });
     await this.history({ assetId: row.id, eventType: 'STATUS_CHANGE', fromStatus: row.status, toStatus: to, reason: o.reason, refType: o.refType, refId: o.refId }, o.actorId);
     return this.load(row.id);

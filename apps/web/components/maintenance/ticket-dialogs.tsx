@@ -246,6 +246,7 @@ const loanerSchema = z.object({ assetId: z.string().min(1, 'Choose the loaner') 
 
 export function LoanerDialog({ t, open, onOpenChange }: { t: TicketDetail; open: boolean; onOpenChange: (o: boolean) => void }) {
   const refresh = useRefreshTicket(t.id);
+  const recipient = t.loanerRecipient ?? t.asset.holder;
   const l = useLookup(
     `loaners-${t.asset.category}`,
     async (q) =>
@@ -264,7 +265,7 @@ export function LoanerDialog({ t, open, onOpenChange }: { t: TicketDetail; open:
       open={open}
       onOpenChange={onOpenChange}
       title="Issue a loaner"
-      description={`The loaner is assigned to ${t.asset.holder?.name ?? 'the holder'} for the time of the repair and is collected when the ticket closes.`}
+      description={`The loaner is assigned to ${recipient?.name ?? 'the holder'} for the time of the repair and is collected when the ticket closes.`}
       schema={loanerSchema}
       defaultValues={{ assetId: '' }}
       submitLabel="Issue loaner"

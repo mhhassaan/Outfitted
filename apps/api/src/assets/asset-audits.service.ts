@@ -108,7 +108,9 @@ export class AssetAuditsService {
       const prior = await this.db.assetAuditScan.findFirst({ where: { assetAuditId: auditId, OR: [{ scannedTag: tag }, ...(dto.clientScanId ? [{ clientScanId: dto.clientScanId }] : [])] } });
       if (prior) return { scan: prior, created: false };
       if (dto.scannedLocationId) await this.life.activeLocation(dto.scannedLocationId, 'scannedLocationId');
-      const asset = await this.db.asset.findUnique({ where: { tag }, select: { id: true, locationId: true } });
+      const tagged = await this.db.asset.findUnique({ where: { tag }, select: { id: true } });
+      const [locked] = tagged ? await this.life.lockMany([tagged.id]) : [];
+      const asset = locked?.status === 'ORDERED' ? undefined : locked;
       let result: 'FOUND_OK' | 'WRONG_PLACE' | 'UNREGISTERED' = 'UNREGISTERED';
       if (asset) {
         const here = await this.db.asset.count({ where: { AND: [{ id: asset.id }, await this.subtreeWhere(audit.locationId)] } });

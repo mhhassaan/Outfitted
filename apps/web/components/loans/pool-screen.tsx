@@ -5,6 +5,7 @@ import { ArrowRightLeft, CalendarDays, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { ClearFilters, DataTable, MultiFilter, SearchFilter, type Column } from '@/components/data-table';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
 import { PersonLink } from '@/components/domain/people/shared';
 import { Badge, Button, Card, CardBody, DateText, EmptyState, ErrorState, PageHeader, Skeleton, StatusBadge } from '@/components/ui';
 import { listOptions } from '@/lib/api';
@@ -74,6 +75,8 @@ function ModelCard({ m, onCheckout, onReserve, canManage }: { m: PoolModel; onCh
 
 function Screen() {
   const canManage = useCan('loans.manage');
+  const canFault = useCan('tickets.create');
+  const canReadDisposal = useCan('disposals.read');
   const pool = usePool();
   const list = useListParams({ sort: { field: 'dueAt', direction: 'asc' } });
   const query = useQuery(listOptions<Loan>(['loans'], '/loans', list.params, list.params.filters.status?.length ? {} : { 'filter[status]': LIVE }));
@@ -86,7 +89,7 @@ function Screen() {
   const models = pool.data?.models ?? [];
 
   const columns: Column<Loan>[] = [
-    { key: 'tag', header: 'Laptop', primary: true, cell: (r) => <span className="font-mono text-[12.5px] font-medium">{r.assetTag}</span> },
+    { key: 'tag', header: 'Asset', primary: true, cell: (r) => <span className="font-mono text-[12.5px] font-medium">{r.assetTag}</span> },
     { key: 'model', header: 'Model', cell: (r) => [r.itemModel.manufacturer, r.itemModel.name].filter(Boolean).join(' ') },
     { key: 'borrower', header: 'Borrower', cell: (r) => <PersonLink id={r.borrower.id} name={r.borrower.name} code={r.borrower.employeeCode} /> },
     { key: 'loanedAt', header: 'Out', sortable: true, cell: (r) => <DateText value={r.loanedAt} /> },
@@ -109,6 +112,7 @@ function Screen() {
       cell: (r) => (
         <span className="inline-flex flex-wrap items-center gap-1.5">
           <StageBadge loan={r} />
+          {r.disposalPending && <DisposalPendingBadge />}
           {r.stage === 'OVERDUE' && r.daysOverdue > 0 && <span className="tnum text-xs text-danger">{plural(r.daysOverdue, 'working day')} late</span>}
         </span>
       ),
@@ -119,7 +123,7 @@ function Screen() {
     <>
       <PageHeader
         title="Loan pool"
-        description="Shared laptops and Macs. Borrowed for a few working days, checked in with condition and a data wipe."
+        description="Shared assets available to borrow. Check them in with their condition and a data wipe where required."
         actions={
           <>
             <Button leftIcon={<ArrowRightLeft className="size-3.5" aria-hidden />} onClick={() => setReserve({})}>
@@ -143,7 +147,7 @@ function Screen() {
       ) : pool.isError ? (
         <ErrorState error={pool.error} onRetry={() => void pool.refetch()} />
       ) : models.length === 0 ? (
-        <EmptyState title="No pool laptops" description="Flag laptops as shared pool assets on the asset page to lend them out." />
+        <EmptyState title="No pool assets" description="Mark eligible assets as shared pool assets on the asset page to lend them out." />
       ) : (
         <ul className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {models.map((m) => (
@@ -160,11 +164,14 @@ function Screen() {
         list={list}
         rowKey={(r) => r.id}
         rowActions={(r) => {
-          if (!canManage) return [];
-          const out = ['ACTIVE', 'EXTENDED', 'OVERDUE'].includes(r.status);
+          const out = ['ACTIVE', 'EXTENDED', 'OVERDUE'].includes(r.status) && !r.disposalPending && !r.lossReviewPending;
+          const disposal = canReadDisposal && r.pendingDisposalId ? [{ key: 'writeoff', label: 'Open write-off', href: `/disposals/${r.pendingDisposalId}` }] : [];
+          if (!canManage) return disposal;
           return [
+            ...disposal,
+            ...(out && canFault ? [{ key: 'repair', label: 'Send to repair', href: `/tickets/new?assetId=${r.assetId}` }] : []),
             ...(out ? [{ key: 'return', label: 'Check in', onSelect: () => setRet(r) }] : []),
-            ...(['ACTIVE', 'EXTENDED'].includes(r.status) && !r.overdue ? [{ key: 'extend', label: 'Extend', onSelect: () => setExtend(r) }] : []),
+            ...(out && ['ACTIVE', 'EXTENDED'].includes(r.status) && !r.overdue ? [{ key: 'extend', label: 'Extend', onSelect: () => setExtend(r) }] : []),
             ...(r.status === 'RETURNED' && !r.dataWipeMethod && r.requiresDataWipe ? [{ key: 'wipe', label: 'Record wipe', onSelect: () => setWipe(r) }] : []),
             ...(out ? [{ key: 'lost', label: 'Report lost', danger: true, onSelect: () => setLost(r) }] : []),
           ];
@@ -172,7 +179,7 @@ function Screen() {
         empty={{ title: 'No loans', description: 'Loans that are out, held or overdue are listed here.' }}
         toolbar={
           <>
-            <SearchFilter list={list} placeholder="Search laptop or borrower" />
+            <SearchFilter list={list} placeholder="Search asset or borrower" />
             <MultiFilter
               list={list}
               name="status"
@@ -193,7 +200,7 @@ function Screen() {
   );
 }
 
-/** SCR-22: the shared laptop pool, its availability and every loan with its due date. */
+/** SCR-22: the shared asset pool, its availability and every loan with its due date. */
 export function PoolScreen() {
   return (
     <Suspense>

@@ -188,34 +188,37 @@ export class SeedAssetsService {
     }
     log(`seed: assignments ${assigned} created`);
 
-    // 3. life: transfers, moves, one void, damaged returns, a loss, an audit
+    // 3. Transfers, moves, a void and damaged returns. Loss is seeded with its write-off.
     const nTransfers = full ? 4 : 1;
     const nMoves = full ? 4 : 1;
     const nDamaged = full ? 3 : 1;
-    const nLost = full ? 2 : 1;
-    const lifeDone = (await db.asset.count({ where: { status: 'LOST' } })) > 0; // the last event of this step
-    const pool = lifeDone ? [] : assignedList.filter((x) => x.asset.noWipe);
+    const transferReason = 'Handed over to a colleague after a team change';
+    const moveReason = 'Moved to the floor that needs spares';
+    const voidReason = 'Assigned to the wrong person by mistake';
+    const damagedNote = 'Cracked casing reported at the desk';
+    const voidHistory = `Assignment voided: ${voidReason}`;
+    const damagedHistory = `Return RETURNED: ${damagedNote}`;
+    const history = await db.assetHistory.findMany({ where: { reason: { in: [transferReason, moveReason, voidHistory, damagedHistory] } }, select: { assetId: true, reason: true } });
+    const done = new Set(history.map(({ assetId, reason }) => `${assetId}:${reason}`));
+    const pool = assignedList.filter((x) => x.asset.noWipe);
     for (let i = 0; i < nTransfers && i < pool.length; i++) {
       const from = pool[i];
       const to = holders[(h + i * 3 + 1) % holders.length];
-      if (to.id === from.userId) continue;
-      await this.assignments.transfer(from.asset.id, { toUserId: to.id, reason: 'Handed over to a colleague after a team change' }, from.asset.principal);
+      if (to.id === from.userId || done.has(`${from.asset.id}:${transferReason}`)) continue;
+      await this.assignments.transfer(from.asset.id, { toUserId: to.id, reason: transferReason }, from.asset.principal);
     }
-    const idle = lifeDone ? [] : planned.filter((p) => p.wantStatus === 'IN_STOCK');
+    const idle = planned.filter((p) => p.wantStatus === 'IN_STOCK');
     for (let i = 0; i < nMoves && i < idle.length; i++) {
-      await this.assets.move(idle[i].id, { locationId: pick(rooms.filter((r) => r !== storeRoom)), reason: 'Moved to the floor that needs spares' }, idle[i].principal);
+      const locationId = pick(rooms.filter((r) => r !== storeRoom));
+      if (!done.has(`${idle[i].id}:${moveReason}`)) await this.assets.move(idle[i].id, { locationId, reason: moveReason }, idle[i].principal);
     }
-    const voidable = lifeDone ? undefined : assignedList.filter((x) => x.asset.noWipe).slice(nTransfers, nTransfers + 1)[0];
-    if (voidable) {
-      await this.assignments.void(voidable.assignmentId, 'Assigned to the wrong person by mistake', voidable.asset.principal);
+    const voidable = pool[nTransfers];
+    if (voidable && !done.has(`${voidable.asset.id}:${voidHistory}`)) {
+      await this.assignments.void(voidable.assignmentId, voidReason, voidable.asset.principal);
     }
-    const damaged = (lifeDone ? [] : assignedList).filter((x) => x.asset.noWipe && x !== voidable).slice(nTransfers + 1, nTransfers + 1 + nDamaged);
+    const damaged = pool.filter((x) => x !== voidable).slice(nTransfers + 1, nTransfers + 1 + nDamaged);
     for (const d of damaged) {
-      await this.assignments.returnAsset(d.asset.id, { conditionIn: 'DAMAGED', note: 'Cracked casing reported at the desk' }, d.asset.principal);
-    }
-    const lostCandidates = idle.slice(nMoves, nMoves + nLost);
-    for (const l of lostCandidates) {
-      await this.assets.changeStatus(l.id, { toStatus: 'LOST', reason: 'Not found in the store at the quarterly count' }, l.principal);
+      if (!done.has(`${d.asset.id}:${damagedHistory}`)) await this.assignments.returnAsset(d.asset.id, { conditionIn: 'DAMAGED', note: damagedNote }, d.asset.principal);
     }
 
     // 4. labels for most of the register, then one physical audit of a room

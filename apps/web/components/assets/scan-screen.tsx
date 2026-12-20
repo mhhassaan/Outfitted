@@ -5,7 +5,8 @@ import { ArrowRightLeft, Eye, KeyRound, Move, RotateCcw, ScanLine, Wrench, X, Cl
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, EmptyState, IconButton, Input, PageHeader, Select, StatusBadge, Tabs, notify, type ComboboxOption } from '@/components/ui';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
+import { Button, Card, CardBody, CardHeader, CardTitle, EmptyState, IconButton, Input, PageHeader, Select, StatusBadge, Tabs, notify, type ComboboxOption } from '@/components/ui';
 import { Textarea } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
 import { ApiError } from '@/lib/api/errors';
@@ -185,7 +186,7 @@ export function ScanScreen() {
                               <dd className="break-words">{a.currentHolder?.name ?? '—'}</dd>
                             </div>
                           </dl>
-                          {a.disposalPending && <Badge tone="warning">Disposal pending</Badge>}
+                          {a.disposalPending && <DisposalPendingBadge />}
                           <div className="grid grid-cols-2 gap-2">
                             <Link href={`/assets/${a.id}`} className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-control bg-accent px-3 text-sm font-medium text-accent-fg">
                               <Eye className="size-4" aria-hidden /> View

@@ -24,9 +24,17 @@ export function ticketScopeWhere(scope: Scope, me: string): Prisma.MaintenanceTi
     case 'ALL':
       return {};
     case 'OWN':
-      return { OR: [{ reportedById: me }, { asset: { is: { currentHolderId: me } } }] };
+      return { OR: [{ reportedById: me }, { asset: { is: { currentHolderId: me } } }, { repairLoan: { is: { borrowerId: me } } }] };
     case 'TEAM':
-      return { OR: [{ reportedById: me }, { reportedBy: { is: { managerId: me } } }, { asset: { is: { currentHolderId: me } } }, { asset: { is: { currentHolder: { is: { managerId: me } } } } }] };
+      return {
+        OR: [
+          { reportedById: me },
+          { reportedBy: { is: { managerId: me } } },
+          { asset: { is: { currentHolderId: me } } },
+          { asset: { is: { currentHolder: { is: { managerId: me } } } } },
+          { repairLoan: { is: { OR: [{ borrowerId: me }, { borrower: { is: { managerId: me } } }] } } },
+        ],
+      };
   }
 }
 
@@ -121,12 +129,14 @@ export class TicketsQueryService {
     const status = t.status as TicketStatusName;
     const out: string[] = [];
     const mine = t.reportedById === p.userId;
+    if (t.asset.disposalPending) return loanerOut && manage ? ['loaner:return', 'comment'] : ['comment'];
     if (manage) {
       for (const to of TICKET_TRANSITIONS[status]) if (to !== 'OPEN' && to !== 'CLOSED') out.push(`status:${to}`);
       if (status === 'RESOLVED' || status === 'OPEN' || status === 'IN_PROGRESS' || status === 'WAITING_VENDOR') out.push('close');
       if (['OPEN', 'IN_PROGRESS', 'WAITING_VENDOR'].includes(status)) {
         out.push('edit');
-        if (t.asset.currentHolderId && t.type === 'CORRECTIVE') out.push(loanerOut ? 'loaner:return' : 'loaner:issue');
+        if (['IN_STOCK', 'ASSIGNED', 'IN_REPAIR'].includes(t.asset.status)) out.push('report-lost');
+        if ((t.asset.currentHolderId && t.type === 'CORRECTIVE') || t.repairLoan) out.push(loanerOut ? 'loaner:return' : 'loaner:issue');
       }
       if (t.recommendRetire && ['RESOLVED', 'CLOSED'].includes(status)) out.push('retire:decline', 'retire:propose');
     } else {

@@ -35,6 +35,7 @@ export interface AssetHolding {
   assignmentId: string;
   assetId: string;
   tag: string;
+  disposalPending: boolean;
   serial: string | null;
   itemModel: string;
   category: string;
@@ -57,6 +58,7 @@ export interface LoanHolding {
   loanId: string;
   assetId: string;
   tag: string;
+  disposalPending: boolean;
   itemModel: string;
   status: string;
   loanedAt: string;

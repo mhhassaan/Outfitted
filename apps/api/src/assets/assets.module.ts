@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { AssetAuditsController } from './asset-audits.controller';
 import { AssetAuditsService } from './asset-audits.service';
 import { AssetCsvImporter } from './asset-csv-importer';
@@ -8,6 +8,7 @@ import { AssetsService } from './assets.service';
 import { AssignmentsService } from './assignments.service';
 import { PrismaCustomFieldsValidator, PrismaTagAllocator } from './default-ports';
 import { AssetAttachmentOwner } from './asset-attachment-owner';
+import { DisposalsModule } from '../disposals/disposals.module';
 import { MasterModule } from '../master/master.module';
 import { CsvExportService } from '../master/csv/csv-export.service';
 import { LabelsService } from './labels.service';
@@ -18,7 +19,7 @@ import { CUSTOM_FIELDS_VALIDATOR, TAG_ALLOCATOR } from './ports';
  * replaces them by providing the same tokens (see ports.ts).
  */
 @Module({
-  imports: [MasterModule],
+  imports: [MasterModule, forwardRef(() => DisposalsModule)],
   controllers: [AssetsController, AssignmentsController, AssetAuditsController],
   providers: [
     AssetLifecycle,

@@ -68,6 +68,22 @@ export class SeedUsersService {
     return this.prisma.client.user.count();
   }
 
+  async findReadyDemoUsers(plan: { email: string; roles: string[] }[]): Promise<Map<string, string>> {
+    const rows = await this.prisma.client.user.findMany({
+      where: { email: { in: plan.map(({ email }) => email) } },
+      select: { id: true, email: true, userRolesByUser: { select: { role: { select: { code: true, archivedAt: true } } } } },
+    });
+    const byEmail = new Map(rows.map((row) => [row.email.toLowerCase(), row]));
+    const ready = new Map<string, string>();
+    for (const user of plan) {
+      const row = byEmail.get(user.email);
+      if (!row) continue;
+      const held = new Set(row.userRolesByUser.filter(({ role }) => !role.archivedAt).map(({ role }) => role.code));
+      if (user.roles.every((code) => held.has(code))) ready.set(user.email, row.id);
+    }
+    return ready;
+  }
+
   async create(input: SeedUserInput): Promise<SeedUserResult> {
     const email = input.email.trim().toLowerCase();
     const found = await this.prisma.client.user.findFirst({ where: { OR: [{ email }, { employeeCode: input.employeeCode }] }, select: { id: true, email: true } });

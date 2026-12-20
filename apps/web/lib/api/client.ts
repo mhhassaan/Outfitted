@@ -68,7 +68,8 @@ async function parseError(res: Response): Promise<ApiError> {
     /* not JSON */
   }
   const b = (body && typeof body === 'object' ? body : {}) as { code?: string; message?: string | string[]; details?: Record<string, unknown> };
-  const message = Array.isArray(b.message) ? b.message.join(', ') : (b.message ?? res.statusText ?? 'Request failed');
+  const forbidden = res.status === 403 && (b.code === 'FORBIDDEN' || !b.code);
+  const message = forbidden ? "You don't have access. Ask your admin." : Array.isArray(b.message) ? b.message.join(', ') : (b.message ?? res.statusText ?? 'Request failed');
   return new ApiError(res.status, b.code ?? (res.status === 401 ? 'UNAUTHENTICATED' : 'UNKNOWN'), message, b.details ?? {}, requestId);
 }
 

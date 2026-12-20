@@ -10,6 +10,7 @@ import { Page, parsePagination, toPage } from '../common/pagination';
 import type { Principal } from '../common/permissions';
 import { FlatQuery } from '../assets/flat-query';
 import { PrismaService } from '../prisma/prisma.service';
+import { DisposalsService } from '../disposals/disposals.service';
 import { SettingsService } from '../settings/settings.service';
 import { LoanNotifier } from './loan-notifier';
 import { HELD_LOAN_STATUSES, LIVE_LOAN_STATUSES, addWorkingDays, companyDay, maxDueDate } from './loan-math';
@@ -50,6 +51,7 @@ export class LoansService {
     private readonly notifier: LoanNotifier,
     private readonly reservations: LoanReservationsService,
     private readonly rules: LoanRulesService,
+    private readonly disposals: DisposalsService,
   ) {}
 
   private get db() {
@@ -478,6 +480,7 @@ export class LoansService {
             issue: note || `Returned from loan in condition ${dto.conditionIn}`,
             reportedById: actor,
             assetStatusBefore: 'IN_STOCK',
+            repairLoanId: l.id,
             currency: asset.currency,
             openedAt: now,
           },
@@ -490,6 +493,7 @@ export class LoansService {
           after: { number: ticket.number, assetId: asset.id, tag: asset.tag, source: 'loan-return', loanId: id, condition: dto.conditionIn },
         });
       }
+      if (ticket) await this.offerRepairLoaner(l.id, l.borrowerId, asset.tag, ticket.id);
       await this.notifier.send([l.borrowerId], {
         type: 'ASSET_RETURNED',
         title: 'Return receipt',
@@ -610,47 +614,112 @@ export class LoansService {
       const asset = await this.life.lock(found.assetId);
       await this.life.assertCategoryAllowed(principal, asset);
       const l = await this.load(id);
-      if (l.status !== 'LOST' || l.lostConfirmedAt || !asset.lossReviewPending)
-        throw new ApiError('INVALID_TRANSITION', 'Only a loan flagged for loss review can be resolved', {
+      const reviewing = l.status === 'LOST' && !l.lostConfirmedAt && asset.lossReviewPending;
+      const confirmed = l.status === 'LOST' && !!l.lostConfirmedAt && asset.status === 'LOST' && asset.disposalPending;
+      if (!reviewing && !(confirmed && dto.outcome === 'FOUND')) {
+        throw new ApiError('INVALID_TRANSITION', 'Only a loan under loss review or an unfinished write-off can be resolved', {
           from: l.status,
           lossReviewPending: asset.lossReviewPending,
           allowed: ['LOST (pending review)'],
         });
+      }
+      let writeOffId: string | null = null;
+      let target: 'IN_STOCK' | 'IN_REPAIR' | 'LOST' = 'LOST';
       if (dto.outcome === 'FOUND') {
         const condition = dto.conditionIn ?? asset.condition;
         const damaged = (DAMAGED_CONDITIONS as readonly string[]).includes(condition);
+        if (confirmed) await this.disposals.cancelFound(asset, dto.note, actor);
         await this.db.loan.update({
           where: { id },
           data: { status: 'RETURNED', returnedAt: now, conditionIn: condition, receivedById: actor, note: [l.note, `Found: ${dto.note}`].filter(Boolean).join('\n').slice(0, 2000) },
         });
-        const target = damaged ? ('IN_REPAIR' as const) : ('IN_STOCK' as const);
-        await this.life.setStatus(asset, target, {
+        target = damaged ? 'IN_REPAIR' : 'IN_STOCK';
+        const stocked = await this.life.setStatus(asset, confirmed ? 'IN_STOCK' : target, {
           reason: `Loan found: ${dto.note}`,
           actorId: actor,
-          data: { currentHolderId: null, condition, lossReviewPending: false },
+          data: { currentHolderId: null, condition, lossReviewPending: false, disposalPending: false, pendingDisposalId: null },
           refType: 'loan',
           refId: id,
         });
-        await this.life.history({ assetId: asset.id, eventType: 'HOLDER_CHANGE', fromHolderId: l.borrowerId, toHolderId: null, reason: `Loan found: ${dto.note}`, refType: 'loan', refId: id }, actor);
+        if (confirmed && damaged) await this.life.setStatus(stocked, 'IN_REPAIR', { reason: dto.note, actorId: actor, refType: 'loan', refId: id });
+        if (reviewing) {
+          await this.life.history(
+            { assetId: asset.id, eventType: 'HOLDER_CHANGE', fromHolderId: l.borrowerId, toHolderId: null, reason: `Loan found: ${dto.note}`, refType: 'loan', refId: id },
+            actor,
+          );
+        }
       } else {
         await this.db.loan.update({ where: { id }, data: { lostConfirmedById: actor, lostConfirmedAt: now, receivedById: null } });
-        await this.life.setStatus(asset, 'LOST', { reason: `Loss confirmed: ${dto.note}`, actorId: actor, data: { currentHolderId: null, lossReviewPending: false }, refType: 'loan', refId: id });
-        await this.life.history(
-          { assetId: asset.id, eventType: 'HOLDER_CHANGE', fromHolderId: l.borrowerId, toHolderId: null, reason: `Loss confirmed: ${dto.note}`, refType: 'loan', refId: id },
-          actor,
-        );
+        const { note, ...evidence } = dto;
+        writeOffId = (await this.disposals.openLoss(asset, principal, { ...evidence, reason: note }, { loanId: id, borrowerId: l.borrowerId })).id;
       }
       await this.life.audit.record({
         action: AuditAction.LOAN_RESOLVE_LOST,
         entityType: 'loan',
         entityId: id,
         reason: dto.note,
-        before: { status: 'LOST', lossReviewPending: true, assetStatus: asset.status },
-        after: { outcome: dto.outcome, tag: asset.tag, assetStatus: dto.outcome === 'FOUND' ? 'IN_STOCK' : 'LOST', lossReviewPending: false },
+        before: { status: 'LOST', lossReviewPending: reviewing, assetStatus: asset.status },
+        after: { outcome: dto.outcome, tag: asset.tag, assetStatus: target, lossReviewPending: false, writeOffId },
       });
-      if (dto.outcome === 'FOUND' && !asset.itemModel.category.requiresDataWipe) await this.reservations.offerNext(asset.itemModelId, principal);
+      if (target === 'IN_STOCK' && !asset.itemModel.category.requiresDataWipe) await this.reservations.offerNext(asset.itemModelId, principal);
     });
     return this.view(await this.load(id));
+  }
+
+  /** From inside ticket creation, end the held loan and offer a temporary replacement (BR-225). */
+  async sendToRepair(asset: Awaited<ReturnType<AssetLifecycle['lock']>>, ticketId: string, principal: Principal, reason: string) {
+    const loan = await this.db.loan.findFirst({
+      where: { assetId: asset.id, status: { in: [...HELD_LOAN_STATUSES] } },
+      select: { id: true, borrowerId: true, status: true, note: true },
+    });
+    if (!loan || !asset.isLoanPool || asset.lossReviewPending || asset.disposalPending) {
+      throw ApiError.conflict('Resolve the current custody or review before sending this loan to repair', { assetId: asset.id });
+    }
+    await this.db.loan.update({
+      where: { id: loan.id },
+      data: { status: 'RETURNED', returnedAt: this.clock.now(), conditionIn: asset.condition, receivedById: principal.userId, note: [loan.note, reason].filter(Boolean).join('\n').slice(0, 2000) },
+    });
+    await this.life.setStatus(asset, 'IN_REPAIR', {
+      reason,
+      actorId: principal.userId,
+      data: { currentHolderId: null },
+      refType: 'MaintenanceTicket',
+      refId: ticketId,
+    });
+    await this.life.history(
+      {
+        assetId: asset.id,
+        eventType: 'HOLDER_CHANGE',
+        fromHolderId: loan.borrowerId,
+        toHolderId: null,
+        reason,
+        refType: 'MaintenanceTicket',
+        refId: ticketId,
+      },
+      principal.userId,
+    );
+    await this.life.audit.record({
+      action: AuditAction.LOAN_RETURN,
+      entityType: 'loan',
+      entityId: loan.id,
+      reason,
+      before: { status: loan.status, borrowerId: loan.borrowerId },
+      after: { status: 'RETURNED', assetStatus: 'IN_REPAIR', assetId: asset.id, tag: asset.tag, ticketId },
+    });
+    await this.offerRepairLoaner(loan.id, loan.borrowerId, asset.tag, ticketId);
+    return loan.id;
+  }
+
+  private async offerRepairLoaner(loanId: string, borrowerId: string, tag: string, ticketId: string) {
+    await this.notifier.send([borrowerId], {
+      type: 'TICKET_UPDATED',
+      title: 'Temporary loaner offered while your item is repaired',
+      message: `Your loan of ${tag} has ended for repair. Contact IT through the ticket to arrange a temporary loaner.`,
+      link: `/tickets/${ticketId}`,
+      entityType: 'ticket',
+      entityId: ticketId,
+      dedupeKey: `LOAN_REPAIR_OFFER:${loanId}`,
+    });
   }
 
   // ---- seams used by other modules -----------------------------------------------------------------------------

@@ -18,6 +18,9 @@ export function useRefreshWorkflow() {
       qc.invalidateQueries({ queryKey: ['approvals'] }),
       qc.invalidateQueries({ queryKey: ['requests'] }),
       qc.invalidateQueries({ queryKey: ['stock'] }),
+      ...['purchases', '/purchase-requests', '/purchase-orders', 'purchase-requests', 'purchase-orders', 'disposals', 'assets', 'loans', 'tickets'].map((key) =>
+        qc.invalidateQueries({ queryKey: [key] }),
+      ),
       qc.invalidateQueries({ queryKey: ['waiting'] }),
     ]);
 }
@@ -39,7 +42,7 @@ interface Base {
 
 const approveSchema = z.object({ comment: z.string().max(1000, 'At most 1,000 characters').optional() });
 
-export function ApproveDialog({ approvalId, subject, open, onOpenChange, onDone, inPlaceOf }: Base & { inPlaceOf?: string | null }) {
+export function ApproveDialog({ approvalId, subject, open, onOpenChange, onDone, inPlaceOf, writeOff }: Base & { writeOff?: boolean; inPlaceOf?: string | null }) {
   const refresh = useRefreshWorkflow();
   return (
     <DialogForm
@@ -47,7 +50,7 @@ export function ApproveDialog({ approvalId, subject, open, onOpenChange, onDone,
       onOpenChange={onOpenChange}
       title={`Approve ${subject}`}
       description={inPlaceOf ? `You are deciding in place of ${inPlaceOf}. This is recorded in the audit log.` : undefined}
-      schema={approveSchema}
+      schema={writeOff ? z.object({ comment: reason() }) : approveSchema}
       defaultValues={{ comment: '' }}
       submitLabel="Approve"
       successMessage="Approved"
@@ -57,7 +60,7 @@ export function ApproveDialog({ approvalId, subject, open, onOpenChange, onDone,
         onDone?.();
       }}
     >
-      <TextareaField name="comment" label="Comment" rows={3} maxLength={1000} hint="Optional." />
+      <TextareaField name="comment" label={writeOff ? 'Reason' : 'Comment'} rows={3} maxLength={1000} hint={writeOff ? 'Explain the write-off in at least 10 characters.' : 'Optional.'} />
     </DialogForm>
   );
 }

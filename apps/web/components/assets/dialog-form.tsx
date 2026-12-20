@@ -29,7 +29,7 @@ export interface DialogFormProps<S extends z.ZodType<FieldValues, FieldValues>> 
 
 /**
  * A dialog around a react-hook-form form: resets when it opens, submit button in the footer, field errors from the
- * API on the fields and the rest in a banner, focus on the first field (UI-005, UI-010, UI-026).
+ * API on the fields and the rest in a banner, focus on Cancel for destructive actions (UI-005, UI-010, UI-026).
  */
 export function DialogForm<S extends z.ZodType<FieldValues, FieldValues>>({
   open,
@@ -48,6 +48,7 @@ export function DialogForm<S extends z.ZodType<FieldValues, FieldValues>>({
 }: DialogFormProps<S>) {
   const form = useApiForm(schema, { defaultValues: defaultValues as never });
   const formId = useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const defaults = useRef(defaultValues);
   defaults.current = defaultValues;
   useEffect(() => {
@@ -71,10 +72,11 @@ export function DialogForm<S extends z.ZodType<FieldValues, FieldValues>>({
       onOpenChange={(o) => (busy ? undefined : onOpenChange(o))}
       title={title}
       description={description}
+      initialFocus={destructive ? cancelRef : undefined}
       className={className ?? 'max-w-lg'}
       footer={
         <>
-          <Button onClick={() => onOpenChange(false)} disabled={busy}>
+          <Button ref={cancelRef} onClick={() => onOpenChange(false)} disabled={busy}>
             Cancel
           </Button>
           <Button type="submit" form={formId} variant={destructive ? 'danger' : 'primary'} loading={busy}>

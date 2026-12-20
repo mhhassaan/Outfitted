@@ -23,6 +23,7 @@ export const ASSET_INCLUDE = {
   location: { select: { id: true, name: true, type: true, path: true } },
   currentHolder: { select: { id: true, name: true, employeeCode: true, departmentId: true } },
   vendor: { select: { id: true, name: true } },
+  disposalsByAsset: { where: { status: 'COMPLETED' }, select: { bookValueAtDisposal: true, completedAt: true, approvedAt: true }, take: 1 },
 } satisfies Prisma.AssetInclude;
 
 export type AssetRow = Prisma.AssetGetPayload<{ include: typeof ASSET_INCLUDE }>;
@@ -45,14 +46,20 @@ export function effectiveLife(row: AssetRow): number | null {
 /** Depreciation of one asset as of a date. LOST, RETIRED and DISPOSED stop at the status date (BR-124). */
 export function depreciationOf(row: AssetRow, asOf: Date) {
   const stops = row.status === 'LOST' || row.status === 'RETIRED' || row.status === 'DISPOSED';
-  return computeDepreciation({
+  const completed = row.disposalsByAsset?.[0];
+  const dep = computeDepreciation({
     purchaseCost: row.purchaseCost,
     salvageValue: row.salvageValue,
     usefulLifeMonths: effectiveLife(row),
     inServiceDate: row.inServiceDate,
     asOf,
-    stopDate: stops ? row.statusChangedAt : null,
+    stopDate: stops ? (completed?.approvedAt ?? row.statusChangedAt) : null,
   });
+  if (row.status === 'DISPOSED' && completed?.bookValueAtDisposal && completed.completedAt && completed.completedAt <= asOf) {
+    const bookValue = Prisma.Decimal.max(completed.bookValueAtDisposal, dep.salvageValue);
+    return { ...dep, bookValue, accumulated: Prisma.Decimal.max(new Prisma.Decimal(row.purchaseCost).minus(bookValue), 0) };
+  }
+  return dep;
 }
 
 export interface ViewOptions {

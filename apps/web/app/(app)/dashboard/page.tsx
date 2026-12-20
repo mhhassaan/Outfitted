@@ -5,10 +5,9 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { WaitingBlock } from '@/components/approvals/waiting-block';
 import { NAV_ICONS, FALLBACK_ICON } from '@/components/shell/nav-icons';
-import { Badge, Card, CardBody, CardHeader, CardTitle, PageHeader, Skeleton } from '@/components/ui';
+import { Card, CardBody, CardHeader, CardTitle, PageHeader, Skeleton } from '@/components/ui';
 import { approvalsApi } from '@/lib/api/requests';
 import { useCan, useSession } from '@/lib/session';
-import { plural } from '@/lib/utils';
 
 function PendingApprovals() {
   const q = useQuery({
@@ -31,19 +30,15 @@ function PendingApprovals() {
   );
 }
 
-/** Honest and simple: who you are, what you can open. Figures and charts arrive with the screens that own the data. */
 export default function DashboardPage() {
   const { me } = useSession();
   const first = me?.user.name.split(' ')[0];
   const canApprove = useCan('requests.approve');
   return (
     <div className="max-w-5xl">
-      <PageHeader
-        title={first ? `Welcome, ${first}` : 'Dashboard'}
-        description={me ? `You can open ${plural(me.menu.length, 'screen')} with your ${me.roles.length === 1 ? 'role' : 'roles'}.` : undefined}
-      />
+      <PageHeader title={first ? `Welcome, ${first}` : 'Dashboard'} />
       <WaitingBlock />
-      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+      <div className={canApprove ? 'grid gap-4 lg:grid-cols-[2fr_1fr]' : 'grid gap-4'}>
         <Card>
           <CardHeader>
             <CardTitle>Go to</CardTitle>
@@ -71,32 +66,8 @@ export default function DashboardPage() {
             )}
           </CardBody>
         </Card>
-        <div className="flex flex-col gap-4">
-          {canApprove && <PendingApprovals />}
-          <Card>
-            <CardHeader>
-              <CardTitle>Your access</CardTitle>
-            </CardHeader>
-            <CardBody className="flex flex-col gap-3 text-[13px]">
-              {me ? (
-                <>
-                  <div className="flex flex-wrap gap-1">
-                    {me.roles.map((r) => (
-                      <Badge key={r.id}>{r.name}</Badge>
-                    ))}
-                  </div>
-                  <p className="text-fg-muted">
-                    {plural(me.permissions.length, 'permission')}. Press <kbd className="rounded border border-border px-1 text-[11px]">Ctrl K</kbd> to jump to a screen.
-                  </p>
-                </>
-              ) : (
-                <Skeleton className="h-12 w-full" />
-              )}
-            </CardBody>
-          </Card>
-        </div>
+        {canApprove && <PendingApprovals />}
       </div>
-      <p className="mt-4 text-[13px] text-fg-muted">Counts, charts and work queues appear here as the asset, request and approval screens are built.</p>
     </div>
   );
 }
