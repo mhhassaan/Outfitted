@@ -367,7 +367,7 @@ export class StockReports implements ReportProvider {
               name: true,
               _count: {
                 select: {
-                  assetsByCurrentHolder: true,
+                  assignmentsByUser: { where: { returnedAt: null, voidedAt: null } },
                   loansByBorrower: { where: { OR: [{ status: { in: [...HELD_LOAN_STATUSES] } }, { status: 'LOST', lostConfirmedAt: null, asset: { lossReviewPending: true } }] } },
                   licenseSeatsByUser: { where: { revokedAt: null } },
                 },
@@ -398,7 +398,7 @@ export class StockReports implements ReportProvider {
         employee: row.user.name,
         event: row.type,
         effectiveDate: date,
-        itemsHeld: row.type === 'LEAVER' ? row.clearanceLinesByEmployeeEvent.length : counts.assetsByCurrentHolder + counts.loansByBorrower + counts.licenseSeatsByUser,
+        itemsHeld: row.type === 'LEAVER' ? row.clearanceLinesByEmployeeEvent.length : counts.assignmentsByUser + counts.loansByBorrower + counts.licenseSeatsByUser,
         openLines,
         clearanceDate: row.type === 'LEAVER' ? datetime(row.completedAt) : null,
         lastWorkingDay: row.type === 'LEAVER' ? date : null,
@@ -505,12 +505,16 @@ export class StockReports implements ReportProvider {
     const vendorId = uuid(f, 'vendorId');
     const departmentId = uuid(f, 'departmentId');
     const { gte, lt } = dateRangeBounds(f, 'date');
-    const activeAt = lt ? new Date(Math.min(lt.getTime() - 1, this.clock.now().getTime())) : this.clock.now();
+    const { gte: start, lt: end } = dateRangeBounds(f, 'datetime');
+    const now = this.clock.now();
+    const activeAt = end && end <= now ? new Date(end.getTime() - 1) : now;
+    const archiveFilter: Prisma.SoftwareLicenseWhereInput = start ? { OR: [{ archivedAt: null }, { archivedAt: { gte: start } }] } : end ? {} : { archivedAt: null };
     const licenses = await this.db.softwareLicense.findMany({
       where: {
         id,
         vendorId,
-        ...(lt ? { startDate: { lt }, OR: [{ archivedAt: null }, { archivedAt: { gte: gte ?? activeAt } }] } : { archivedAt: null }),
+        startDate: lt ? { lt } : undefined,
+        ...archiveFilter,
       },
       include: {
         licenseSeatsByLicense: {
