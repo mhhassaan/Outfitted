@@ -42,7 +42,7 @@ function Screen() {
 
   return (
     <>
-      <PageHeader title="Loan calendar" description="When pool laptops of a model are free: loans out, holds waiting for collection, and future bookings." />
+      <PageHeader title="Loan calendar" description="When pool assets of a model are free: loans out, holds waiting for collection, and future bookings." />
       <LoansNav />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="w-72">
@@ -74,14 +74,14 @@ function Screen() {
       {pool.isError ? (
         <ErrorState error={pool.error} onRetry={() => void pool.refetch()} />
       ) : !itemModelId ? (
-        <EmptyState title="No pool models" description="Flag laptops as shared pool assets to see their calendar." />
+        <EmptyState title="No pool models" description="Flag assets as shared pool assets to see their calendar." />
       ) : cal.isPending ? (
         <Skeleton className="h-72 w-full" />
       ) : cal.isError ? (
         <ErrorState error={cal.error} onRetry={() => void cal.refetch()} />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-card border border-border bg-surface" role="table" aria-label="Free pool laptops per day">
+          <div className="overflow-x-auto rounded-card border border-border bg-surface" role="table" aria-label="Free pool assets per day">
             <div className="grid min-w-[640px] grid-cols-7 border-b border-border bg-surface-2 text-xs font-medium text-fg-muted" role="row">
               {weeks[0]?.map((d) => (
                 <div key={d.date} role="columnheader" className="px-2 py-1.5">

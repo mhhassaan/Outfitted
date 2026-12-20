@@ -1,3 +1,4 @@
+import type { ItemModelPrice } from './item-model-price-history';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { ListQueryBase } from '../master.util';
@@ -81,6 +82,7 @@ export class ItemModelResponse {
   defaultUnitCost?: string | null;
   @ApiPropertyOptional({ nullable: true }) lastUnitPrice?: string | null;
   @ApiPropertyOptional({ nullable: true }) lastUnitPriceAt?: string | null;
+  @ApiPropertyOptional({ type: [Object] }) previousUnitPrices?: ItemModelPrice[];
   @ApiProperty() costMasked!: boolean;
   @ApiProperty() packSize!: number;
   @ApiProperty({ nullable: true }) purchaseUnit!: string | null;

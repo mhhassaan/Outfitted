@@ -1,5 +1,6 @@
 import { api, type QueryParams } from './client';
 import type { Page } from './types';
+import type { LossReportInput } from './disposals';
 
 // Typed from SRS 5.2.2 "Loans and reservations" and the loan views of apps/api/src/loans.
 
@@ -12,6 +13,8 @@ export interface Loan {
   assetId: string;
   assetTag: string;
   assetStatus: string;
+  disposalPending?: boolean;
+  pendingDisposalId?: string | null;
   itemModel: { id: string; name: string; manufacturer: string | null };
   category: string;
   requiresDataWipe: boolean;
@@ -92,7 +95,7 @@ export const loansApi = {
   returnLoan: (id: string, body: { conditionIn: string; lineStatus?: string; note?: string; dataWipeMethod?: string }) => api.post<ReturnLoanResult>(`/loans/${id}/return`, body),
   recordWipe: (id: string, body: { dataWipeMethod: string }) => api.post<Loan>(`/loans/${id}/wipe`, body),
   markLost: (id: string, reason: string) => api.post<Loan>(`/loans/${id}/mark-lost`, { reason }),
-  resolveLost: (id: string, body: { outcome: 'FOUND' | 'WRITE_OFF'; note: string; conditionIn?: string }) => api.post<Loan>(`/loans/${id}/resolve-lost`, body),
+  resolveLost: (id: string, body: { outcome: 'FOUND' | 'WRITE_OFF'; note: string; conditionIn?: string } & Omit<LossReportInput, 'reason'>) => api.post<Loan>(`/loans/${id}/resolve-lost`, body),
   reservations: (query: QueryParams) => api.get<Page<Reservation>>('/loan-reservations', query),
   reserve: (body: { itemModelId: string; neededFrom?: string; neededUntil?: string; note?: string; userId?: string }) => api.post<Reservation>('/loan-reservations', body),
   cancelReservation: (id: string, reason?: string) => api.delete<void>(`/loan-reservations/${id}${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`),

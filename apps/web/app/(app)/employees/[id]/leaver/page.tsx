@@ -5,6 +5,7 @@ import { AlertTriangle } from 'lucide-react';
 import { z } from 'zod';
 import { FlowShell, PersonSummary, PreviewCard } from '@/components/domain/people/flow';
 import { Form, TextareaField, TextField } from '@/components/forms/form';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
 import { Button, Card, CardBody, DateText, StatusBadge } from '@/components/ui';
 import { eventsApi, type EmployeeDetail } from '@/lib/api/people';
 import { useApiForm } from '@/lib/forms';
@@ -58,7 +59,7 @@ function LeaverForm({ d }: { d: EmployeeDetail }) {
               {h.assets.map((a) => (
                 <li key={a.assignmentId} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                   <span>
-                    <span className="font-mono text-xs">{a.tag}</span> {a.itemModel}
+                    <span className="font-mono text-xs">{a.tag}</span> {a.itemModel} {a.disposalPending && <DisposalPendingBadge />}
                   </span>
                   {a.status === 'IN_REPAIR' ? (
                     <StatusBadge value="IN_REPAIR" />
@@ -72,7 +73,7 @@ function LeaverForm({ d }: { d: EmployeeDetail }) {
               {h.loans.map((l) => (
                 <li key={l.loanId} className="flex justify-between gap-2 py-1.5">
                   <span>
-                    <span className="font-mono text-xs">{l.tag}</span> {l.itemModel}
+                    <span className="font-mono text-xs">{l.tag}</span> {l.itemModel} {l.disposalPending && <DisposalPendingBadge />}
                   </span>
                   <span className="text-fg-muted">Loan</span>
                 </li>

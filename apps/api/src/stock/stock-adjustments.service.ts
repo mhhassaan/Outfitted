@@ -518,6 +518,7 @@ export class StockAdjustmentsService {
           entityId: movementId,
           input: { reason: why },
         });
+      if (m.goodsReceiptLineId) throw refuse('Reverse the goods receipt to correct this movement', 'GOODS_RECEIPT');
       if (m.type === 'ADJUST') throw refuse('An adjustment cannot be reversed; make a new adjustment', 'ADJUST');
       const partner = m.counterpartId ? await this.db.stockMovement.findUnique({ where: { id: m.counterpartId } }) : await this.db.stockMovement.findFirst({ where: { counterpartId: m.id } });
       const legs = partner ? [m, partner].sort((x, y) => (x.quantity.isNegative() === y.quantity.isNegative() ? 0 : x.quantity.isNegative() ? -1 : 1)) : [m];

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { FileDown, History, LogOut, Pencil, Shuffle } from 'lucide-react';
 import Link from 'next/link';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { LinkButton, Pair, PersonLink } from '@/components/domain/people/shared';
@@ -60,7 +61,10 @@ function Holdings({ d }: { d: EmployeeDetail }) {
                           <DateText value={a.assignedAt} />
                         </td>
                         <td className="py-1.5 pr-3">
-                          <StatusBadge value={a.status} />
+                          <span className="flex flex-wrap gap-1">
+                            <StatusBadge value={a.status} />
+                            {a.disposalPending && <DisposalPendingBadge />}
+                          </span>
                         </td>
                         {showCost && (
                           <td className="py-1.5 text-right">
@@ -104,6 +108,7 @@ function Holdings({ d }: { d: EmployeeDetail }) {
                     <span className="flex items-center gap-2 text-fg-muted">
                       due <DateText value={l.dueAt} />
                       <StatusBadge value={l.status} />
+                      {l.disposalPending && <DisposalPendingBadge />}
                     </span>
                   </li>
                 ))}

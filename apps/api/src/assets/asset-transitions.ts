@@ -10,8 +10,8 @@ export const ASSET_TRANSITIONS: Readonly<Record<AssetStatus, readonly AssetStatu
   IN_STOCK: ['ASSIGNED', 'ON_LOAN', 'IN_REPAIR', 'RETIRED', 'LOST', 'ORDERED'],
   ASSIGNED: ['IN_STOCK', 'IN_REPAIR', 'LOST'],
   ON_LOAN: ['IN_STOCK', 'IN_REPAIR', 'LOST'],
-  IN_REPAIR: ['IN_STOCK', 'ASSIGNED', 'RETIRED'],
-  LOST: ['IN_STOCK', 'DISPOSED'],
+  IN_REPAIR: ['IN_STOCK', 'ASSIGNED', 'RETIRED', 'LOST'],
+  LOST: ['IN_STOCK', 'DISPOSED', 'ASSIGNED', 'ON_LOAN', 'IN_REPAIR'],
   RETIRED: ['DISPOSED'],
   DISPOSED: [],
 };
@@ -20,7 +20,13 @@ export const ASSET_TRANSITIONS: Readonly<Record<AssetStatus, readonly AssetStatu
  * Moves that only a dedicated flow may make (the receipt reversal back to ORDERED, BR-113 note). They are in
  * the map above for the flow, and refused on every manual endpoint.
  */
-export const FLOW_ONLY: ReadonlyArray<readonly [AssetStatus, AssetStatus]> = [['IN_STOCK', 'ORDERED']];
+const WRITEOFF_ONLY: ReadonlyArray<readonly [AssetStatus, AssetStatus]> = [
+  ['IN_REPAIR', 'LOST'],
+  ['LOST', 'ASSIGNED'],
+  ['LOST', 'ON_LOAN'],
+  ['LOST', 'IN_REPAIR'],
+];
+export const FLOW_ONLY: ReadonlyArray<readonly [AssetStatus, AssetStatus]> = [['IN_STOCK', 'ORDERED'], ...WRITEOFF_ONLY];
 
 /**
  * Status changes IT or Admin may make by hand with `POST /assets/{id}/status` and the bulk status action
@@ -51,7 +57,8 @@ export function isAllowedTransition(from: AssetStatus, to: AssetStatus, manual =
  * Throws 409 INVALID_TRANSITION with `details { from, to, allowed }` when the move is not on the map
  * (FR-AST-006). `manual` checks the narrower set of the hand-made endpoints.
  */
-export function assertTransition(from: AssetStatus, to: AssetStatus, manual = false, assetId?: string): void {
+export function assertTransition(from: AssetStatus, to: AssetStatus, manual = false, assetId?: string, flow?: 'writeoff'): void {
+  if (flow === 'writeoff' && WRITEOFF_ONLY.some(([f, t]) => f === from && t === to)) return;
   if (isAllowedTransition(from, to, manual)) return;
   const allowed = allowedTargets(from, manual);
   throw new ApiError('INVALID_TRANSITION', `An asset cannot change from ${from} to ${to}`, { from, to, allowed }).withDenied({

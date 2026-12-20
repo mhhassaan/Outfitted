@@ -58,6 +58,9 @@ describe('pool loans and reservations (integration)', () => {
     itm = await person(app, owner, roles, ['IT_ASSET_MANAGER'], 'Ivy IT');
     sa = await person(app, owner, roles, ['SYSTEM_ADMIN'], 'Sysadmin');
     boss = await person(app, owner, roles, ['MANAGER'], 'Mona Manager');
+    const finance = await person(app, owner, roles, ['FINANCE'], 'Finance Head');
+    await setSetting(app, 'approver.financeHead', finance.user.id);
+    await setSetting(app, 'approver.fallback', finance.user.id);
     for (let i = 0; i < 20; i++) emp.push(await person(app, owner, roles, ['EMPLOYEE'], `Emp ${i}`));
     await person(app, owner, roles, ['ADMIN_STORE'], 'Sam Store');
     await owner.user.update({ where: { id: emp[0].user.id }, data: { managerId: boss.user.id } });
@@ -418,7 +421,7 @@ describe('pool loans and reservations (integration)', () => {
       expect(l.lostConfirmedById).toBe(itm.user.id);
       expect(l.lostConfirmedAt).not.toBeNull();
       expect(await auditCount('loan.resolve_lost', loanId)).toBe(1);
-      expect((await itm.c.post(`/loans/${loanId}/resolve-lost`, { outcome: 'FOUND', note: 'Found it behind the desk' })).status).toBe(409);
+      expect((await itm.c.post(`/loans/${loanId}/resolve-lost`, { outcome: 'WRITE_OFF', note: 'Loss review was already completed' })).status).toBe(409);
     });
 
     it('found: the loan is RETURNED and the asset back in stock', async () => {

@@ -18,6 +18,7 @@ export interface AssetHolding {
   assignmentId: string;
   assetId: string;
   tag: string;
+  disposalPending: boolean;
   serial: string | null;
   itemModel: string;
   category: string;
@@ -42,6 +43,7 @@ export interface LoanHolding {
   loanId: string;
   assetId: string;
   tag: string;
+  disposalPending: boolean;
   itemModel: string;
   status: string;
   loanedAt: string;
@@ -111,6 +113,7 @@ export class HoldingsPort {
         assignmentId: a.id,
         assetId: a.assetId,
         tag: a.asset.tag,
+        disposalPending: a.asset.disposalPending,
         serial: a.asset.serial,
         itemModel: `${a.asset.itemModel.manufacturer ?? ''} ${a.asset.itemModel.name}`.trim(),
         category: a.asset.itemModel.category.name,
@@ -133,6 +136,7 @@ export class HoldingsPort {
         loanId: l.id,
         assetId: l.assetId,
         tag: l.asset.tag,
+        disposalPending: l.asset.disposalPending,
         itemModel: l.asset.itemModel.name,
         status: l.status,
         loanedAt: l.loanedAt.toISOString(),

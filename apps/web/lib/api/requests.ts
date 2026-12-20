@@ -6,8 +6,8 @@ import type { Page } from './types';
 
 export const REQUEST_KINDS = ['NEW_ITEM', 'REPLACEMENT', 'RETURN', 'FAULT', 'CONSUMABLE', 'LICENSE', 'LOAN', 'TRANSFER'] as const;
 export const REQUEST_STATUSES = ['DRAFT', 'SUBMITTED', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'IN_FULFILMENT', 'COMPLETED', 'CANCELLED'] as const;
-export const APPROVAL_SUBJECTS = ['REQUEST', 'PURCHASE', 'DISPOSAL', 'STOCK_ADJUSTMENT', 'WRITE_OFF', 'LICENSE_RENEWAL'] as const;
-export type ApprovalSubject = (typeof APPROVAL_SUBJECTS)[number] | 'PO_SHORT_CLOSE';
+export const APPROVAL_SUBJECTS = ['REQUEST', 'PURCHASE', 'DISPOSAL', 'STOCK_ADJUSTMENT', 'WRITE_OFF', 'LICENSE_RENEWAL', 'PO_SHORT_CLOSE'] as const;
+export type ApprovalSubject = (typeof APPROVAL_SUBJECTS)[number];
 
 export interface RequestRow {
   id: string;
@@ -298,6 +298,9 @@ export interface ApprovalRow {
 
 function subjectHref(type: string, id: string): string | null {
   if (!id) return null;
+  if (type === 'PURCHASE') return `/purchases/requests/${id}`;
+  if (type === 'PO_SHORT_CLOSE') return `/purchases/orders/${id}`;
+  if (type === 'DISPOSAL' || type === 'WRITE_OFF') return `/disposals/${id}`;
   if (type === 'REQUEST') return `/requests/${id}`;
   if (type === 'STOCK_ADJUSTMENT') return '/stock/adjustments';
   return null;

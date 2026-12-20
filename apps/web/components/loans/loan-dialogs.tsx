@@ -1,10 +1,12 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { DialogForm, optionsOf } from '@/components/assets/dialog-form';
 import { UserField } from '@/components/assets/pickers';
 import { DATE_RE, reason } from '@/components/assets/schema-parts';
+import { ReportLostDialog } from '@/components/disposals/report-lost-dialog';
 import { SelectField, TextField, TextareaField } from '@/components/forms/form';
 import { notify } from '@/components/ui';
 import { CONDITIONS, WIPE_METHODS, loansApi, type Loan, type PoolModel } from '@/lib/api/loans';
@@ -19,7 +21,7 @@ export function usePool() {
 // ---- checkout ------------------------------------------------------------------------------------------------
 
 const checkoutSchema = z.object({
-  assetId: z.string().min(1, 'Choose the laptop'),
+  assetId: z.string().min(1, 'Choose the asset'),
   borrowerId: z.string().min(1, 'Choose the borrower'),
   conditionOut: z.enum(CONDITIONS),
   dueAt: optionalDate,
@@ -35,18 +37,18 @@ export function CheckoutDialog({ open, onOpenChange, models, itemModelId }: { op
     <DialogForm
       open={open}
       onOpenChange={onOpenChange}
-      title="Check out a pool laptop"
+      title="Check out a pool asset"
       description="The due date follows the loan period unless you set one. The borrower stays accountable until it is checked in."
       schema={checkoutSchema}
       defaultValues={{ assetId: assets[0]?.value ?? '', borrowerId: '', conditionOut: 'GOOD', dueAt: '', note: '' }}
       submitLabel="Check out"
-      successMessage="Laptop checked out"
+      successMessage="Asset checked out"
       onSubmit={async (v) => {
         await loansApi.checkout({ assetId: v.assetId, borrowerId: v.borrowerId, conditionOut: v.conditionOut, dueAt: v.dueAt || undefined, note: v.note || undefined });
         await refresh(qc);
       }}
     >
-      <SelectField name="assetId" label="Laptop" required placeholder="Choose a free pool laptop" options={assets} />
+      <SelectField name="assetId" label="Asset" required placeholder="Choose a free pool asset" options={assets} />
       <UserField name="borrowerId" label="Borrower" required />
       <SelectField name="conditionOut" label="Condition out" required options={optionsOf(CONDITIONS)} />
       <TextField name="dueAt" label="Due date" type="date" className="max-w-48" hint="Leave empty for the standard loan period." />
@@ -65,6 +67,7 @@ const returnSchema = z.object({
 
 export function ReturnLoanDialog({ loan, onClose }: { loan: Loan | null; onClose: () => void }) {
   const qc = useQueryClient();
+  const router = useRouter();
   return (
     <DialogForm
       open={!!loan}
@@ -88,8 +91,9 @@ export function ReturnLoanDialog({ loan, onClose }: { loan: Loan | null; onClose
           dataWipeMethod: v.dataWipeMethod || undefined,
         });
         if (r.offeredReservations.length) notify.success(`Offered to ${r.offeredReservations.length === 1 ? 'the first person' : 'the queue'} waiting`);
-        else notify.success(r.assetStatus === 'IN_REPAIR' ? `Checked in, repair ticket #${r.maintenanceTicket?.number ?? ''} opened` : 'Laptop checked in');
+        else notify.success(r.maintenanceTicket ? 'Asset checked in and repair ticket opened' : 'Asset checked in');
         await refresh(qc);
+        if (r.maintenanceTicket) router.push(`/tickets/${r.maintenanceTicket.id}`);
       }}
     >
       <SelectField name="conditionIn" label="Condition in" required options={optionsOf(CONDITIONS)} />
@@ -99,7 +103,7 @@ export function ReturnLoanDialog({ loan, onClose }: { loan: Loan | null; onClose
           label="Data wipe"
           placeholder="Choose the wipe method"
           options={optionsOf(WIPE_METHODS.filter((m) => m !== 'NOT_APPLICABLE'))}
-          hint="Required before the laptop can go back to the pool, unless it is damaged. It can also be recorded afterwards."
+          hint="Required before the asset can go back to the pool, unless it is damaged. It can also be recorded afterwards."
         />
       )}
       <TextareaField name="note" label="Note" rows={2} maxLength={1000} hint="Required when parts are missing." />
@@ -114,7 +118,7 @@ export function WipeDialog({ loan, onClose }: { loan: Loan | null; onClose: () =
       open={!!loan}
       onOpenChange={(o) => !o && onClose()}
       title={loan ? `Record the wipe of ${loan.assetTag}` : 'Record wipe'}
-      description="The next loan of this laptop waits for the record."
+      description="The next loan of this asset waits for the record."
       schema={z.object({ dataWipeMethod: z.enum(WIPE_METHODS) })}
       defaultValues={{ dataWipeMethod: 'CLEAR' }}
       submitLabel="Record wipe"
@@ -162,7 +166,7 @@ export function MarkLostDialog({ loan, onClose }: { loan: Loan | null; onClose: 
       open={!!loan}
       onOpenChange={(o) => !o && onClose()}
       title={loan ? `Report ${loan.assetTag} lost` : 'Report lost'}
-      description="The loan moves to the lost review. The laptop stays on loan until a reviewer confirms the loss."
+      description="The loan moves to the lost review. The asset stays on loan until a reviewer confirms the loss."
       destructive
       schema={z.object({ reason: reason(500) })}
       defaultValues={{ reason: '' }}
@@ -183,26 +187,39 @@ export function MarkLostDialog({ loan, onClose }: { loan: Loan | null; onClose: 
 
 export function ResolveLostDialog({ loan, outcome, onClose }: { loan: Loan | null; outcome: 'FOUND' | 'WRITE_OFF'; onClose: () => void }) {
   const qc = useQueryClient();
-  const found = outcome === 'FOUND';
+  if (outcome === 'WRITE_OFF') {
+    if (!loan) return null;
+    return (
+      <ReportLostDialog
+        asset={{ id: loan.assetId, tag: loan.assetTag }}
+        onClose={onClose}
+        description="Confirm the loss to take the asset out of the loan pool and send the write-off to the borrower's line manager and Finance."
+        submitLabel="Confirm loss and request write-off"
+        submit={async ({ reason: note, ...details }) => {
+          const result = await loansApi.resolveLost(loan.id, { outcome, note, ...details });
+          if (result.pendingDisposalId) return { id: result.pendingDisposalId };
+        }}
+      />
+    );
+  }
   return (
     <DialogForm
       open={!!loan}
       onOpenChange={(o) => !o && onClose()}
-      title={loan ? `${found ? 'Mark found' : 'Confirm lost'}: ${loan.assetTag}` : ''}
-      description={found ? 'The laptop is back: the loan closes and the laptop returns to stock.' : 'The loss is confirmed: the laptop becomes LOST and leaves the pool.'}
-      destructive={!found}
+      title={loan ? `Mark found: ${loan.assetTag}` : 'Mark found'}
+      description="The loan closes and the asset returns to stock."
       schema={z.object({ note: reason(1000), conditionIn: z.enum(CONDITIONS) })}
       defaultValues={{ note: '', conditionIn: 'GOOD' }}
-      submitLabel={found ? 'Mark found' : 'Confirm lost'}
-      successMessage={found ? 'Marked found' : 'Loss confirmed'}
+      submitLabel="Mark found"
+      successMessage="Marked found"
       onSubmit={async (v) => {
         if (!loan) return;
-        await loansApi.resolveLost(loan.id, { outcome, note: v.note, conditionIn: found ? v.conditionIn : undefined });
+        await loansApi.resolveLost(loan.id, { outcome, note: v.note, conditionIn: v.conditionIn });
         await refresh(qc);
       }}
     >
       <TextareaField name="note" label="Note" required rows={3} maxLength={1000} hint="At least 10 characters. Kept in the audit trail." />
-      {found && <SelectField name="conditionIn" label="Condition when found" required options={optionsOf(CONDITIONS)} />}
+      <SelectField name="conditionIn" label="Condition when found" required options={optionsOf(CONDITIONS)} />
     </DialogForm>
   );
 }
@@ -210,7 +227,7 @@ export function ResolveLostDialog({ loan, outcome, onClose }: { loan: Loan | nul
 // ---- reserve ---------------------------------------------------------------------------------------------------
 
 const reserveSchema = z.object({
-  itemModelId: z.string().min(1, 'Choose the laptop model'),
+  itemModelId: z.string().min(1, 'Choose the asset model'),
   neededFrom: optionalDate,
   neededUntil: optionalDate,
   userId: z.string().optional(),
@@ -223,7 +240,7 @@ export function ReserveDialog({ open, onOpenChange, models, itemModelId, manage 
     <DialogForm
       open={open}
       onOpenChange={onOpenChange}
-      title="Reserve a pool laptop"
+      title="Reserve a pool asset"
       description="You join the queue for the model. When one is back and wiped, the first in the queue gets it held for two working days."
       schema={reserveSchema}
       defaultValues={{ itemModelId: itemModelId ?? models.find((m) => m.available === 0)?.itemModelId ?? models[0]?.itemModelId ?? '', neededFrom: '', neededUntil: '', userId: '', note: '' }}
@@ -248,7 +265,7 @@ export function ReserveDialog({ open, onOpenChange, models, itemModelId, manage 
       />
       {manage && <UserField name="userId" label="For someone else" hint="Leave empty to queue for yourself." />}
       <div className="grid grid-cols-2 gap-3">
-        <TextField name="neededFrom" label="Needed from" type="date" hint="Optional. A later date books the laptop ahead." />
+        <TextField name="neededFrom" label="Needed from" type="date" hint="Optional. A later date books the asset ahead." />
         <TextField name="neededUntil" label="Needed until" type="date" />
       </div>
       <TextareaField name="note" label="Note" rows={2} maxLength={1000} />

@@ -1,5 +1,5 @@
 /**
- * `npm run db:seed` (apps/api and repository root). Loads the Phase 1 seed (SRS 4.9) through the application
+ * `npm run db:seed` (apps/api and repository root). Loads the demo seed (SRS 4.9) through the application
  * services in a standalone Nest context, as the ims_app role (DATABASE_URL). Exits 0 when the seed ran and the
  * audit chain verifies, 1 on an error, 2 when the chain is broken.
  *

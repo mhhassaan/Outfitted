@@ -1,17 +1,18 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ClsService } from 'nestjs-cls';
 import { AuditVerifier, ChainVerification } from '../audit/audit-verifier';
 import { ClockService } from '../common/clock.service';
 import { RequestContext } from '../common/request-context.service';
-import { APP_CONFIG, AppConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { RbacSeedService } from '../rbac/rbac-seed.service';
 import { SettingsService } from '../settings/settings.service';
 import { SeedAssetsService } from './seed-assets.service';
 import { SeedCatalogueService } from './seed-catalogue.service';
+import { SeedDisposalsService } from './seed-disposals.service';
 import { SeedMasterService, LocationRefs } from './seed-master.service';
 import { SeedPeopleEventsService } from './seed-people-events.service';
+import { SeedPurchasesService } from './seed-purchases.service';
 import { headKeyOf, planUsers } from './seed-people';
 import { SeedLoansService } from './seed-loans.service';
 import { SeedRequestsService } from './seed-requests.service';
@@ -35,18 +36,12 @@ export interface SeedReport {
   deferred: string[];
 }
 
-export const DEFERRED = [
-  'RETIRED and DISPOSED assets (disposal phase); the register holds about a third of the 4.9.5 volumes',
-  'purchase request and quote data (their phases); the seeded requests cover item, license, consumable, return and executive cases but no transfer or laptop-loan request',
-  'import batches (import phase)',
-];
+export const DEFERRED = ['full asset register volumes (4.9.5)', 'transfer and laptop-loan requests', 'import batches (import phase)'];
 
 const SEED_REASON = 'Seed: default value of the settings registry';
 
 /**
- * The Phase 1 seed (SRS 4.9 reduced to Phase 1 scope). Everything is written by the application services as
- * actor IMPORT `seed` with request id `seed-<runid>`, every write has an audit row, and the audit chain is verified
- * at the end. Re-running changes nothing: each row is looked up by its natural key first.
+ * Loads the synthetic demo and its reference data. Every write is audited under the run's request ID.
  */
 @Injectable()
 export class SeedRunner {
@@ -67,9 +62,10 @@ export class SeedRunner {
     private readonly licenseSeed: SeedLicensesService,
     private readonly maintenanceSeed: SeedMaintenanceService,
     private readonly loanSeed: SeedLoansService,
+    private readonly purchaseSeed: SeedPurchasesService,
+    private readonly disposalSeed: SeedDisposalsService,
     private readonly rec: SeedRecorder,
     private readonly verifier: AuditVerifier,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async run(options: SeedOptions = resolveSeedOptions(process.env), log: (line: string) => void = console.log): Promise<SeedReport> {
@@ -85,15 +81,18 @@ export class SeedRunner {
       if (process.env.SEED_ASSETS) log('seed: SEED_ASSETS is ignored: the register size follows SEED_MODE (about 60 small, 400 full)');
 
       // 1. Permissions and the eight system roles.
+      log('seed: preparing roles and permissions');
       const ref = await this.rbac.seedReferenceData();
       log(`seed: rbac ${ref.permissionsCreated.length} permissions and ${ref.rolesCreated.length} roles created (${ref.rolesExisting.length} roles existed)`);
       const roleIds = ref.roleIds;
 
       // 2. Settings: every key of the registry with its default (approver positions follow once the users exist).
+      log('seed: preparing company settings');
       const settingCount = await this.seedSettings();
       log(`seed: settings ${settingCount} written`);
 
       // 3. Departments, locations, categories, request types, rules.
+      log('seed: preparing departments, locations, categories and approval rules');
       const deptIds = await this.master.seedDepartments();
       const loc = await this.master.seedLocations(mode);
       const catIds = await this.master.seedCategories(roleIds);
@@ -101,6 +100,7 @@ export class SeedRunner {
       await this.master.seedApprovalRules(roleIds, catIds);
 
       // 4. Catalogue: item models, kit license products, kits (also in mode none, 4.9 "Modes").
+      log('seed: preparing the catalogue and default kits');
       const vendors = mode !== 'none' ? await this.catalogue.seedVendors(mode) : {};
       const models = await this.catalogue.seedItemModels(mode, catIds);
       const licenses = await this.catalogue.seedKitLicenses(mode, catIds, this.master.nextFirst());
@@ -111,12 +111,13 @@ export class SeedRunner {
       let usersCreated = 0;
       let usersTotal = 0;
       if (mode !== 'none') {
-        const r = await this.seedPeople(options, deptIds, loc, log, { models, vendors });
+        const r = await this.seedPeople(options, deptIds, loc, log, { models, vendors, licenses });
         usersCreated = r.created;
         usersTotal = r.total;
       }
 
       // 6. The audit chain must verify.
+      log('seed: verifying the audit chain');
       const verification = await this.verifier.verifyChain();
       const counts = Object.fromEntries(this.rec.tally);
       const ok = verification.ok;
@@ -132,15 +133,15 @@ export class SeedRunner {
   }
 
   private async seedSettings(): Promise<number> {
-    let written = 0;
-    for (const def of this.settings.definitions()) {
-      if (def.key.startsWith('approver.')) continue; // set below, they need real users
-      const cur = await this.settings.resolve(def.key);
-      if (cur.source !== 'DEFAULT') continue;
-      await this.settings.set({ key: def.key, value: def.default, reason: SEED_REASON, actorId: null });
-      written += 1;
+    const missing = (await this.settings.all()).filter(({ key, source }) => source === 'DEFAULT' && !key.startsWith('approver.'));
+    const batchSize = 10;
+    for (let start = 0; start < missing.length; start += batchSize) {
+      const batch = missing.slice(start, start + batchSize);
+      await this.prisma.runInTx(async () => {
+        for (const { key, value } of batch) await this.settings.set({ key, value, reason: SEED_REASON, actorId: null });
+      });
     }
-    return written;
+    return missing.length;
   }
 
   private async seedPeople(
@@ -148,9 +149,10 @@ export class SeedRunner {
     deptIds: Record<string, string>,
     loc: LocationRefs,
     log: (l: string) => void,
-    cat: { models: Record<string, string>; vendors: Record<string, string> },
+    cat: { models: Record<string, string>; vendors: Record<string, string>; licenses: Record<string, string> },
   ): Promise<{ created: number; total: number }> {
     const plan = planUsers(options.mode, this.clock.now());
+    log(`seed: preparing ${plan.length} demo accounts`);
     const free = new Map<number, typeof loc.desks>();
     for (const n of [1, 2, 3])
       free.set(
@@ -159,10 +161,16 @@ export class SeedRunner {
       );
     const ids: Record<string, string> = {};
     let created = 0;
+    const known = await this.users.findReadyDemoUsers(plan);
     for (const p of plan) {
       const order = [...p.floors, 1, 2, 3];
       const floor = order.find((n) => (free.get(n)?.length ?? 0) > 0) ?? p.floors[0];
       const desk = free.get(floor)?.shift() ?? null;
+      const existingId = known.get(p.email);
+      if (existingId) {
+        ids[p.key] = existingId;
+        continue;
+      }
       const r = await this.users.create({
         employeeCode: p.employeeCode,
         name: p.name,
@@ -192,25 +200,51 @@ export class SeedRunner {
       ['approver.financeHead', ids.financeHead],
       ['approver.fallback', ids.financeHead],
     ];
+    const settings = new Map((await this.settings.all()).map((setting) => [setting.key, setting]));
     for (const [key, userId] of positions) {
-      const cur = await this.settings.resolve(key);
-      if (cur.source === 'DEFAULT' || cur.value !== userId) {
+      const cur = settings.get(key);
+      if (cur?.source === 'DEFAULT' || cur?.value !== userId) {
         await this.settings.set({ key, value: userId, reason: 'Seed: approver position from the demo roster', actorId: null });
       }
     }
+    log('seed: preparing the asset register and stock ledger');
     await this.master.seedStockLocations(loc, ids.store);
     await this.assetSeed.run({ mode: options.mode, models: cat.models, vendors: cat.vendors, loc, users: ids }, log);
     await this.stockSeed.run({ models: cat.models, users: ids }, log);
     // A joiner, a leaver in notice and a mover, through the people services.
+    log('seed: preparing people events and employee requests');
     await this.peopleEvents.seed(log);
     // Requests in every state, through the request and approval services with an explicit clock (4.9.12).
     await this.requestSeed.seed(options, log);
     // Software subscriptions, seats, usage, reclaim and one pending renewal (4.9.7).
+    log('seed: preparing licenses, maintenance tickets and pool loans');
     await this.licenseSeed.run(options.mode, log);
     // Fault tickets in every status, a loaner, a warranty claim, a retirement recommendation and preventive schedules (4.9.12).
     await this.maintenanceSeed.run({ models: cat.models, users: ids }, log);
     // Pool loans, a reservation queue, an overdue loan and one flagged for loss review (Phase 4).
     await this.loanSeed.run({ mode: options.mode, users: ids }, log);
+    await this.purchaseSeed.run(
+      {
+        mode: options.mode,
+        departmentId: deptIds.ADM,
+        models: cat.models,
+        vendors: cat.vendors,
+        licenseId: cat.licenses['Claude Code'],
+        storeId: ids.store,
+        ceoId: ids.ceo,
+      },
+      log,
+    );
+    await this.disposalSeed.run(
+      {
+        locationId: loc.rooms[1].Store ?? loc.floors[1],
+        models: cat.models,
+        itId: ids.it,
+        holderId: ids.employee,
+        managerId: ids.lead,
+      },
+      log,
+    );
     return { created, total: plan.length };
   }
 }

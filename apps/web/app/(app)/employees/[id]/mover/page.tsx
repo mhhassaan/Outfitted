@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import { useWatch } from 'react-hook-form';
 import { z } from 'zod';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
 import { FlowShell, PersonSummary, PreviewCard } from '@/components/domain/people/flow';
 import { useDepartments, useFloors, usePersonSearch, useVacantDesks } from '@/components/domain/people/shared';
 import { ComboboxField, Form, SelectField, TextareaField, TextField } from '@/components/forms/form';
@@ -97,7 +98,7 @@ function MoverForm({ d }: { d: EmployeeDetail }) {
                 <ul className="list-disc pl-5">
                   {p.deskBound.items.map((a) => (
                     <li key={a.assignmentId}>
-                      <span className="font-mono text-xs">{a.tag}</span> {a.itemModel}
+                      <span className="font-mono text-xs">{a.tag}</span> {a.itemModel} {a.disposalPending && <DisposalPendingBadge />}
                     </li>
                   ))}
                 </ul>
@@ -111,7 +112,7 @@ function MoverForm({ d }: { d: EmployeeDetail }) {
                 <ul className="list-disc pl-5">
                   {p.staysWithEmployee.map((a) => (
                     <li key={a.assignmentId}>
-                      <span className="font-mono text-xs">{a.tag}</span> {a.itemModel}
+                      <span className="font-mono text-xs">{a.tag}</span> {a.itemModel} {a.disposalPending && <DisposalPendingBadge />}
                     </li>
                   ))}
                 </ul>

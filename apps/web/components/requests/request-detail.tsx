@@ -10,7 +10,7 @@ import { reason as reasonRule } from '@/components/assets/schema-parts';
 import { SelectField, TextField, TextareaField, ComboboxField } from '@/components/forms/form';
 import { useLookup } from '@/components/assets/pickers';
 import { ApproveDialog, OverrideDialog, RejectDialog, useRefreshWorkflow } from '@/components/approvals/dialogs';
-import { PersonLink } from '@/components/domain/people/shared';
+import { LinkButton, PersonLink } from '@/components/domain/people/shared';
 import { ConfirmDialog, Badge, Button, Card, CardBody, CardHeader, CardTitle, DateText, ErrorState, Money, PageHeader, Skeleton, StatusBadge, Textarea, notify, ReasonDialog } from '@/components/ui';
 import { useStockLocations, UrgentBadge, requestRef } from '@/components/workflow/shared';
 import { api } from '@/lib/api/client';
@@ -399,6 +399,11 @@ export function RequestDetailScreen({ id }: { id: string }) {
                           </p>
                           {l.note && <p className="text-xs text-fg-muted">{l.note}</p>}
                         </div>
+                        {open && !done && (l.itemModelId || l.softwareLicenseId) && (r.status === 'APPROVED' || r.status === 'IN_FULFILMENT') && (
+                          <Can perm="purchases.create">
+                            <LinkButton href={`/purchases/requests/new?sourceRequestLineId=${l.id}`}>Purchase</LinkButton>
+                          </Can>
+                        )}
                         {done && <StatusBadge value="COMPLETED" label="Handed over" />}
                         {lineCols && open && (
                           <div className="flex gap-2">

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { DisposalsModule } from '../disposals/disposals.module';
+import { LoansModule } from '../loans/loans.module';
 import { AssetsModule } from '../assets/assets.module';
 import { MasterModule } from '../master/master.module';
 import { MaintenanceNotifier } from './maintenance-notifier.service';
@@ -15,7 +17,7 @@ import { TicketsService } from './tickets.service';
  * the `maintenance-schedules` and `ticket-auto-close` jobs. It moves assets only through AssetLifecycle.
  */
 @Module({
-  imports: [AssetsModule, MasterModule],
+  imports: [AssetsModule, MasterModule, LoansModule, DisposalsModule],
   controllers: [TicketsController, MaintenanceSchedulesController, MaintenanceJobsController],
   providers: [MaintenanceNotifier, TicketAssetService, TicketsQueryService, TicketsService, SchedulesService, MaintenanceJobsService, TicketAttachmentOwner],
   exports: [TicketsService, TicketsQueryService, SchedulesService, MaintenanceJobsService],

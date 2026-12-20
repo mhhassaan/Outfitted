@@ -60,6 +60,17 @@ import { VendorsService } from './vendors/vendors.service';
     AttachmentsService,
     { provide: AttachmentScanner, useClass: ClamavScanner },
   ],
-  exports: [ImportRegistry, AttachmentOwnerRegistry, AttachmentStorage, AttachmentScanner, CsvExportService, CategoryTreeService, TagSequenceService, CustomFieldValidatorService, LocationsService],
+  exports: [
+    AttachmentsService,
+    ImportRegistry,
+    AttachmentOwnerRegistry,
+    AttachmentStorage,
+    AttachmentScanner,
+    CsvExportService,
+    CategoryTreeService,
+    TagSequenceService,
+    CustomFieldValidatorService,
+    LocationsService,
+  ],
 })
 export class MasterModule {}

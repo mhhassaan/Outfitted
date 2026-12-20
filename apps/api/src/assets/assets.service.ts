@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { AuditAction } from '../audit/audit-actions';
 import { requireScope } from '../auth/scope';
 import { ApiError } from '../common/api-error';
+import { DisposalsService } from '../disposals/disposals.service';
 import { ClockService } from '../common/clock.service';
 import { Page, parseFilters, parsePagination, parseSort, toPage } from '../common/pagination';
 import type { Principal } from '../common/permissions';
@@ -81,6 +82,7 @@ export class AssetsService {
     private readonly life: AssetLifecycle,
     private readonly clock: ClockService,
     private readonly settings: SettingsService,
+    private readonly disposals: DisposalsService,
     @Inject(TAG_ALLOCATOR) private readonly tags: TagAllocator,
     @Inject(CUSTOM_FIELDS_VALIDATOR) private readonly customFields: CustomFieldsValidator,
   ) {}
@@ -559,28 +561,20 @@ export class AssetsService {
     assertTransition(cur.status, to, true, cur.id);
     const actor = this.life.actorId(principal);
     const data: Prisma.AssetUncheckedUpdateInput = { ...extra };
-    let historyReason = reason;
+    const historyReason = reason;
     if (to === 'LOST') {
-      if (o.theft && !o.ref) throw ApiError.validation([{ field: 'ref', message: 'a police report reference is required when the loss is a theft (BR-075)' }]);
-      if (o.ref) historyReason = `${reason} (ref ${o.ref})`;
-      const loan = await this.db.loan.findFirst({ where: { assetId: cur.id, status: { in: ['RESERVED', 'ACTIVE', 'EXTENDED', 'OVERDUE'] } }, select: { id: true } });
-      if (loan) throw ApiError.businessRule('BR-040', 'This asset is on loan; a lost loan is resolved through the loan flow', { loanId: loan.id });
-      const open = await this.db.assignment.findFirst({ where: { assetId: cur.id, returnedAt: null }, select: { id: true, userId: true, locationId: true } });
-      if (open) {
-        const now = this.clock.now();
-        await this.db.assignment.update({ where: { id: open.id }, data: { returnedAt: now, closeReason: 'LOST', receivedById: actor } });
-        if (cur.currentHolderId) {
-          await this.life.history(
-            { assetId: cur.id, eventType: 'HOLDER_CHANGE', fromHolderId: cur.currentHolderId, toHolderId: null, reason: 'Asset reported lost', refType: 'assignment', refId: open.id },
-            actor,
-          );
-        }
-      }
-      data.currentHolderId = null;
+      const disposal = await this.disposals.openLoss(cur, principal, { reason, theft: o.theft, policeReportRef: o.ref });
+      await this.life.audit.record({
+        action: AuditAction.ASSET_STATUS_CHANGE,
+        entityType: 'asset',
+        entityId: cur.id,
+        reason,
+        before: { status: cur.status },
+        after: { status: 'LOST', disposalId: disposal.id, policeReportRef: disposal.policeReportRef },
+      });
+      return this.life.load(cur.id);
     }
-    if (to === 'IN_STOCK' && cur.status === 'LOST' && cur.pendingDisposalId) {
-      // FR-DSP / 4.5.1: a pending write-off is rejected when the asset turns up (BR-161).
-      await this.db.disposal.updateMany({ where: { id: cur.pendingDisposalId, status: { in: ['PROPOSED', 'APPROVED'] } }, data: { status: 'REJECTED', rejectionReason: 'asset found' } });
+    if (to === 'IN_STOCK' && cur.status === 'LOST' && (await this.disposals.cancelFound(cur, reason, principal.userId))) {
       data.disposalPending = false;
       data.pendingDisposalId = null;
     }

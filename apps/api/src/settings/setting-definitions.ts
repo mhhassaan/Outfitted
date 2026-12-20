@@ -135,8 +135,10 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   d('session.idleMinutes', 'number', 'security', 30, 'Idle minutes after which a refresh is refused.', { schema: posInt }),
   d('import.maxRows', 'number', 'import', 5000, 'Rows allowed in one CSV import.', { schema: posInt }),
   d('import.retentionDays', 'number', 'import', 14, 'Days an import batch file is kept by import-cleanup.', { schema: posInt }),
+  d('po.priceTolerancePercent', 'number', 'purchasing', 5, 'Allowed percentage above the approved gross total before a new approval is required.', { schema: z.number().min(0).max(100) }),
+  d('contract.alertDays', 'number', 'alerts', 14, 'Days before a contract ends to alert HR and the manager.', { schema: posInt }),
   d('purchase.quotesRequiredAbove', 'money', 'purchasing', 100000, 'Gross amount at or above which 3 quotes are required (PKR).'),
-  d('purchase.shortCloseApprovalAmount', 'money', 'purchasing', 50000, 'Short-close value at or above which the Finance head must approve (PKR).'),
+  d('purchase.shortCloseApprovalAmount', 'money', 'purchasing', 50000, 'Short-close value above which the Finance head must approve (PKR).'),
   d('assignment.voidWindowHours', 'number', 'assets', 24, 'Hours in which an assignment may be voided.', { schema: posInt }),
   // FR-MDS-014: default currency and company time zone, read from Setting (key names chosen here)
   d('company.currency', 'string', 'company', 'PKR', 'Default currency (ISO 4217).', { public: true, schema: z.string().regex(/^[A-Z]{3}$/) }),

@@ -25,7 +25,7 @@ function ActionDialogs({ target, onClose }: { target: { action: Action; row: App
     <>
       {common && row && (
         <>
-          <ApproveDialog {...common} open={target?.action === 'approve'} inPlaceOf={row.approver?.name} />
+          <ApproveDialog writeOff={row.subjectType === 'WRITE_OFF'} {...common} open={target?.action === 'approve'} inPlaceOf={row.approver?.name} />
           <RejectDialog {...common} open={target?.action === 'reject'} />
           <DelegateDialog {...common} open={target?.action === 'delegate'} />
           <OverrideDialog {...common} open={target?.action === 'override'} requester={row.requester?.name} />

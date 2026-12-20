@@ -1,3 +1,4 @@
+import { previousItemModelPrices } from './item-model-price-history';
 import { Injectable } from '@nestjs/common';
 import type { ItemModel, Prisma } from '@prisma/client';
 import type { Response } from 'express';
@@ -153,7 +154,9 @@ export class ItemModelsService {
   async get(id: string, p: Principal): Promise<ItemModelResponse> {
     const r = await this.prisma.client.itemModel.findUnique({ where: { id }, include: { category: { select: { name: true, kind: true } } } });
     if (!r) throw ApiError.notFound('Item model');
-    return this.view(r, p);
+    const view = this.view(r, p);
+    if (!view.costMasked) view.previousUnitPrices = (await previousItemModelPrices(this.prisma.client, [id])).get(id) ?? [];
+    return view;
   }
 
   async export(q: { q?: string; sort?: string; filter?: Record<string, unknown> }, res: Response, p: Principal): Promise<void> {

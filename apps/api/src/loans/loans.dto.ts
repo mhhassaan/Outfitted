@@ -1,4 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { OmitType } from '@nestjs/swagger';
+import { ReportLossBody } from '../disposals/disposals.dto';
 import { IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
 import { CONDITIONS, DATA_WIPE_METHODS } from './loans-permissions';
 
@@ -43,7 +45,7 @@ export class MarkLostBody {
   @ApiProperty({ minLength: 10, maxLength: 500 }) @IsString() @Length(10, 500) reason!: string;
 }
 
-export class ResolveLostBody {
+export class ResolveLostBody extends OmitType(ReportLossBody, ['reason'] as const) {
   @ApiProperty({ enum: ['FOUND', 'WRITE_OFF'] }) @IsIn(['FOUND', 'WRITE_OFF']) outcome!: 'FOUND' | 'WRITE_OFF';
   @ApiProperty({ minLength: 10, maxLength: 1000 }) @IsString() @Length(10, 1000) note!: string;
   @ApiPropertyOptional({ enum: CONDITIONS, description: 'FOUND only: condition of the device when it is back. Defaults to its last recorded condition.' })

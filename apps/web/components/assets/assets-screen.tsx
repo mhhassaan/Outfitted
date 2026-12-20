@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { ClearFilters, DataTable, MultiFilter, SearchFilter, type Column } from '@/components/data-table';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
 import { Button, Checkbox, DateText, Money, PageHeader, Popover, StatusBadge, notify } from '@/components/ui';
 import type { MenuEntryDef } from '@/components/ui';
 import { ASSET_CONDITIONS, ASSET_STATUSES, MAX_BULK, assetsApi, lookupsApi, saveBlob, type Asset } from '@/lib/api/assets';
@@ -84,9 +85,12 @@ export function AssetsScreen() {
       sortable: true,
       primary: true,
       cell: (a) => (
-        <Link href={`/assets/${a.id}`} className="font-mono font-medium text-accent hover:underline">
-          {a.tag}
-        </Link>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Link href={`/assets/${a.id}`} className="font-mono font-medium text-accent hover:underline">
+            {a.tag}
+          </Link>
+          {a.disposalPending && <DisposalPendingBadge />}
+        </span>
       ),
     },
     {

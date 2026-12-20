@@ -1,10 +1,12 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { CheckCheck, Laptop, RotateCcw, ScanLine, Wrench } from 'lucide-react';
+import { CheckCheck, FileWarning, Laptop, RotateCcw, ScanLine, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
+import { ReportLostDialog } from '@/components/disposals/report-lost-dialog';
 import { ExtendDialog } from '@/components/loans/loan-dialogs';
 import { Badge, Button, Card, CardBody, DateText, EmptyState, ErrorState, PageHeader, Skeleton, StatusBadge, Tabs, notify } from '@/components/ui';
 import type { Loan } from '@/lib/api/loans';
@@ -21,10 +23,12 @@ export function MyItemsScreen() {
   const tab = useSearchParams().get('tab');
   const q = useQuery({ queryKey: ['my-items'], queryFn: assetsApi.myItems });
   const canReturn = useCan('assets.assign');
+  const canFault = useCan('tickets.create');
   const [ack, setAck] = useState<Hw | null>(null);
   const [ret, setRet] = useState<{ asset: Asset } | null>(null);
   const [receipt, setReceipt] = useState<{ asset: Asset; assignment: Assignment } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [lost, setLost] = useState<Hw | null>(null);
   const [extend, setExtend] = useState<Loan | null>(null);
 
   const startReturn = async (h: Hw) => {
@@ -87,6 +91,16 @@ export function MyItemsScreen() {
                   </div>
                 )}
               </dl>
+              {h.disposalPending && (
+                <div>
+                  <DisposalPendingBadge />
+                </div>
+              )}
+              {h.lossReviewPending && (
+                <Badge tone="warning" className="self-start">
+                  Loss under review
+                </Badge>
+              )}
               {h.needsAcknowledgement ? (
                 <Badge tone="warning" className="self-start">
                   Waiting for your acknowledgement
@@ -102,17 +116,24 @@ export function MyItemsScreen() {
                     Acknowledge
                   </Button>
                 )}
-                {canReturn && (
+                {canReturn && !h.disposalPending && !h.lossReviewPending && (
                   <Button size="lg" loading={busy === h.assetId} leftIcon={<RotateCcw className="size-4" aria-hidden />} onClick={() => void startReturn(h)}>
                     Return
                   </Button>
                 )}
-                <Link
-                  href={`/tickets/new?assetId=${h.assetId}`}
-                  className="press inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
-                >
-                  <Wrench className="size-4" aria-hidden /> Report fault
-                </Link>
+                {canFault && (
+                  <Link
+                    href={`/tickets/new?assetId=${h.assetId}`}
+                    className="press inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+                  >
+                    <Wrench className="size-4" aria-hidden /> Report fault
+                  </Link>
+                )}
+                {h.status === 'ASSIGNED' && !h.disposalPending && !h.lossReviewPending && (
+                  <Button size="lg" leftIcon={<FileWarning className="size-4" aria-hidden />} onClick={() => setLost(h)}>
+                    Report lost
+                  </Button>
+                )}
               </div>
             </CardBody>
           </Card>
@@ -126,10 +147,10 @@ export function MyItemsScreen() {
     loanList.length === 0 ? (
       <EmptyState
         title="No loans"
-        description="Items you borrow from the shared laptop pool are listed here."
+        description="Items you borrow from the shared pool are listed here."
         action={
           <Link href="/loans/reservations" className="press inline-flex h-9 items-center rounded-control border border-border-strong bg-surface px-3 text-[13px] font-medium hover:bg-surface-2">
-            Reserve a pool laptop
+            Reserve a pool asset
           </Link>
         }
       />
@@ -162,11 +183,32 @@ export function MyItemsScreen() {
                 </dl>
                 {l.overdue && <p className="text-[13px] text-danger">This loan is overdue. Please return it to IT today.</p>}
                 {l.status === 'RESERVED' && <p className="text-[13px] text-fg-muted">Held for you at the IT desk.</p>}
-                {(l.status === 'ACTIVE' || l.status === 'EXTENDED') && !l.overdue && l.extensionCount === 0 && (
-                  <div className="mt-auto pt-1">
-                    <Button size="lg" onClick={() => setExtend({ id: l.loanId, assetTag: l.tag } as Loan)}>
-                      Ask for an extension
-                    </Button>
+                {l.disposalPending && (
+                  <div>
+                    <DisposalPendingBadge />
+                  </div>
+                )}
+                {l.lossReviewPending && (
+                  <Badge tone="warning" className="self-start">
+                    Loss under review
+                  </Badge>
+                )}
+                {['ACTIVE', 'EXTENDED', 'OVERDUE'].includes(l.status) && !l.lossReviewPending && !l.disposalPending && (
+                  <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                    {!l.overdue && l.extensionCount === 0 && (
+                      <Button size="lg" onClick={() => setExtend({ id: l.loanId, assetTag: l.tag } as Loan)}>
+                        Ask for an extension
+                      </Button>
+                    )}
+                    {canFault && (
+                      <Link
+                        href={`/tickets/new?assetId=${l.assetId}`}
+                        className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+                      >
+                        <Wrench className="size-4" aria-hidden /> Report fault
+                      </Link>
+                    )}
+                    <p className="basis-full text-xs text-fg-muted">Contact IT to report a lost pool asset.</p>
                   </div>
                 )}
               </CardBody>
@@ -203,6 +245,7 @@ export function MyItemsScreen() {
           },
         ]}
       />
+      {lost && <ReportLostDialog asset={{ id: lost.assetId, tag: lost.tag }} onClose={() => setLost(null)} />}
       <ExtendDialog loan={extend} onClose={() => setExtend(null)} />
       {ack && <AcknowledgeDialog open onOpenChange={(o) => !o && setAck(null)} assetId={ack.assetId} tag={ack.tag} condition={ack.condition} />}
       {ret && <ReturnDialog asset={ret.asset} open onOpenChange={(o) => !o && setRet(null)} onDone={(assignment) => setReceipt({ asset: ret.asset, assignment })} />}

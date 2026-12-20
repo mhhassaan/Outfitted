@@ -46,7 +46,21 @@ function Screen() {
       ),
     },
     { key: 'reorder', header: 'Reorder at', align: 'right', cell: (r) => <span className="tnum">{r.reorderPoint === null ? '-' : r.reorderPoint.toLocaleString('en-US')}</span> },
-    { key: 'flag', header: 'Status', cell: (r) => (r.below ? <Badge tone="warning">Below reorder point</Badge> : <Badge tone="success">OK</Badge>) },
+    {
+      key: 'flag',
+      header: 'Status',
+      cell: (r) =>
+        r.below ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="warning">Below reorder point</Badge>
+            <Can perm="purchases.create">
+              <LinkButton href={`/purchases/requests/new?sourceStockLevelId=${r.id}`}>Reorder</LinkButton>
+            </Can>
+          </div>
+        ) : (
+          <Badge tone="success">OK</Badge>
+        ),
+    },
   ];
   return (
     <>

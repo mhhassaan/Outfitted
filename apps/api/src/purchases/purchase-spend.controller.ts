@@ -1,0 +1,63 @@
+import { Controller, Get, Query } from '@nestjs/common';
+import { ApiCookieAuth, ApiOperation, ApiTags, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
+import { Prisma } from '@prisma/client';
+import { isUUID } from 'class-validator';
+import { parseListQuery } from '../approvals/list-query';
+import { ApiError } from '../common/api-error';
+import { ApiErrorResponses } from '../common/api-docs';
+import { toPage } from '../common/pagination';
+import { RequirePermission } from '../common/permissions';
+import { PrismaService } from '../prisma/prisma.service';
+
+interface SpendRow {
+  vendorId: string;
+  vendorName: string;
+  categoryId: string;
+  categoryName: string;
+  year: number;
+  currency: string;
+  net: string;
+  tax: string;
+  gross: string;
+}
+
+@ApiTags('purchases')
+@ApiCookieAuth()
+@Controller('reports/purchase-spend')
+export class PurchaseSpendController {
+  constructor(private readonly prisma: PrismaService) {}
+  @Get()
+  @RequirePermission('reports.finance')
+  @ApiOperation({ summary: 'Posted purchases by vendor, category and July–June financial year, using invoice date or receipt date' })
+  @ApiQuery({ name: 'year', required: false, description: 'Starting calendar year of the financial year' })
+  @ApiQuery({ name: 'vendorId', required: false })
+  @ApiOkResponse({ description: 'Page of net, sales tax and gross accepted spend in each order currency' })
+  @ApiErrorResponses(400, 401, 403)
+  async list(@Query() raw: Record<string, unknown>) {
+    const { page, filter } = parseListQuery(raw, ['year', 'vendorId']);
+    const year = filter.year?.[0],
+      vendor = filter.vendorId?.[0];
+    if (year && !/^\d{4}$/.test(year)) throw new ApiError('INVALID_FILTER', 'Use the four-digit starting year');
+    if (vendor && !isUUID(vendor)) throw new ApiError('INVALID_FILTER', 'Invalid vendor');
+    const groups = Prisma.sql`
+ SELECT v.id AS "vendorId",v.name AS "vendorName",c.id AS "categoryId",c.name AS "categoryName",p.currency,
+ extract(year FROM coalesce(g.invoice_date,(g.received_at AT TIME ZONE 'Asia/Karachi')::date) - interval '6 months')::int AS year,
+ sum(round((l.quantity_received-l.quantity_rejected)*l.unit_cost,2)) AS net,sum(l.tax_amount) AS tax
+ FROM goods_receipt_lines l JOIN goods_receipts g ON g.id=l.goods_receipt_id
+ JOIN purchase_order_lines o ON o.id=l.purchase_order_line_id
+ JOIN purchase_orders p ON p.id=g.purchase_order_id JOIN vendors v ON v.id=p.vendor_id
+ LEFT JOIN item_models m ON m.id=o.item_model_id LEFT JOIN software_licenses s ON s.id=o.software_license_id
+ JOIN categories c ON c.id=coalesce(m.category_id,s.category_id)
+ WHERE g.status='POSTED' AND l.quantity_received>l.quantity_rejected
+ ${vendor ? Prisma.sql`AND v.id=${vendor}::uuid` : Prisma.empty}
+ GROUP BY v.id,c.id,p.currency,year`;
+    const filtered = Prisma.sql`FROM (${groups}) grouped ${year ? Prisma.sql`WHERE year=${Number(year)}` : Prisma.empty}`;
+    const db = this.prisma.client;
+    const [items, [count]] = await Promise.all([
+      db.$queryRaw<SpendRow[]>`SELECT "vendorId","vendorName","categoryId","categoryName",currency,year,net::text,tax::text,(net+tax)::text AS gross ${filtered}
+ ORDER BY year DESC,"vendorName","categoryName","vendorId","categoryId",currency LIMIT ${page.take} OFFSET ${page.skip}`,
+      db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n ${filtered}`,
+    ]);
+    return toPage(items, count.n, page);
+  }
+}

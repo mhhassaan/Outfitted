@@ -8,6 +8,9 @@ import { scopeFor } from '../auth/scope';
 import { ApiError } from '../common/api-error';
 import { ClockService } from '../common/clock.service';
 import type { Principal } from '../common/permissions';
+import type { ReportLossBody } from '../disposals/disposals.dto';
+import { DisposalsService } from '../disposals/disposals.service';
+import { LoansService } from '../loans/loans.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { MaintenanceNotifier, TicketNoticeSubject } from './maintenance-notifier.service';
@@ -32,6 +35,8 @@ export class TicketsService {
     private readonly settings: SettingsService,
     private readonly clock: ClockService,
     private readonly query: TicketsQueryService,
+    private readonly loans: LoansService,
+    private readonly disposals: DisposalsService,
   ) {}
 
   private get db() {
@@ -65,6 +70,20 @@ export class TicketsService {
     await this.query.assertInScope(id, p);
   }
 
+  private assertNoDisposal(asset: { disposalPending: boolean; pendingDisposalId: string | null }) {
+    if (asset.disposalPending) throw new ApiError('DISPOSAL_PENDING', 'The asset is waiting for a disposal decision', { disposalId: asset.pendingDisposalId });
+  }
+
+  async reportLost(id: string, dto: ReportLossBody, p: Principal) {
+    return this.prisma.runInTx(async () => {
+      const ticket = await this.lockTicket(id);
+      const asset = await this.life.lock(ticket.assetId);
+      await this.life.assertCategoryAllowed(p, asset);
+      if (ticket.status === 'CLOSED' || ticket.status === 'CANCELLED') throw ApiError.conflict('Report the loss on an open ticket', { status: ticket.status });
+      return this.disposals.reportLost(p, asset.id, dto, { ticketId: id });
+    });
+  }
+
   // ---- create ---------------------------------------------------------------------------------------------------------
 
   async create(dto: CreateTicketBody, p: Principal) {
@@ -81,6 +100,7 @@ export class TicketsService {
       // OWN: an asset the caller holds, or one found with nobody holding it (QR scan, FR-MNT-001). Someone else's asset is not visible.
       if (scope === 'OWN' && asset.currentHolderId !== p.userId && (asset.currentHolderId || open)) throw ApiError.notFound('Asset');
       if (manage) await this.life.assertCategoryAllowed(p, asset);
+      this.assertNoDisposal(asset);
       const dup = await this.db.maintenanceTicket.findFirst({
         where: { assetId: asset.id, type: 'CORRECTIVE', OR: [{ status: { in: [...OPEN_TICKET_STATUSES] } }, { status: 'RESOLVED', recommendRetire: true }] },
         select: { id: true, number: true, status: true },
@@ -95,12 +115,14 @@ export class TicketsService {
       }
       let before: AssetStatus = asset.status;
       if (type === 'CORRECTIVE') {
-        if (asset.status === 'ON_LOAN') {
-          throw new ApiError('INVALID_TRANSITION', 'The asset is on loan; return the loan first, then report the fault', { from: asset.status, to: 'IN_REPAIR', allowed: ['IN_STOCK', 'ASSIGNED'] });
-        }
-        if (asset.status === 'IN_REPAIR') before = open ? 'ASSIGNED' : 'IN_STOCK';
+        if (asset.status === 'ON_LOAN') before = 'IN_STOCK';
+        else if (asset.status === 'IN_REPAIR') before = open ? 'ASSIGNED' : 'IN_STOCK';
         else if (asset.status !== 'IN_STOCK' && asset.status !== 'ASSIGNED') {
-          throw new ApiError('INVALID_TRANSITION', `An asset that is ${asset.status} cannot be reported as faulty`, { from: asset.status, to: 'IN_REPAIR', allowed: ['IN_STOCK', 'ASSIGNED'] });
+          throw new ApiError('INVALID_TRANSITION', `An asset that is ${asset.status} cannot be reported as faulty`, {
+            from: asset.status,
+            to: 'IN_REPAIR',
+            allowed: ['IN_STOCK', 'ASSIGNED', 'ON_LOAN'],
+          });
         }
       } else if (['DISPOSED', 'RETIRED', 'LOST', 'ORDERED'].includes(asset.status)) {
         throw new ApiError('INVALID_TRANSITION', `No maintenance for an asset that is ${asset.status}`, { from: asset.status });
@@ -120,7 +142,15 @@ export class TicketsService {
         },
         select: { id: true, number: true, type: true, assetId: true, assetStatusBefore: true, priority: true, reportedById: true, assigneeId: true },
       });
-      if (type === 'CORRECTIVE') await this.assets.putInRepair(asset, this.refOf(ticket), p.userId, `Fault reported: ${ticketNumber(ticket.number)}`);
+      if (type === 'CORRECTIVE') {
+        const reason = `Fault reported: ${ticketNumber(ticket.number)}`;
+        if (asset.status === 'ON_LOAN') {
+          const repairLoanId = await this.loans.sendToRepair(asset, ticket.id, p, reason);
+          await this.db.maintenanceTicket.update({ where: { id: ticket.id }, data: { repairLoanId } });
+        } else {
+          await this.assets.putInRepair(asset, this.refOf(ticket), p.userId, reason);
+        }
+      }
       await this.life.audit.record({
         action: AuditAction.TICKET_CREATE,
         entityType: 'ticket',
@@ -155,6 +185,7 @@ export class TicketsService {
       const t = await this.lockTicket(id);
       const asset = await this.life.lock(t.assetId);
       await this.life.assertCategoryAllowed(p, asset);
+      if (dto.status || dto.assetInRepair) this.assertNoDisposal(asset);
       const from = t.status as TicketStatusName;
       if (from === 'CLOSED' || from === 'CANCELLED') {
         throw new ApiError('INVALID_TRANSITION', `A ${from} ticket cannot be changed`, { from, allowed: from === 'CLOSED' ? ['OPEN'] : [] });
@@ -231,7 +262,14 @@ export class TicketsService {
       if (dto.assetInRepair !== undefined) {
         if (t.type !== 'PREVENTIVE') throw ApiError.validation([{ field: 'assetInRepair', message: 'only a preventive ticket chooses this' }]);
         if (dto.assetInRepair && asset.status !== 'IN_REPAIR') {
-          await this.assets.putInRepair(asset, this.refOf(t), p.userId, `Preventive work ${ticketNumber(t.number)}`);
+          const reason = `Preventive work ${ticketNumber(t.number)}`;
+          if (asset.status === 'ON_LOAN') {
+            const repairLoanId = await this.loans.sendToRepair(asset, id, p, reason);
+            set('repairLoanId', repairLoanId, t.repairLoanId);
+            set('assetStatusBefore', 'IN_STOCK', t.assetStatusBefore);
+          } else {
+            await this.assets.putInRepair(asset, this.refOf(t), p.userId, reason);
+          }
           target = 'IN_REPAIR';
         }
       }
@@ -385,6 +423,7 @@ export class TicketsService {
         if (t.reportedById !== p.userId) throw ApiError.notFound('Ticket');
         if (from !== 'RESOLVED') throw ApiError.forbidden('The reporter can only confirm a repaired ticket', { required: [MaintPerm.MANAGE] });
       } else await this.life.assertCategoryAllowed(p, asset);
+      if (from !== 'RESOLVED') this.assertNoDisposal(asset);
       if (from !== 'RESOLVED' && from !== 'OPEN' && from !== 'IN_PROGRESS' && from !== 'WAITING_VENDOR') assertTicketTransition(from, 'CLOSED', id);
       const data: Prisma.MaintenanceTicketUncheckedUpdateInput = { status: 'CLOSED', closedAt: now };
       let verdict: { recommend: boolean; reasons: string[] } | null = null;
@@ -437,6 +476,7 @@ export class TicketsService {
       if (t.reportedById !== p.userId) throw ApiError.notFound('Ticket');
       if (t.status !== 'OPEN') throw new ApiError('INVALID_TRANSITION', 'Work has started; ask IT to cancel the ticket', { from: t.status, to: 'CANCELLED', allowed: [] });
       const asset = await this.life.lock(t.assetId);
+      this.assertNoDisposal(asset);
       const target = await this.cancelEffects(t, asset, p.userId);
       const updated = await this.db.maintenanceTicket.update({
         where: { id },
@@ -545,19 +585,22 @@ export class TicketsService {
       const faulty = await this.life.lock(t.assetId);
       await this.life.assertCategoryAllowed(p, faulty);
       if (!(OPEN_TICKET_STATUSES as readonly string[]).includes(t.status)) throw ApiError.conflict(`A loaner cannot be issued on a ${t.status} ticket`, { status: t.status });
-      const holder = await this.assets.openAssignment(faulty.id);
-      if (!holder?.userId) throw ApiError.conflict('The asset under repair has no holder to give a loaner to', { assetId: faulty.id });
+      this.assertNoDisposal(faulty);
+      const assignment = await this.assets.openAssignment(faulty.id);
+      const repairLoan = t.repairLoanId ? await this.db.loan.findUnique({ where: { id: t.repairLoanId }, select: { borrowerId: true } }) : null;
+      const holderId = assignment?.userId ?? repairLoan?.borrowerId;
+      if (!holderId) throw ApiError.conflict('The asset under repair has no holder to give a loaner to', { assetId: faulty.id });
       if (await this.assets.openLoaner(id)) throw ApiError.conflict('A loaner is already out for this ticket', { ticketId: id });
       const loaner = await this.life.lock(assetId);
       await this.life.assertCategoryAllowed(p, loaner);
-      await this.assets.issueLoaner({ ...this.refOf(t), holderId: holder.userId }, loaner, p.userId, `Loaner for ${ticketNumber(t.number)}`);
+      await this.assets.issueLoaner({ ...this.refOf(t), holderId }, loaner, p.userId, `Loaner for ${ticketNumber(t.number)}`);
       await this.db.maintenanceTicket.update({ where: { id }, data: { loanerAssetId: assetId } });
       await this.life.audit.record({
         action: AuditAction.TICKET_ASSIGN,
         entityType: 'ticket',
         entityId: id,
         before: { loanerAssetId: t.loanerAssetId },
-        after: { loanerAssetId: assetId, loanerTag: loaner.tag, number: t.number, holderId: holder.userId },
+        after: { loanerAssetId: assetId, loanerTag: loaner.tag, number: t.number, holderId },
       });
     });
     return this.query.detail(id, p);

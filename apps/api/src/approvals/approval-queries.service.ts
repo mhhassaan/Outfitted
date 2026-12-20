@@ -9,7 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { DECIDE_ANY } from './approval-engine.service';
 import { ApprovalSubjectRegistry } from './approval-subject';
-import { APPROVAL_INCLUDE, ApprovalRow, toApprovalView } from './approval-view';
+import { approvalForCaller, hideApprovalCost, APPROVAL_INCLUDE, ApprovalRow, toApprovalView } from './approval-view';
 import { bool, oneOf, parseListQuery } from './list-query';
 import { workingDaysBetween } from './working-days';
 
@@ -140,15 +140,56 @@ export class ApprovalQueries {
     const requester = info ? await this.db.user.findUnique({ where: { id: info.requesterId }, select: { id: true, name: true } }) : null;
     const waitingDays = r.activatedAt ? workingDaysBetween(r.activatedAt, now, cal) : 0;
     return {
-      ...toApprovalView(r),
+      ...approvalForCaller(r, principal),
       subject: info
-        ? { type: r.subjectType, id: info.id, number: info.number, status: info.status, summary: info.summary, link: info.link, amount: info.amount.toFixed(2), requester }
+        ? {
+            type: r.subjectType,
+            id: info.id,
+            number: info.number,
+            status: info.status,
+            summary: info.summary,
+            link: info.link,
+            amount: hideApprovalCost(r.subjectType, principal) ? null : info.amount.toFixed(2),
+            requester,
+          }
         : { type: r.subjectType, id: r.subjectId },
       waitingDays,
       ageGroup: ageGroupOf(waitingDays),
       /** The caller raised this subject: they see it but cannot decide it (SELF_APPROVAL). */
       isOwnRequest: info?.requesterId === principal.userId,
     };
+  }
+
+  async chain(subject: string, id: string, principal: Principal) {
+    if (subject !== 'PURCHASE' && subject !== 'PO_SHORT_CLOSE' && subject !== 'DISPOSAL' && subject !== 'WRITE_OFF') throw ApiError.notFound('Approval');
+    const handler = this.registry.get(subject);
+    const info = await handler.load(id);
+    if (!info) throw ApiError.notFound('Approval');
+    const principalId = principal.userId;
+    const read = subject === 'PURCHASE' || subject === 'PO_SHORT_CLOSE' ? 'purchases.read' : 'disposals.read';
+    const executive = principal.permissions.has(DECIDE_ANY);
+    if (!executive && principal.scopes?.get(read) !== 'ALL' && info.requesterId !== principalId && !(await this.isApproverOf(subject, id, principalId))) throw ApiError.notFound('Approval');
+    const rows = await this.db.approval.findMany({ where: { subjectType: subject, subjectId: id }, include: APPROVAL_INCLUDE, orderBy: [{ stepOrder: 'asc' }, { attempt: 'asc' }] });
+    const live = rows.filter((r) => r.activatedAt && (r.status === 'PENDING' || r.status === 'ESCALATED'));
+    const current = live[0];
+    let decisionId: string | null = null;
+    if (current && principalId !== info.requesterId && info.pending) {
+      const now = this.clock.now();
+      const delegated = await this.db.delegation.findMany({ where: { delegateId: principalId, revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, select: { delegatorId: true } });
+      for (const row of live.filter((r) => r.stepOrder === current.stepOrder)) {
+        const perm = handler.approveCodeFor ? handler.approveCodeFor(row.approverType) : handler.approveCode;
+        if (
+          executive ||
+          (principal.permissions.has(APPROVE_PERM) &&
+            (!perm || principal.permissions.has(perm)) &&
+            (row.approverId === principalId || delegated.some((d) => d.delegatorId === row.approverId) || (await this.holdsGroupRole(row.ruleId, row.approverType, principalId))))
+        ) {
+          decisionId = row.id;
+          break;
+        }
+      }
+    }
+    return { steps: rows.map((row) => approvalForCaller(row, principal)), decisionId };
   }
 
   private loadRow(id: string) {
@@ -169,7 +210,7 @@ export class ApprovalQueries {
       (await this.holdsGroupRole(r.ruleId, r.approverType, principal.userId));
     if (!allowed) throw ApiError.notFound('Approval');
     const steps = await this.db.approval.findMany({ where: { subjectType: r.subjectType, subjectId: r.subjectId }, include: APPROVAL_INCLUDE, orderBy: [{ stepOrder: 'asc' }, { attempt: 'asc' }] });
-    return { ...(await this.decorate(r, principal, now, await this.calendar())), steps: steps.map(toApprovalView) };
+    return { ...(await this.decorate(r, principal, now, await this.calendar())), steps: steps.map((row) => approvalForCaller(row, principal)) };
   }
 
   private async holdsGroupRole(ruleId: string | null, type: string, userId: string): Promise<boolean> {

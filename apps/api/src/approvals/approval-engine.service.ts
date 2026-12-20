@@ -11,7 +11,7 @@ import { SettingsService } from '../settings/settings.service';
 import { ChainPlan, PlannedStep, RuleFacts, RuleLite, planChain } from './approval-chain';
 import { ApprovalNotifier } from './approval-notifier';
 import { ApprovalSubjectInfo, ApprovalSubjectRegistry, DecisionContext, LIVE_STATUSES } from './approval-subject';
-import { APPROVAL_INCLUDE, ApprovalRow, toApprovalView } from './approval-view';
+import { approvalForCaller, APPROVAL_INCLUDE, ApprovalRow, toApprovalView } from './approval-view';
 import { ChainPortFactory } from './chain-port';
 
 export const DECIDE_ANY = 'approvals.decide.any';
@@ -73,7 +73,7 @@ export class ApprovalEngine {
   /**
    * Algorithm steps 1 to 10, inside the caller's transaction: match the rules, resolve the approvers, apply no
    * self approval and the fallback, persist one Approval row per step, make the subject pending and notify the
-   * first approver. The chain is saved once and never recalculated (FR-REQ-011): a second call is 409 CONFLICT.
+   * first approver. A revised purchase or a new short-close proposal appends steps after the previous closed chain.
    */
   async submit(subject: ApprovalSubject, subjectId: string): Promise<{ plan: ChainPlan; steps: ReturnType<typeof toApprovalView>[]; info: ApprovalSubjectInfo }> {
     return this.prisma.runInTx(async () => {
@@ -81,7 +81,8 @@ export class ApprovalEngine {
       const handler = this.registry.get(subject);
       const info = await handler.load(subjectId);
       if (!info) throw ApiError.notFound(subject);
-      if ((await this.db.approval.count({ where: { subjectType: subject, subjectId } })) > 0) {
+      const previous = await this.db.approval.findMany({ where: { subjectType: subject, subjectId }, select: { stepOrder: true, status: true } });
+      if (previous.length && (!(subject === 'PURCHASE' || subject === 'PO_SHORT_CLOSE') || previous.some((r) => r.status === 'PENDING' || r.status === 'ESCALATED'))) {
         throw ApiError.conflict('The approval chain of this record is already saved and is never recalculated', { subjectType: subject, subjectId });
       }
       const port = this.ports.forSubject(subject);
@@ -90,11 +91,14 @@ export class ApprovalEngine {
       const rules = await this.loadRules(subject);
       const facts: RuleFacts = {
         requestTypeId: info.requestTypeId,
-        categoryChain: await this.categoryChain(info.categoryId),
+        categoryChain: info.categoryIds?.length ? [...new Set((await Promise.all(info.categoryIds.map((id) => this.categoryChain(id)))).flat())] : await this.categoryChain(info.categoryId),
         departmentId: info.departmentId ?? requester.departmentId,
         amount: info.amount,
       };
-      const plan = await planChain({ rules, facts, requester, port });
+      const holder = info.managerSubjectId ? await port.user(info.managerSubjectId) : null;
+      const plan = await planChain({ rules, facts, requester: holder ? { ...requester, managerId: holder.managerId } : requester, port });
+      const offset = Math.max(0, ...previous.map((row) => row.stepOrder));
+      for (const step of plan.steps) step.stepOrder += offset;
 
       const first = plan.steps.find((s) => s.status === 'PENDING');
       if (!first) throw ApiError.internal('The approval chain has no step to decide');
@@ -279,8 +283,13 @@ export class ApprovalEngine {
       const stepRows = await this.db.approval.findMany({ where: { subjectType: row.subjectType, subjectId: row.subjectId, stepOrder: row.stepOrder }, include: APPROVAL_INCLUDE });
       const ent = await this.entitlement(stepRows, principal, now);
       if (!ent) throw denied(ApiError.forbidden('You are not the approver of this step', { approvalId }));
-      if (ent.mode !== 'EXECUTIVE' && handler.approveCode && !principal.permissions.has(handler.approveCode)) {
-        throw denied(ApiError.forbidden('Missing permission', { required: [handler.approveCode] }));
+      const required = handler.approveCodeFor ? handler.approveCodeFor(row.approverType) : handler.approveCode;
+      if (ent.mode !== 'EXECUTIVE' && required && !principal.permissions.has(required)) {
+        throw denied(ApiError.forbidden('Missing permission', { required: [required] }));
+      }
+      if (row.subjectType === 'WRITE_OFF' && decision === 'APPROVE') {
+        const min = await this.settings.get<number>('audit.reasonMinLength');
+        if (!comment || comment.length < min) throw ApiError.validation([{ field: 'comment', message: `A write-off needs a reason of at least ${min} characters` }]);
       }
       const executive = ent.mode === 'EXECUTIVE';
 
@@ -374,7 +383,7 @@ export class ApprovalEngine {
         actor,
       });
       return {
-        approval: toApprovalView(decided),
+        approval: approvalForCaller(decided, principal),
         subject: { type: row.subjectType, id: row.subjectId, status: after?.status ?? info.status },
         superseded: superseded.map((s) => s.id),
         nextApprovalId,

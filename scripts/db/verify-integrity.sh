@@ -23,7 +23,8 @@ PW_OWNER=verify_owner_pw; PW_APP=verify_app_pw; PW_RET=verify_retention_pw
 
 # --- fresh database, roles, migrations (the same scripts a deployment uses) ---------------------------
 # The script brings its own throwaway passwords: ignore any IMS_*_PASSWORD of the caller's environment.
-unset IMS_OWNER_PASSWORD IMS_APP_PASSWORD IMS_RETENTION_PASSWORD
+# Pin these explicitly so bootstrap cannot reload development credentials from .env.
+export IMS_OWNER_PASSWORD="$PW_OWNER" IMS_APP_PASSWORD="$PW_APP" IMS_RETENTION_PASSWORD="$PW_RET"
 export DATABASE_ADMIN_URL="$ADMIN_URL"
 export DATABASE_OWNER_URL="postgresql://ims_owner:$PW_OWNER@$HOSTPORT/$DB?schema=public"
 export DATABASE_URL="postgresql://ims_app:$PW_APP@$HOSTPORT/$DB?schema=public"

@@ -27,6 +27,8 @@ export interface MoveInput {
   quantity: Prisma.Decimal;
   /** Cost of the units that come in. Outgoing movements and adjustments use the average at that moment. */
   unitCost?: Prisma.Decimal | null;
+  /** Original purchase cost for compensating a goods receipt. */
+  reverseReceiptUnitCost?: Prisma.Decimal | null;
   reasonCode?: Prisma.StockMovementUncheckedCreateInput['reasonCode'];
   reference?: string | null;
   counterpartId?: string | null;
@@ -170,6 +172,14 @@ export class StockLedgerService {
         row = rows[0];
         if (!row) throw await this.insufficient(input);
         cost = D(row.avg);
+        if (input.reverseReceiptUnitCost != null) {
+          const remaining = D(row.quantity);
+          const priorValue = remaining.minus(qty).mul(cost);
+          const remainingValue = priorValue.plus(qty.mul(input.reverseReceiptUnitCost));
+          const avg = remaining.isZero() ? D(0) : Prisma.Decimal.max(remainingValue, 0).div(remaining).toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP);
+          await this.db.stockLevel.update({ where: { id: row.id }, data: { avgUnitCost: avg } });
+          cost = input.reverseReceiptUnitCost;
+        }
       } else {
         await this.lockLevels([{ itemModelId, stockLocationId }]);
         const cur = (

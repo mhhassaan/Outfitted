@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Plus, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
 import { ClearFilters, DataTable, MultiFilter, SearchFilter, type Column } from '@/components/data-table';
 import { Badge, Button, DateText, Money, PageHeader, StatusBadge } from '@/components/ui';
 import { listQuery } from '@/lib/api';
@@ -38,6 +39,11 @@ function Screen() {
             {r.asset.tag}
           </Link>
           <span className="truncate text-xs text-fg-muted">{r.asset.model}</span>
+          {r.asset.disposalPending && (
+            <span>
+              <DisposalPendingBadge />
+            </span>
+          )}
         </span>
       ),
     },

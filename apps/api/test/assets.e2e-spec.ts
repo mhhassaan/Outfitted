@@ -7,6 +7,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { ADMIN_PASSWORD, FixtureUser, loginAs, makeUser } from './auth-helpers';
 import { ownerClient } from './helpers';
 import { Person, createRbacApp, freshRbacWorld, person } from './rbac-helpers';
+import { setSetting } from './requests-helpers';
 
 type Json = Record<string, any>;
 
@@ -50,6 +51,8 @@ describe('assets and assignments (integration, SRS 3.4 and 3.5)', () => {
     sa = await person(app, owner, roles, ['SYSTEM_ADMIN'], 'Sysadmin');
     hr = await person(app, owner, roles, ['HR'], 'Hina HR');
     fin = await person(app, owner, roles, ['FINANCE'], 'Fatima Fin');
+    await setSetting(app, 'approver.financeHead', fin.user.id);
+    await setSetting(app, 'approver.fallback', fin.user.id);
     mgr = await makeUser(owner, roles, { roles: ['MANAGER'], name: 'Mona Manager', password: ADMIN_PASSWORD });
     mgrC = await loginAs(app, mgr, '10.77.0.1');
     const empUser = await makeUser(owner, roles, { roles: ['EMPLOYEE'], name: 'Eli Employee', password: ADMIN_PASSWORD, managerId: mgr.id });
@@ -348,8 +351,7 @@ describe('assets and assignments (integration, SRS 3.4 and 3.5)', () => {
       expect(lost.status).toBe(200);
       expect(lost.body.currentHolder).toBeNull();
       expect((await q<{ close_reason: string }>(`SELECT close_reason FROM assignments WHERE asset_id = '${a.id}'`))[0].close_reason).toBe('LOST');
-      const d = (await q<{ id: string }>(`INSERT INTO disposals (asset_id, method, reason, proposed_by_id) VALUES ('${a.id}','WRITE_OFF','Lost','${itm.user.id}') RETURNING id::text AS id`))[0].id;
-      await owner.$executeRawUnsafe(`UPDATE assets SET disposal_pending = true, pending_disposal_id = '${d}' WHERE id = '${a.id}'`);
+      const d = lost.body.pendingDisposalId;
       const found = await itm.c.post(`/assets/${a.id}/status`, { toStatus: 'IN_STOCK', reason: 'Found in the other office' });
       expect(found.body).toMatchObject({ status: 'IN_STOCK', disposalPending: false, pendingDisposalId: null });
       expect((await q<{ status: string }>(`SELECT status FROM disposals WHERE id = '${d}'`))[0].status).toBe('REJECTED');
@@ -425,7 +427,7 @@ describe('assets and assignments (integration, SRS 3.4 and 3.5)', () => {
       expect(view.location.id).toBe(loc.roomB);
     });
 
-    it('409 CONFLICT with the holder name for a second assignment; 409 INVALID_TRANSITION for a non IN_STOCK asset', async () => {
+    it('409 CONFLICT with the holder name for a second assignment; 409 DISPOSAL_PENDING for a reported loss', async () => {
       const a = await newAsset(itm.c, { serial: 'SN-AS-4' });
       await itm.c.post(`/assets/${a.id}/assign`, { userId: emp.user.id, conditionOut: 'GOOD' });
       const second = await itm.c.post(`/assets/${a.id}/assign`, { userId: other.id, conditionOut: 'GOOD' });
@@ -439,8 +441,7 @@ describe('assets and assignments (integration, SRS 3.4 and 3.5)', () => {
       await itm.c.post(`/assets/${lost.id}/status`, { toStatus: 'LOST', reason: 'Lost in transit to site' });
       const r = await itm.c.post(`/assets/${lost.id}/assign`, { userId: emp.user.id, conditionOut: 'GOOD' });
       expect(r.status).toBe(409);
-      expect(r.body.code).toBe('INVALID_TRANSITION');
-      expect(r.body.details).toMatchObject({ from: 'LOST', to: 'ASSIGNED', allowed: ['IN_STOCK', 'DISPOSED'] });
+      expect(r.body.code).toBe('DISPOSAL_PENDING');
     });
 
     it('parallel assignments: exactly one wins, the other gets 409 with the winner as holder', async () => {
@@ -598,7 +599,7 @@ describe('assets and assignments (integration, SRS 3.4 and 3.5)', () => {
       const missing = await itm.c.post(`/assets/${m.id}/return`, { conditionIn: 'GOOD', lineStatus: 'MISSING', note: 'Employee cannot find the laptop' });
       expect(missing.status).toBe(200);
       expect(missing.body).toMatchObject({ state: 'LOST', assetStatus: 'LOST' });
-      expect((await itm.c.get(`/assets/${m.id}`)).body).toMatchObject({ status: 'LOST', lossReviewPending: true });
+      expect((await itm.c.get(`/assets/${m.id}`)).body).toMatchObject({ status: 'LOST', lossReviewPending: false, disposalPending: true });
     });
 
     it('lists the assignments of an asset inside the scope and 404 outside it', async () => {
