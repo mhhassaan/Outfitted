@@ -21,6 +21,8 @@ export interface JobRunResult {
 }
 
 export interface JobOptions {
+  /** The handler owns its per-record transactions; only final reporting joins the runner transaction. */
+  independent?: boolean;
   trigger: JobTrigger;
   /** The user who started a manual run. */
   userId?: string | null;
@@ -56,7 +58,7 @@ export class JobRunner {
   async run(
     name: string,
     opts: JobOptions,
-    work: (asOf: string) => Promise<{ processed: number; created: number; skipped: number; details?: Record<string, unknown>; skip?: string }>,
+    work: (asOf: string) => Promise<{ processed: number; created: number; skipped: number; details?: Record<string, unknown>; skip?: string; error?: string }>,
   ): Promise<JobRunResult> {
     return this.asActor(name, opts, async () => {
       const asOf = opts.asOf ?? dayKey(this.clock.now());
@@ -64,10 +66,12 @@ export class JobRunner {
         data: { jobName: name, triggeredBy: opts.trigger, triggeredById: opts.userId ?? null, asOf: new Date(`${asOf}T00:00:00Z`), startedAt: this.clock.now() },
         select: { id: true },
       });
+      let completed: Awaited<ReturnType<typeof work>> | undefined;
       try {
+        completed = opts.independent ? await work(asOf) : undefined;
         const r = await this.prisma.runInTx(async () => {
-          const out = await work(asOf);
-          const status = out.skip ? ('SKIPPED' as const) : ('SUCCESS' as const);
+          const out = completed ?? (await work(asOf));
+          const status = out.error ? ('FAILED' as const) : out.skip ? ('SKIPPED' as const) : ('SUCCESS' as const);
           await this.audit.record({
             action: AuditAction.JOB_RUN,
             entityType: 'job_run',
@@ -80,6 +84,7 @@ export class JobRunner {
           where: { id: run.id },
           data: {
             status: r.status,
+            error: r.out.error?.slice(0, 2000),
             finishedAt: this.clock.now(),
             itemsProcessed: r.out.processed,
             itemsCreated: r.out.created,
@@ -87,12 +92,31 @@ export class JobRunner {
             details: (r.out.details ?? (r.out.skip ? { reason: r.out.skip } : undefined)) as never,
           },
         });
-        return { jobRunId: run.id, jobName: name, status: r.status, itemsProcessed: r.out.processed, itemsCreated: r.out.created, itemsSkipped: r.out.skipped, asOf, details: r.out.details };
+        return {
+          jobRunId: run.id,
+          jobName: name,
+          status: r.status,
+          itemsProcessed: r.out.processed,
+          itemsCreated: r.out.created,
+          itemsSkipped: r.out.skipped,
+          asOf,
+          error: r.out.error,
+          details: r.out.details,
+        };
       } catch (e) {
-        const message = (e as Error).message;
+        const message = (completed?.error ?? (e instanceof Error ? e.message : String(e))).slice(0, 2000);
         this.logger.error(`${name} failed: ${message}`);
-        await this.db.jobRun.update({ where: { id: run.id }, data: { status: 'FAILED', finishedAt: this.clock.now(), error: message.slice(0, 2000) } });
-        return { jobRunId: run.id, jobName: name, status: 'FAILED', itemsProcessed: 0, itemsCreated: 0, itemsSkipped: 0, asOf, error: message };
+        // Keep the run visible even when the audit chain is itself the failing subsystem.
+        const counts = { itemsProcessed: completed?.processed ?? 0, itemsCreated: completed?.created ?? 0, itemsSkipped: completed?.skipped ?? 0 };
+        await this.db.jobRun.update({ where: { id: run.id }, data: { status: 'FAILED', finishedAt: this.clock.now(), error: message, ...counts, details: completed?.details as never } });
+        try {
+          await this.prisma.runInTx(() =>
+            this.audit.record({ action: AuditAction.JOB_RUN, entityType: 'job_run', entityId: run.id, after: { job: name, status: 'FAILED', trigger: opts.trigger, asOf, ...counts } }),
+          );
+        } catch {
+          this.logger.error(`Could not audit failed job ${run.id}`);
+        }
+        return { jobRunId: run.id, jobName: name, status: 'FAILED', ...counts, asOf, error: message };
       }
     });
   }
