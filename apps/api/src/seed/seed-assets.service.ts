@@ -80,7 +80,15 @@ export class SeedAssetsService {
     const db = this.prisma.client;
     // Resumable: the plan below is deterministic, so an earlier, interrupted run is picked up where it stopped
     // (registered assets, assignments, the life events and the label sheets are each checked before they are redone).
-    const existing = await db.asset.findMany({ select: { id: true, tag: true }, orderBy: [{ createdAt: 'asc' }, { tag: 'asc' }] });
+    const existing = await db.asset.findMany({ select: { id: true, tag: true, itemModelId: true }, orderBy: { tag: 'asc' } });
+    // A transactional reset gives every asset the same createdAt. Tags increase within
+    // each category, so replay each model in tag order instead of sorting across categories.
+    const byModel = new Map<string, typeof existing>();
+    for (const asset of existing) {
+      const group = byModel.get(asset.itemModelId) ?? [];
+      group.push(asset);
+      byModel.set(asset.itemModelId, group);
+    }
     if (existing.length > 0) log(`seed: assets found from an earlier run (${existing.length}), continuing from there`);
     const full = input.mode === 'full';
     const rand = rng(SEED_FAKER_SEED);
@@ -150,7 +158,7 @@ export class SeedAssetsService {
           delete (body as Record<string, unknown>).warrantyEnd;
           delete (body as Record<string, unknown>).invoiceRef;
         }
-        const prior = existing[planned.length];
+        const prior = byModel.get(modelId)?.shift();
         const created = prior ?? ((await this.assets.create(body, principal)) as { id: string; tag: string });
         if (!prior && planned.length % 25 === 24) log(`seed: assets ${planned.length + 1} registered so far`);
         planned.push({ id: created.id, tag: created.tag, leaf, principal, wantStatus, noWipe: !(cat?.wipe ?? false) });
