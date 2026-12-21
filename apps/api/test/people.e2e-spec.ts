@@ -15,6 +15,7 @@ import { ownerClient } from './helpers';
 const ymd = (days: number): string => localDate(new Date(Date.now() + days * 86_400_000), 'Asia/Karachi');
 
 describe('people: directory, joiner, leaver, mover, clearance, audit views (integration)', () => {
+  let clearanceEventId: string;
   let app: INestApplication;
   let owner: PrismaClient;
   let roles: Record<string, string>;
@@ -383,6 +384,7 @@ describe('people: directory, joiner, leaver, mover, clearance, audit views (inte
       const r = await hr.c.post('/employee-events', { type: 'LEAVER', userId: leaver.id, effectiveDate: lastDay });
       expect(r.status).toBe(201);
       eventId = r.body.id;
+      clearanceEventId = eventId;
       const u = await owner.user.findUniqueOrThrow({ where: { id: leaver.id } });
       expect(u.status).toBe('NOTICE');
       expect(u.leftAt?.toISOString().slice(0, 10)).toBe(lastDay);
@@ -718,7 +720,7 @@ describe('people: directory, joiner, leaver, mover, clearance, audit views (inte
     });
 
     it('record history is oldest first with before and after and includes denied attempts', async () => {
-      const ev = await owner.employeeEvent.findFirstOrThrow({ where: { type: 'LEAVER', userId: { not: undefined } } });
+      const ev = await owner.employeeEvent.findUniqueOrThrow({ where: { id: clearanceEventId } });
       const r = await sa.c.get(`/audit/entities/employee_event/${ev.id}`);
       expect(r.status).toBe(200);
       const seq = r.body.items.map((x: { sequence: string }) => BigInt(x.sequence));
