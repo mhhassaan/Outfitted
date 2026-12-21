@@ -9,6 +9,7 @@ import { AuditService } from '../src/audit/audit.service';
 import { ClockService } from '../src/common/clock.service';
 import { RequestContext } from '../src/common/request-context.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { dayKey } from '../src/stock/stock-math';
 import { StockIssueService } from '../src/stock/stock-issue.service';
 import { StockJobsService } from '../src/stock/stock-jobs.service';
 import { StockAdjustmentApprovalHandler } from '../src/stock/stock-adjustment-approval.handler';
@@ -698,11 +699,11 @@ describe('consumable stock (integration, SRS 3.8)', () => {
       expect(sameDay.status).toBe('SUCCESS');
       expect(await lowCount()).toBe(holders);
       const tomorrow = new Date(Date.now() + 86_400_000);
-      const next = await app.get(ClockService).runAt(tomorrow, () => jobs.runLowStock({ trigger: 'SCHEDULE', asOf: tomorrow.toISOString().slice(0, 10) }));
+      const next = await app.get(ClockService).runAt(tomorrow, () => jobs.runLowStock({ trigger: 'SCHEDULE', asOf: dayKey(tomorrow) }));
       expect(next.status).toBe('SUCCESS');
       expect(next.itemsCreated).toBeGreaterThan(0);
       expect(await lowCount()).toBe(holders * 2);
-      const again = await app.get(ClockService).runAt(tomorrow, () => jobs.runLowStock({ trigger: 'SCHEDULE', asOf: tomorrow.toISOString().slice(0, 10) }));
+      const again = await app.get(ClockService).runAt(tomorrow, () => jobs.runLowStock({ trigger: 'SCHEDULE', asOf: dayKey(tomorrow) }));
       expect(again.itemsCreated).toBe(0);
       expect(await lowCount()).toBe(holders * 2);
       // above the point again: the mark is cleared
@@ -756,7 +757,7 @@ describe('consumable stock (integration, SRS 3.8)', () => {
       expect(floor2.body.items.every((m: Json) => m.stockLocation.floor === 2)).toBe(true);
       const mine = await store.c.get(`/stock/movements?filter[actorId]=${store2.user.id}`);
       expect(mine.body.items.every((m: Json) => m.performedBy.id === store2.user.id)).toBe(true);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = dayKey(new Date());
       expect((await store.c.get(`/stock/movements?filter[from]=${today}&filter[to]=${today}`)).body.total).toBeGreaterThan(0);
       expect((await store.c.get('/stock/movements?filter[from]=2020-01-01&filter[to]=2020-01-02')).body.total).toBe(0);
       expect((await store.c.get('/stock/movements?filter[from]=yesterday')).status).toBe(400);

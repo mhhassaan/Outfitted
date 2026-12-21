@@ -6,13 +6,13 @@ import { ClockService } from '../src/common/clock.service';
 import { RequestContext } from '../src/common/request-context.service';
 import { LicenseSeatsService } from '../src/licenses/license-seats.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { dayKey } from '../src/stock/stock-math';
 import { ORIGIN } from './helpers';
 import { Person, auditActions, countAudit } from './rbac-helpers';
 import { World, buildWorld, setSetting } from './requests-helpers';
 
 type Json = Record<string, any>;
 const DAY = 86_400_000;
-const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 describe('software licenses (integration, SRS 3.6, T-03, T-24, T-25, T-69)', () => {
   let w: World;
@@ -20,8 +20,8 @@ describe('software licenses (integration, SRS 3.6, T-03, T-24, T-25, T-69)', () 
   let owner: PrismaClient;
   let catId: string;
   let n = 0;
-  const today = () => iso(new Date());
-  const later = (days: number) => iso(new Date(Date.now() + days * DAY));
+  const today = () => dayKey(new Date());
+  const later = (days: number) => dayKey(new Date(Date.now() + days * DAY));
 
   beforeAll(async () => {
     w = await buildWorld();
