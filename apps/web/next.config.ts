@@ -48,6 +48,9 @@ const config: NextConfig = {
   transpilePackages: ['@outfitted/shared'],
   output: 'standalone',
   poweredByHeader: false,
+  async redirects() {
+    return [{ source: '/my/items', destination: '/my-items', permanent: false }];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
