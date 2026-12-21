@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { AuditService } from '../src/audit/audit.service';
 import { PeopleJobs } from '../src/jobs/people-jobs';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { dayKey } from '../src/stock/stock-math';
 import { World, buildWorld } from './requests-helpers';
 import { Person, auditActions } from './rbac-helpers';
 
@@ -115,9 +116,8 @@ describe('approvals: chain, delegation, escalation, executive decision, override
 
   describe('delegation', () => {
     const day = (offset: number, hour = 12) => {
-      const d = new Date(Date.now() + offset * 86400000);
-      d.setUTCHours(hour, 0, 0, 0);
-      return d.toISOString();
+      const date = dayKey(new Date(Date.now() + offset * 86400000));
+      return `${date}T${String(hour).padStart(2, '0')}:00:00+05:00`;
     };
 
     it('validates, lets the delegate decide on behalf, and ends', async () => {
@@ -174,7 +174,7 @@ describe('approvals: chain, delegation, escalation, executive decision, override
   });
 
   describe('reminders and escalation', () => {
-    const addDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    const addDays = (n: number) => dayKey(new Date(Date.now() + n * 86400000));
 
     it('reminds, then escalates, with a replacement row, supersede both ways, and is idempotent', async () => {
       const req = await raise(w.emp);
