@@ -72,4 +72,12 @@ export class AttachmentStorage {
     await unlink(full).catch(() => undefined);
     return bytes;
   }
+
+  /** Removes an expired credentials file. Surface storage errors so cleanup can retry. */
+  async discardTemp(key: string): Promise<void> {
+    if (!/^tmp\/[0-9a-f-]{36}\.csv$/.test(key)) throw ApiError.internal('Invalid temporary storage key');
+    await unlink(join(resolve(this.config.attachmentDir), key)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+  }
 }
