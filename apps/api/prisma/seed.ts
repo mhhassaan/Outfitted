@@ -7,7 +7,11 @@
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { ApiError } from '../src/common/api-error';
+import { loadConfig } from '../src/config/env.schema';
 import { loadDotEnv } from '../src/config/load-env';
+import { DemoModule } from '../src/demo/demo.module';
+import { DemoResetService } from '../src/demo/demo-reset.service';
 import { SeedModule, SeedConfigError, SeedRunner, resolveSeedOptions } from '../src/seed';
 
 async function main(): Promise<number> {
@@ -17,9 +21,14 @@ async function main(): Promise<number> {
   process.env.DB_TX_TIMEOUT_MS ??= '600000';
   process.env.DB_TX_MAX_WAIT_MS ??= '60000';
   const options = resolveSeedOptions(process.env); // fails fast before any connection
-  const app = await NestFactory.createApplicationContext(SeedModule, { logger: ['error', 'warn'] });
+  const reset = process.argv.includes('--reset');
+  if (reset) {
+    const config = loadConfig(process.env);
+    if (config.isProduction || !config.enableDbReset) throw new SeedConfigError('Database reset is disabled in this environment');
+  }
+  const app = await NestFactory.createApplicationContext(reset ? DemoModule : SeedModule, { logger: ['error', 'warn'] });
   try {
-    const report = await app.get(SeedRunner).run(options);
+    const report = reset ? await app.get(DemoResetService).resetFromCli(console.log) : await app.get(SeedRunner).run(options);
     return report.ok ? 0 : 2;
   } finally {
     await app.close();
@@ -30,6 +39,6 @@ main().then(
   (code) => process.exit(code),
   (e) => {
     console.error(e instanceof SeedConfigError ? `seed: ${e.message}` : e);
-    process.exit(1);
+    process.exit(e instanceof ApiError && e.code === 'AUDIT_CHAIN_BROKEN' ? 2 : 1);
   },
 );
