@@ -57,6 +57,8 @@ export class PermissionCacheService {
   /** Cached entry, or a fresh load when missing or older than 60 seconds. Null when the user does not exist. */
   async get(userId: string): Promise<AccessEntry | null> {
     const now = this.clock.now().getTime();
+    // A transactional seed must see its own role inserts, without caching uncommitted grants.
+    if (this.prisma.inTx) return this.load(userId, now);
     const hit = this.entries.get(userId);
     if (hit && now - hit.loadedAt < PERMISSION_CACHE_TTL_MS && now >= hit.loadedAt) return hit;
     const inflight = this.loading.get(userId);
@@ -112,8 +114,7 @@ export class PermissionCacheService {
 
   private async load(userId: string, now: number): Promise<AccessEntry | null> {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) return null;
-    // Outside any business transaction: read committed data only.
-    const db = this.prisma;
+    const db = this.prisma.inTx ? this.prisma.client : this.prisma;
     const users = await db.$queryRaw<UserRow[]>`
       SELECT id::text AS id, name, email::text AS email, status::text AS status, token_version, must_change_password
       FROM users WHERE id = ${userId}::uuid`;
