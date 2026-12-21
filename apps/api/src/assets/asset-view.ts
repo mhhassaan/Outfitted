@@ -33,18 +33,21 @@ export const toDate = (s: string | null | undefined): Date | null => (s ? new Da
 export const today = (now: Date): Date => new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
 
 /** Category useful life, falling back to the parent category (FR-AST-010). */
-export function categoryLife(row: Pick<AssetRow, 'itemModel'>): number | null {
+export function categoryLife(row: { itemModel: { category: { usefulLifeMonths: number | null; parent: { usefulLifeMonths: number | null } | null } } }): number | null {
   const c = row.itemModel.category;
   return c.usefulLifeMonths ?? c.parent?.usefulLifeMonths ?? null;
 }
 
 /** Override first, then the category (FR-AST-010). */
-export function effectiveLife(row: AssetRow): number | null {
+export function effectiveLife(row: Parameters<typeof categoryLife>[0] & Pick<AssetRow, 'usefulLifeMonthsOverride'>): number | null {
   return row.usefulLifeMonthsOverride ?? categoryLife(row);
 }
 
 /** Depreciation of one asset as of a date. LOST, RETIRED and DISPOSED stop at the status date (BR-124). */
-export function depreciationOf(row: AssetRow, asOf: Date) {
+export function depreciationOf(
+  row: Parameters<typeof effectiveLife>[0] & Pick<AssetRow, 'status' | 'purchaseCost' | 'salvageValue' | 'inServiceDate' | 'statusChangedAt' | 'disposalsByAsset'>,
+  asOf: Date,
+) {
   const stops = row.status === 'LOST' || row.status === 'RETIRED' || row.status === 'DISPOSED';
   const completed = row.disposalsByAsset?.[0];
   const dep = computeDepreciation({

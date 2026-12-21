@@ -20,6 +20,12 @@ describe('depreciation (FR-AST-009, FR-AST-010, BR-120 to BR-124)', () => {
       expect(monthsInService(d('2026-06-01'), d('2026-01-01'))).toBe(0);
       expect(firstCountedMonth(d('2025-12-20'))).toBe(2026 * 12);
     });
+    it('does not count a month before the asset enters service', () => {
+      const result = computeDepreciation({ ...base, inServiceDate: d('2026-01-15'), asOf: d('2026-01-14') });
+      expect(result.monthsInService).toBe(0);
+      expect(money(result.accumulated)).toBe('0.00');
+      expect(money(result.bookValue)).toBe('120000.00');
+    });
     it('has no months without an in-service date (ORDERED, BR-124)', () => {
       expect(monthsInService(null, d('2030-01-01'))).toBe(0);
     });

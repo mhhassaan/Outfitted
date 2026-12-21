@@ -31,7 +31,7 @@ export function firstCountedMonth(inService: Date): number {
  * (ORDERED, not in service) has 0 months (BR-124).
  */
 export function monthsInService(inService: Date | null | undefined, asOf: Date): number {
-  if (!inService) return 0;
+  if (!inService || asOf < inService) return 0;
   return Math.max(0, monthIndex(asOf) - firstCountedMonth(inService) + 1);
 }
 
