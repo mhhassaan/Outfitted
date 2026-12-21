@@ -279,6 +279,8 @@ describe('seed (small mode, NODE_ENV=test)', () => {
         'SELECT (SELECT count(*) FROM users) + (SELECT count(*) FROM locations) + (SELECT count(*) FROM categories) + (SELECT count(*) FROM item_models) + (SELECT count(*) FROM settings) + (SELECT count(*) FROM approval_rules) + (SELECT count(*) FROM kit_items) AS n',
       );
     const before = await counts();
+    // PostgreSQL gives every asset the same creation time during a transactional demo reset.
+    await owner.$executeRaw`UPDATE assets SET created_at = (SELECT min(created_at) FROM assets)`;
     const second = await mod.get(SeedRunner).run(resolveSeedOptions({ NODE_ENV: 'test' }), quiet);
     expect(second.ok).toBe(true);
     expect(second.users.created).toBe(0);
