@@ -146,19 +146,7 @@ export class DelegationsService {
         throw ApiError.conflict('The delegator already has a delegation in that period', { delegationId: clash.id, startsAt: clash.startsAt.toISOString(), endsAt: clash.endsAt.toISOString() });
       }
       const created = await this.db.delegation.create({ data: { delegatorId, delegateId, startsAt: starts, endsAt: ends, reason: reason?.slice(0, 200) ?? null }, include: INCLUDE });
-      const endsOn = localYmd(ends);
-      await this.notifier.notify(
-        [delegate.id, delegator.id].map((userId) => ({
-          userId,
-          type: 'DELEGATION_STARTED' as const,
-          title: 'Approvals delegated',
-          message: `${delegator.name} delegated approvals to ${delegate.name} until ${endsOn}`,
-          key: created.id,
-          link: '/approvals',
-          entityType: 'delegation',
-          entityId: created.id,
-        })),
-      );
+      if (starts <= now) await this.notifyStarted(created);
       await this.audit.record({
         action: AuditAction.DELEGATION_CREATE,
         entityType: 'delegation',
@@ -168,6 +156,36 @@ export class DelegationsService {
       });
       return toDelegationView(created, now);
     });
+  }
+
+  /** SRS 5.4: send start notices for active windows. Approval authorization checks dates directly. */
+  async notifyActiveWindows() {
+    const now = this.clock.now();
+    const windows = await this.db.delegation.findMany({ where: { revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, include: INCLUDE });
+    let created = 0;
+    let skipped = 0;
+    for (const row of windows) {
+      const count = await this.notifyStarted(row);
+      created += count;
+      if (!count) skipped += 1;
+    }
+    return { processed: windows.length, created, skipped };
+  }
+
+  private notifyStarted(row: Row): Promise<number> {
+    const endsOn = localYmd(row.endsAt);
+    return this.notifier.notify(
+      [row.delegateId, row.delegatorId].map((userId) => ({
+        userId,
+        type: 'DELEGATION_STARTED',
+        title: 'Approvals delegated',
+        message: `${row.delegator.name} delegated approvals to ${row.delegate.name} until ${endsOn}`,
+        key: row.id,
+        link: '/approvals',
+        entityType: 'delegation',
+        entityId: row.id,
+      })),
+    );
   }
 
   /** DELETE /delegations/{id}: sets `revokedAt` (early end, BR-010). The delegator or a `delegations.manage` holder. Repeating it is safe. */

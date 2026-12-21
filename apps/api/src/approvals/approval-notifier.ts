@@ -22,7 +22,7 @@ export interface NotifyInput {
 export class ApprovalNotifier {
   constructor(private readonly prisma: PrismaService) {}
 
-  async notify(n: NotifyInput | NotifyInput[]): Promise<void> {
+  async notify(n: NotifyInput | NotifyInput[]): Promise<number> {
     const rows = (Array.isArray(n) ? n : [n]).map((x) => ({
       userId: x.userId,
       type: x.type,
@@ -33,7 +33,8 @@ export class ApprovalNotifier {
       entityType: x.entityType ?? null,
       entityId: x.entityId ?? null,
     }));
-    if (rows.length) await this.prisma.client.notification.createMany({ data: rows, skipDuplicates: true });
+    if (!rows.length) return 0;
+    return (await this.prisma.client.notification.createMany({ data: rows, skipDuplicates: true })).count;
   }
 
   /** Active holders of a role code, for notifications addressed to a role ("IT_ASSET_MANAGER or ADMIN_STORE holders"). */

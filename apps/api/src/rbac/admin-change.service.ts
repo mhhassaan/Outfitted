@@ -276,8 +276,8 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
   }
 
   /**
-   * Marks every PENDING change past its 48 hours EXPIRED (FR-AUD-026). Called before each decision and by the
-   * scheduled job when it exists. Each one gets an `admin.change.reject` row written by the system actor.
+   * Marks every PENDING change past its 48 hours EXPIRED (FR-AUD-026). Decisions and the scheduled job share this
+   * path, including the system audit entry and proposer notification.
    */
   async expireDue(): Promise<number> {
     const now = this.clock.now();
@@ -286,7 +286,7 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
     return this.prisma.runInTx(async () => {
       const db = this.prisma.client;
       await this.lock();
-      const rows = await db.pendingAdminChange.findMany({ where: { status: 'PENDING', expiresAt: { lte: now } }, orderBy: { createdAt: 'asc' }, take: 200 });
+      const rows = await db.pendingAdminChange.findMany({ where: { status: 'PENDING', expiresAt: { lte: now } }, orderBy: { createdAt: 'asc' } });
       for (const row of rows) {
         await db.pendingAdminChange.update({ where: { id: row.id }, data: { status: 'EXPIRED', decidedAt: now, updatedAt: now } });
         await this.audit.record({
@@ -297,6 +297,14 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
           actor: EXPIRY_ACTOR,
           after: { status: 'EXPIRED', expired: true, type: row.changeType, targetUserId: row.targetUserId, roleCode: row.roleCode, change: row.change, proposerId: row.requestedById },
         });
+        await this.notifier.notify(
+          row.requestedById,
+          'ACCOUNT_SECURITY',
+          'Admin change expired',
+          'Your proposed admin change expired after 48 hours without confirmation.',
+          `admin-change-expired:${row.id}`,
+          '/settings/admin-changes',
+        );
       }
       return rows.length;
     });

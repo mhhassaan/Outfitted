@@ -60,10 +60,10 @@ export class PeopleQueries {
     return rows.map((r) => r.id);
   }
 
-  async notify(userIds: string[], type: NotificationType, title: string, message: string, dedupe: string, link: string, entity: { type: string; id: string }): Promise<void> {
+  async notify(userIds: string[], type: NotificationType, title: string, message: string, dedupe: string, link: string, entity: { type: string; id: string }): Promise<number> {
     const ids = [...new Set(userIds)];
-    if (ids.length === 0) return;
-    await this.db.notification.createMany({
+    if (ids.length === 0) return 0;
+    const { count } = await this.db.notification.createMany({
       data: ids.map((userId) => ({
         userId,
         type,
@@ -76,6 +76,7 @@ export class PeopleQueries {
       })),
       skipDuplicates: true,
     });
+    return count;
   }
 
   /** Everything still attached to a leaver that has to be handed over (FR-ASG-045, FR-ASG-046). */
