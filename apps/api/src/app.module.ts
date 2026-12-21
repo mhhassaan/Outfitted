@@ -25,6 +25,8 @@ import { PurchasesModule } from './purchases/purchases.module';
 import { ReceiptsModule } from './receipts/receipts.module';
 import { DisposalsModule } from './disposals/disposals.module';
 import { SnapshotModule } from './snapshots/snapshot.module';
+import { ReportsModule } from './reports/reports.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 @Module({
   imports: [
     ConfigModule,
@@ -62,6 +64,8 @@ import { SnapshotModule } from './snapshots/snapshot.module';
     ReceiptsModule,
     DisposalsModule,
     SnapshotModule,
+    ReportsModule,
+    DashboardModule,
     MeModule,
   ],
 })
