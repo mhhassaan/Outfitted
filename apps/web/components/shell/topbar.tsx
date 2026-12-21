@@ -1,9 +1,10 @@
 'use client';
 
-import { Bell, LogOut, Menu as MenuIcon, Search, User } from 'lucide-react';
+import { LogOut, Menu as MenuIcon, Search, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { DropdownMenu, IconButton, Tooltip } from '@/components/ui';
+import { NotificationBell } from '@/components/notifications/notification-bell';
+import { DropdownMenu, IconButton } from '@/components/ui';
 import type { Me } from '@/lib/api/types';
 import { can, useSignOut } from '@/lib/session';
 import { ThemeToggle } from './theme-toggle';
@@ -74,11 +75,7 @@ export function TopBar({ me, onOpenNav, onOpenCommand }: { me: Me; onOpenNav: ()
         >
           Commands <kbd className="rounded border border-border px-1 text-[11px]">Ctrl K</kbd>
         </button>
-        <Tooltip label="Notifications">
-          <IconButton label="Notifications" onClick={() => router.push('/notifications')}>
-            <Bell className="size-4" aria-hidden />
-          </IconButton>
-        </Tooltip>
+        <NotificationBell userId={me.user.id} />
         <ThemeToggle />
         <DropdownMenu
           trigger={
