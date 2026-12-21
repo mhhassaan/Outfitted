@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ApiError } from '../common/api-error';
-import { Page, parseFilters, parsePagination, parseSort, toPage } from '../common/pagination';
+import { Page, PageParams, parseFilters, parsePagination, parseSort, toPage } from '../common/pagination';
 import type { Principal } from '../common/permissions';
 import { FlatQuery } from '../assets/flat-query';
 import type { CsvColumn } from '../master/csv/csv';
@@ -88,8 +88,8 @@ export class StockQueryService {
   }
 
   /** The levels list: quantity, effective reorder point, last movement and value at the weighted average cost. */
-  async levels(q: FlatQuery, opts: { unpaged?: boolean } = {}): Promise<Page<LevelView>> {
-    const paging = opts.unpaged ? { page: 1, pageSize: 5000, skip: 0, take: 5000 } : parsePagination(q);
+  async levels(q: FlatQuery, opts: { unpaged?: boolean; paging?: PageParams } = {}): Promise<Page<LevelView>> {
+    const paging = opts.paging ?? (opts.unpaged ? { page: 1, pageSize: 5000, skip: 0, take: 5000 } : parsePagination(q));
     const f = parseFilters(q as unknown as Record<string, unknown>, LEVEL_FILTERS);
     const sort = parseSort(q.sort, LEVEL_SORT, [
       { field: 'item', direction: 'asc' },
@@ -184,8 +184,7 @@ export class StockQueryService {
   }
 
   /** The movement history per item and location with filters by type, floor, actor and date (FR-STK-021). */
-  async movements(q: FlatQuery): Promise<Page<MovementView>> {
-    const paging = parsePagination(q);
+  async movements(q: FlatQuery, paging: PageParams = parsePagination(q)): Promise<Page<MovementView>> {
     const { where, orderBy } = this.movementWhere(q);
     const [rows, total] = await Promise.all([
       this.db.stockMovement.findMany({ where, include: MOVEMENT_INCLUDE, orderBy, skip: paging.skip, take: paging.take }),

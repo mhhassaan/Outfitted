@@ -1,0 +1,71 @@
+import { sentenceCase } from '@/lib/utils';
+
+const types = [
+  'APPROVAL_NEEDED',
+  'REQUEST_DECIDED',
+  'LOW_STOCK',
+  'WARRANTY_ENDING',
+  'LICENSE_RENEWAL',
+  'LOAN_DUE',
+  'LOAN_OVERDUE',
+  'TICKET_UPDATED',
+  'CLEARANCE_PENDING',
+  'ESCALATION',
+  'REQUEST_FULFILLED',
+  'REQUEST_COMMENT',
+  'URGENT_REQUEST',
+  'APPROVAL_REMINDER',
+  'DELEGATION_STARTED',
+  'ASSET_ASSIGNED',
+  'ASSET_RETURNED',
+  'LOAN_OVERDUE_MANAGER',
+  'LOAN_OVERDUE_ADMIN',
+  'LOAN_LOST_REVIEW',
+  'RESERVATION_AVAILABLE',
+  'STOCK_ADJUST_PENDING',
+  'LICENSE_UNUSED',
+  'TICKET_ASSIGNED',
+  'MAINTENANCE_DUE',
+  'RETIRE_RECOMMENDED',
+  'JOINER_UPCOMING',
+  'MOVER_APPLIED',
+  'PURCHASE_DECIDED',
+  'GOODS_RECEIVED',
+  'RECEIPT_EXCESS',
+  'DISPOSAL_PENDING',
+  'LOSS_REVIEW_HR',
+  'ACCOUNT_SECURITY',
+  'JOB_FAILED',
+  'BACKUP_FAILED',
+  'AUDIT_CHAIN_BROKEN',
+  'APPROVAL_OVERRIDDEN',
+  'CONTRACT_ENDING',
+  'SEAT_RECLAIM_NOTICE',
+  'TRANSFER_RECEIVED',
+  'ASSIGNMENT_VOIDED',
+  'VENDOR_RETURN_OPEN',
+  'PO_SHORT_CLOSED',
+  'PASSWORD_RESET_BY_ADMIN',
+  'ACCOUNT_UNLOCKED',
+  'ACCOUNT_LOCKED',
+  'DEPARTURE_REASSIGNED',
+  'DAILY_DIGEST',
+  'ADMIN_CHANGE_PENDING',
+  'IMPORT_FINISHED',
+  'REASSIGNMENT_NEEDED',
+];
+
+const labels: Record<string, string> = {
+  ADMIN_CHANGE_PENDING: 'Admin change pending',
+  LOAN_OVERDUE_MANAGER: 'Loan overdue (manager)',
+  LOAN_OVERDUE_ADMIN: 'Loan overdue (admin)',
+  LOSS_REVIEW_HR: 'Loss review (HR)',
+  PO_SHORT_CLOSED: 'Purchase order short closed',
+  STOCK_ADJUST_PENDING: 'Stock adjustment pending',
+};
+
+export function notificationTypeLabel(type: string) {
+  return labels[type] ?? sentenceCase(type);
+}
+
+export const notificationTypeOptions = types.map((value) => ({ value, label: notificationTypeLabel(value) })).sort((a, b) => a.label.localeCompare(b.label));

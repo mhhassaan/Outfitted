@@ -175,6 +175,12 @@ const CATALOGUE = [
   ['import.dryrun', 'N'],
   ['import.run', 'N'],
   ['demo.reset', 'Y'],
+  // Notification inbox
+  ['notification.read', 'N'],
+  ['notification.unread', 'N'],
+  ['notification.read_all', 'N'],
+  ['notification.unread_all', 'N'],
+  ['notification.dismiss', 'N'],
   // Sensitive reads, exports and jobs
   ['export.csv', 'N'],
   ['report.view.sensitive', 'N'],

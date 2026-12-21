@@ -7,7 +7,7 @@ import { ClockService } from '../common/clock.service';
 import { RequestContext } from '../common/request-context.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
-import type { JobOptions, JobRunResult } from '../stock/stock-jobs.service';
+import type { JobOptions, JobRunResult } from '../common/job-runner';
 import { MaintenanceNotifier } from './maintenance-notifier.service';
 import { OPEN_TICKET_STATUSES } from './maintenance-permissions';
 import { TicketsService } from './tickets.service';

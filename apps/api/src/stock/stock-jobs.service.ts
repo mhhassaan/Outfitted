@@ -1,112 +1,23 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { JobTrigger } from '@prisma/client';
-import { ClsService } from 'nestjs-cls';
-import { AuditAction } from '../audit/audit-actions';
-import { AuditService } from '../audit/audit.service';
-import { ClockService } from '../common/clock.service';
-import { RequestContext } from '../common/request-context.service';
+import { Injectable } from '@nestjs/common';
+import { JobOptions, JobRunResult, JobRunner } from '../common/job-runner';
 import { PrismaService } from '../prisma/prisma.service';
 import { StockNotifier } from './stock-notifier.service';
-import { dayKey, isFirstWorkingDay, monthStart } from './stock-math';
+import { isFirstWorkingDay, monthStart } from './stock-math';
 
-export interface JobRunResult {
-  jobRunId: string;
-  jobName: string;
-  status: 'SUCCESS' | 'FAILED' | 'SKIPPED';
-  itemsProcessed: number;
-  itemsCreated: number;
-  itemsSkipped: number;
-  asOf: string;
-  error?: string;
-  details?: Record<string, unknown>;
-}
-
-export interface JobOptions {
-  trigger: JobTrigger;
-  /** The user who started a manual run. */
-  userId?: string | null;
-  /** Business day the job runs for, `YYYY-MM-DD` in Asia/Karachi. Defaults to today of the clock. */
-  asOf?: string;
-}
-
-/**
- * The stock jobs of SRS 5.4: `low-stock` and `stock-count-reminder`. Each run writes one JobRun row and one
- * `job.run` audit row, and is idempotent: LOW_STOCK alerts are deduped by item, location and day, and the count
- * reminder by location and month, so a second run on the same day creates nothing.
- */
 @Injectable()
 export class StockJobsService {
-  private readonly logger = new Logger(StockJobsService.name);
-
   constructor(
     private readonly prisma: PrismaService,
-    private readonly audit: AuditService,
-    private readonly clock: ClockService,
-    private readonly cls: ClsService,
-    private readonly ctx: RequestContext,
+    private readonly runner: JobRunner,
     private readonly notifier: StockNotifier,
   ) {}
-
   private get db() {
     return this.prisma.client;
   }
 
-  /** Runs `body` as the job actor when the job is scheduled, as the signed-in user when a person started it. */
-  private async asActor<T>(name: string, opts: JobOptions, body: () => Promise<T>): Promise<T> {
-    if (opts.trigger === 'MANUAL' && this.ctx.actor) return body();
-    return this.cls.run(async () => {
-      this.ctx.setActor({ type: 'SYSTEM_JOB', id: null, name, jobName: name });
-      return body();
-    });
-  }
-
-  private async run(
-    name: string,
-    opts: JobOptions,
-    work: (asOf: string) => Promise<{ processed: number; created: number; skipped: number; details?: Record<string, unknown>; skip?: string }>,
-  ): Promise<JobRunResult> {
-    return this.asActor(name, opts, async () => {
-      const asOf = opts.asOf ?? dayKey(this.clock.now());
-      const run = await this.db.jobRun.create({
-        data: { jobName: name, triggeredBy: opts.trigger, triggeredById: opts.userId ?? null, asOf: new Date(`${asOf}T00:00:00Z`), startedAt: this.clock.now() },
-        select: { id: true },
-      });
-      try {
-        const r = await this.prisma.runInTx(async () => {
-          const out = await work(asOf);
-          const status = out.skip ? ('SKIPPED' as const) : ('SUCCESS' as const);
-          await this.audit.record({
-            action: AuditAction.JOB_RUN,
-            entityType: 'job_run',
-            entityId: run.id,
-            after: { job: name, status, asOf, trigger: opts.trigger, processed: out.processed, created: out.created, skipped: out.skipped, ...(out.skip && { skipReason: out.skip }) },
-          });
-          return { out, status };
-        });
-        await this.db.jobRun.update({
-          where: { id: run.id },
-          data: {
-            status: r.status,
-            finishedAt: this.clock.now(),
-            itemsProcessed: r.out.processed,
-            itemsCreated: r.out.created,
-            itemsSkipped: r.out.skipped,
-            details: (r.out.details ?? (r.out.skip ? { reason: r.out.skip } : undefined)) as never,
-          },
-        });
-        return { jobRunId: run.id, jobName: name, status: r.status, itemsProcessed: r.out.processed, itemsCreated: r.out.created, itemsSkipped: r.out.skipped, asOf, details: r.out.details };
-      } catch (e) {
-        const message = (e as Error).message;
-        this.logger.error(`${name} failed: ${message}`);
-        await this.db.jobRun.update({ where: { id: run.id }, data: { status: 'FAILED', finishedAt: this.clock.now(), error: message.slice(0, 2000) } });
-        return { jobRunId: run.id, jobName: name, status: 'FAILED', itemsProcessed: 0, itemsCreated: 0, itemsSkipped: 0, asOf, error: message };
-      }
-    });
-  }
-
   /** `low-stock` (5.4): levels at or below the reorder point get an alert once, then once a day; recovered levels are cleared. */
   runLowStock(opts: JobOptions): Promise<JobRunResult> {
-    return this.run('low-stock', opts, async () => {
+    return this.runner.run('low-stock', opts, async () => {
       const ids = await this.db.$queryRaw<{ id: string }[]>`
         SELECT l.id::text AS id
           FROM stock_levels l
@@ -136,7 +47,7 @@ export class StockJobsService {
 
   /** `stock-count-reminder` (5.4): on the first working day of the month, tell the store keepers to open a count per location. */
   runCountReminder(opts: JobOptions): Promise<JobRunResult> {
-    return this.run('stock-count-reminder', opts, async (asOf) => {
+    return this.runner.run('stock-count-reminder', opts, async (asOf) => {
       const at = new Date(`${asOf}T05:00:00Z`);
       if (!isFirstWorkingDay(at)) return { processed: 0, created: 0, skipped: 0, skip: 'not the first working day of the month' };
       const month = monthStart(at).slice(0, 7);

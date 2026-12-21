@@ -2,11 +2,15 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
 import { isUUID } from 'class-validator';
+import { AuditAction } from '../audit/audit-actions';
+import { AuditService } from '../audit/audit.service';
+import { CurrentPrincipal } from '../auth/current-principal.decorator';
 import { parseListQuery } from '../approvals/list-query';
 import { ApiError } from '../common/api-error';
 import { ApiErrorResponses } from '../common/api-docs';
 import { toPage } from '../common/pagination';
-import { RequirePermission } from '../common/permissions';
+import { Principal, RequirePermission } from '../common/permissions';
+import { requireReportScope } from '../reports/report-access';
 import { PrismaService } from '../prisma/prisma.service';
 
 interface SpendRow {
@@ -25,7 +29,10 @@ interface SpendRow {
 @ApiCookieAuth()
 @Controller('reports/purchase-spend')
 export class PurchaseSpendController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
   @Get()
   @RequirePermission('reports.finance')
   @ApiOperation({ summary: 'Posted purchases by vendor, category and July–June financial year, using invoice date or receipt date' })
@@ -33,7 +40,8 @@ export class PurchaseSpendController {
   @ApiQuery({ name: 'vendorId', required: false })
   @ApiOkResponse({ description: 'Page of net, sales tax and gross accepted spend in each order currency' })
   @ApiErrorResponses(400, 401, 403)
-  async list(@Query() raw: Record<string, unknown>) {
+  async list(@Query() raw: Record<string, unknown>, @CurrentPrincipal() principal: Principal) {
+    requireReportScope('purchase-spend', principal, 'ALL');
     const { page, filter } = parseListQuery(raw, ['year', 'vendorId']);
     const year = filter.year?.[0],
       vendor = filter.vendorId?.[0];
@@ -58,6 +66,7 @@ export class PurchaseSpendController {
  ORDER BY year DESC,"vendorName","categoryName","vendorId","categoryId",currency LIMIT ${page.take} OFFSET ${page.skip}`,
       db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n ${filtered}`,
     ]);
+    await this.audit.record({ action: AuditAction.REPORT_VIEW_SENSITIVE, entityType: 'report', after: { report: 'purchase-spend', filters: filter } });
     return toPage(items, count.n, page);
   }
 }

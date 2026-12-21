@@ -2673,3 +2673,11 @@ model YearEndSnapshot {
   @@index([generatedById], map: "ix_year_end_snapshots_generated_by_id")
   @@map("year_end_snapshots")
 }
+
+model MonthlyDepreciation {
+  monthEnd  DateTime @id @db.Date @map("month_end")
+  payload   Json     @db.JsonB
+  createdAt DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+
+  @@map("monthly_depreciation")
+}

@@ -1,3 +1,4 @@
+import { JobRunner } from './job-runner';
 import { Global, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { BigIntSerializerInterceptor } from '../prisma/bigint.interceptor';
@@ -10,6 +11,7 @@ import { RequestContext } from './request-context.service';
 @Global()
 @Module({
   providers: [
+    JobRunner,
     ClockService,
     RequestContext,
     OriginGuard,
@@ -18,6 +20,6 @@ import { RequestContext } from './request-context.service';
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_INTERCEPTOR, useClass: BigIntSerializerInterceptor },
   ],
-  exports: [ClockService, RequestContext],
+  exports: [JobRunner, ClockService, RequestContext],
 })
 export class CommonModule {}

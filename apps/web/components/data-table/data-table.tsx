@@ -1,5 +1,6 @@
 'use client';
 
+import { ListViews } from './list-views';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ChevronsUpDown, MoreHorizontal, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -247,7 +248,12 @@ export function DataTable<T>({ columns, query, list, rowKey, rowActions, onRowCl
 
   return (
     <section className="flex flex-col gap-3">
-      {toolbar && <div className="flex flex-wrap items-center gap-2">{toolbar}</div>}
+      {toolbar && (
+        <div className="flex flex-wrap items-center gap-2">
+          {toolbar}
+          <ListViews list={list} />
+        </div>
+      )}
       <div className="overflow-clip rounded-card border border-border bg-surface">{body}</div>
       {(total > 0 || loading) && <Pagination page={params.page} pageSize={params.pageSize} total={total} onPageChange={setPage} onPageSizeChange={setPageSize} />}
       {selectable && selectedRows.length > 0 && (

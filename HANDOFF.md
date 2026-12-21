@@ -107,22 +107,26 @@ Phase 4 baseline: e2e 510 passing, 1 skipped. CI (`.github/workflows/ci.yml`) mu
 
 ## 9. State of the project
 
-| Phase | Scope                                                                                                 | State                                                                                   |
-| ----- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| 1     | Foundation, audit, auth, roles                                                                        | Merged, PR #1                                                                           |
-| 2     | Master data, assets, assignments, joiner/leaver/mover, audit screens                                  | Merged, PR #2                                                                           |
-| 3     | Requests, approvals, consumable stock                                                                 | Merged, PR #3                                                                           |
-| 4     | Licenses, maintenance, loans, request license/return lines, `GET /me/waiting`, approval-rules builder | Merged, PR #5 (PR #4 was the remote-seed fix, also merged)                              |
-| 5     | Purchasing, disposal, depreciation                                                                    | Implemented on `feature/phase-5-purchasing-disposal-depreciation`, pending owner review |
-| 6     | Reports, dashboards, notifications, jobs, hardening                                                   | Not started                                                                             |
+| Phase | Scope                                                                                                 | State                                                      |
+| ----- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 1     | Foundation, audit, auth, roles                                                                        | Merged, PR #1                                              |
+| 2     | Master data, assets, assignments, joiner/leaver/mover, audit screens                                  | Merged, PR #2                                              |
+| 3     | Requests, approvals, consumable stock                                                                 | Merged, PR #3                                              |
+| 4     | Licenses, maintenance, loans, request license/return lines, `GET /me/waiting`, approval-rules builder | Merged, PR #5 (PR #4 was the remote-seed fix, also merged) |
+| 5     | Purchasing, disposal, depreciation                                                                    | Merged, PR #8                                              |
+| 6     | Reports, dashboards, notifications, jobs, hardening                                                   | Phase 6A in progress                                       |
 
 ### Phase 5 implementation
 
 See the README for workflows and seed scenarios. Purchases, short closes, disposals and write-offs use the existing approval registry. A new purchase approval cycle appends steps after the closed chain. A write-off routes first to the holder’s manager, then to Finance. The purchasing and disposal modules use forward migrations and the existing asset, stock, license and audit services. The dashboard access cards have been removed. Phase 5 also links confirmed loan losses and repair loaners to their source records.
 
+### Phase 6A implementation
+
+The report catalogue, dashboard, named browser views, notification inbox and Finance snapshot commands are on `feature/phase-6-reports-operations`. See README for the reporting API and close process. Use the same branch for related work and commit each logical unit as it is completed, following the granular history of PR #5. Keep API, web, test and documentation changes easy to review.
+
 ### Known gaps and leftovers
 
-- **Phase 4 leftovers:** borrower acknowledgement of a loan (BR-044) not built; report-lost is a row action, not its own dialog (SCR-108); licenses CSV importer; department-spend report R31; USAGE_BASED licenses keep the monthly amount in `costPerSeat`.
+- **Phase 4 leftovers:** borrower acknowledgement of a loan (BR-044) not built; report-lost is a row action, not its own dialog (SCR-108); licenses CSV importer; USAGE_BASED licenses keep the monthly amount in `costPerSeat`.
 - **No scheduler:** jobs run only through `POST /jobs/<name>/run`. The cron runner belongs to Phase 6 (all 26 jobs of SRS 5.4 including `audit-purge`).
 - **Slow navigation:** the owner reported that moving between screens in the web app is slow. Cause **not investigated** (suspects: remote Neon latency from Pakistan, unbatched API calls per screen, no prefetch or caching, dev-mode compilation). Profile API timings per screen first; add indexes and batching, TanStack Query caching, and `next build` production checks. Treat as a Phase 6 performance item at the latest.
 - **Slow Neon seed:** see section 6.
@@ -131,7 +135,7 @@ See the README for workflows and seed scenarios. Purchases, short closes, dispos
 
 ### Remaining phases
 
-Phase 6: reports (including R31), dashboards, saved views, formula-safe CSV exports, notification inbox, the cron runner for all jobs, admin status page, demo reset and re-date, seed completion in full mode, performance check, accessibility pass, restore test, security tests, user guide per role, admin runbook, ERD, final README, deployment readiness checklist (SRS 9.6), UAT (8.2.7). Done means SRS 9.5 holds for the whole system.
+Phase 6 remaining work includes the cron runner for all jobs, admin status page, demo reset and re-date, seed completion in full mode, performance check, accessibility pass, restore test, security tests, user guide per role, admin runbook, ERD, final README, deployment readiness checklist (SRS 9.6), UAT (8.2.7). Done means SRS 9.5 holds for the whole system.
 
 ## 10. How to work
 
