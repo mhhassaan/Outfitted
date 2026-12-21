@@ -37,6 +37,7 @@ export const envSchema = z
     SCHEDULER_ENABLED: bool.default(true),
     ENABLE_DB_RESET: bool.optional(),
     BACKUP_DIR: optionalString,
+    DATABASE_VOLUME_DIR: optionalString,
 
     // Database (SRS 4.6.13). The retention jobs have their own restricted role.
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
@@ -118,6 +119,7 @@ export interface AppConfig {
   schedulerEnabled: boolean;
   enableDbReset: boolean;
   backupDir: string;
+  databaseVolumeDir?: string;
   port: number;
   logLevel: Env['LOG_LEVEL'];
   trustProxy: string | undefined;
@@ -151,6 +153,7 @@ export function buildConfig(env: Env): AppConfig {
     schedulerEnabled: env.SCHEDULER_ENABLED,
     enableDbReset: env.ENABLE_DB_RESET ?? env.NODE_ENV === 'demo',
     backupDir: resolve(env.BACKUP_DIR ?? '/backups'),
+    databaseVolumeDir: env.DATABASE_VOLUME_DIR ? resolve(env.DATABASE_VOLUME_DIR) : undefined,
     port: env.API_PORT,
     logLevel: env.LOG_LEVEL,
     trustProxy: env.TRUST_PROXY,

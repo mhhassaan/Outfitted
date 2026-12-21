@@ -63,12 +63,13 @@ export class Operations {
   }
   async status(p: Principal) {
     const now = this.clock.now();
-    const [jobs, ready, verification, lastBackupAt, uploadDiskFreeBytes, failedJobs7d] = await Promise.all([
+    const [jobs, ready, verification, lastBackupAt, uploadDiskFreeBytes, databaseDiskFreeBytes, failedJobs7d] = await Promise.all([
       this.list(p),
       this.health.readiness(),
       this.db.auditLog.findFirst({ where: { action: 'audit.verify' }, orderBy: { sequence: 'desc' }, select: { after: true, createdAt: true } }),
       latestBackupAt(this.config.backupDir).catch(() => null),
       attachmentFreeBytes(this.config.attachmentDir).catch(() => null),
+      this.config.databaseVolumeDir ? attachmentFreeBytes(this.config.databaseVolumeDir).catch(() => null) : null,
       this.db.jobRun.count({ where: { status: 'FAILED', startedAt: { gte: new Date(+now - 7 * 86400000), lte: now } } }),
     ]);
     const { migrations, auditChain } = ready.checks;
@@ -79,7 +80,7 @@ export class Operations {
       lastBackupAt,
       backupAgeHours: lastBackupAt ? Math.max(0, (+now - +lastBackupAt) / 3600000) : null,
       uploadDiskFreeBytes,
-      databaseDiskFreeBytes: null,
+      databaseDiskFreeBytes,
       auditChain: { ok: auditChain.ok && verified !== false, headSequence: auditChain.headSequence, verifiedAt: verification?.createdAt ?? null, verified },
       pendingMigrations: migrations.pending?.length ?? null,
       version: process.env.APP_VERSION ?? process.env.npm_package_version ?? '0.1.0',
