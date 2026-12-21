@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { JobDispatcher } from './jobs/dispatcher';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { APP_CONFIG, AppConfig } from './config/config.module';
@@ -14,6 +15,7 @@ async function bootstrap() {
   const config = app.get<AppConfig>(APP_CONFIG);
   if (config.isProduction) await assertNoDemoPasswords(app.get(PrismaService), app.get(PasswordService));
   await app.listen(config.port);
+  app.get(JobDispatcher).start();
 }
 bootstrap().catch((e) => {
   console.error(e);

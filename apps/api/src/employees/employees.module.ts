@@ -25,6 +25,6 @@ import { RequestsAdapter } from './requests.adapter';
   // UserPeopleController comes first so /users/contracts-ending is matched before /users/:id of the UsersModule.
   controllers: [UserPeopleController, EmployeesController, EmployeeEventsController, ClearanceController],
   providers: [HoldingsPort, RequestsAdapter, KitResolver, PeopleQueries, EmployeesService, EmployeeEventsService, DepartureService, ClearanceService, EmployeeLifecycleService],
-  exports: [DepartureService, EmployeeLifecycleService, EmployeeEventsService],
+  exports: [DepartureService, EmployeeLifecycleService, EmployeeEventsService, ClearanceService],
 })
 export class EmployeesModule {}

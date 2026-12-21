@@ -1,3 +1,5 @@
+import { JobsModule } from './jobs/jobs.module';
+import { DemoModule } from './demo/demo.module';
 import { Module } from '@nestjs/common';
 import { ClsModule } from 'nestjs-cls';
 import { ApprovalsModule } from './approvals/approvals.module';
@@ -69,6 +71,8 @@ import { NotificationsModule } from './notifications/notifications.module';
     DashboardModule,
     NotificationsModule,
     MeModule,
+    JobsModule,
+    DemoModule,
   ],
 })
 export class AppModule {}

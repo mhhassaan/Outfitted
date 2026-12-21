@@ -17,7 +17,7 @@ import { StockLocationsService } from './stock-locations.service';
 import { StockNotifier } from './stock-notifier.service';
 import { StockQueryService } from './stock-query.service';
 import { StockController, StockLocationsController } from './stock.controller';
-import { StockJobsController, StockReportsController } from './stock-reports.controller';
+import { StockReportsController } from './stock-reports.controller';
 
 /**
  * Consumable stock (SRS 3.8): locations, the ledger, issues, bulk issue, transfers, adjustments with approval, reversals,
@@ -29,7 +29,7 @@ import { StockJobsController, StockReportsController } from './stock-reports.con
  */
 @Module({
   imports: [MasterModule, ApprovalsModule],
-  controllers: [StockLocationsController, StockController, StockReportsController, StockJobsController],
+  controllers: [StockLocationsController, StockController, StockReportsController],
   providers: [
     CsvExportService,
     StockNotifier,
