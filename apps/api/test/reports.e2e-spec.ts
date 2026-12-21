@@ -4,12 +4,11 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuditService } from '../src/audit/audit.service';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { RbacSeedService } from '../src/rbac/rbac-seed.service';
 import { AssetReportsProvider } from '../src/reports/asset-reports.provider';
 import { ReportDefinition } from '../src/reports/report.types';
 import { ADMIN_PASSWORD, makeUser } from './auth-helpers';
 import { ownerClient } from './helpers';
-import { createRbacApp, Person, person } from './rbac-helpers';
+import { createRbacApp, freshRbacWorld, Person, person } from './rbac-helpers';
 
 const REPORTS = '/reports';
 
@@ -17,7 +16,7 @@ describe('reports catalogue, preview and downloads', () => {
   let app: INestApplication;
   let owner: PrismaClient;
   let manager: Person;
-  let it: Person;
+  let operator: Person;
   let hr: Person;
   let finance: Person;
   let executive: Person;
@@ -31,9 +30,9 @@ describe('reports catalogue, preview and downloads', () => {
   beforeAll(async () => {
     ({ app } = await createRbacApp());
     owner = ownerClient();
-    const { roleIds } = await app.get(RbacSeedService).seedReferenceData();
+    const roleIds = await freshRbacWorld(app);
     manager = await person(app, owner, roleIds, ['MANAGER'], 'Report Manager');
-    it = await person(app, owner, roleIds, ['IT_ASSET_MANAGER'], 'Report Asset Operator');
+    operator = await person(app, owner, roleIds, ['IT_ASSET_MANAGER'], 'Report Asset Operator');
     hr = await person(app, owner, roleIds, ['HR'], 'Report HR Operator');
     finance = await person(app, owner, roleIds, ['FINANCE'], 'Report Finance Operator');
     executive = await person(app, owner, roleIds, ['SUPER_ADMIN'], 'Report Executive');
@@ -55,8 +54,8 @@ describe('reports catalogue, preview and downloads', () => {
       ],
     });
     const [assigned, outside] = await owner.asset.findMany({ where: { itemModelId: model.id }, orderBy: { tag: 'asc' } });
-    await it.c.post(`/assets/${assigned.id}/assign`, { userId: directReportId, conditionOut: 'GOOD' }).expect(201);
-    await it.c.post(`/assets/${outside.id}/assign`, { userId: employee.user.id, conditionOut: 'GOOD' }).expect(201);
+    await operator.c.post(`/assets/${assigned.id}/assign`, { userId: directReportId, conditionOut: 'GOOD' }).expect(201);
+    await operator.c.post(`/assets/${outside.id}/assign`, { userId: employee.user.id, conditionOut: 'GOOD' }).expect(201);
     outsideName = employee.user.name;
   });
 
@@ -77,8 +76,8 @@ describe('reports catalogue, preview and downloads', () => {
     const financeCatalogue = (await finance.c.get(REPORTS).expect(200)).body.data as ReportDefinition[];
     expect(financeCatalogue.map(({ id }) => id)).toEqual(expect.arrayContaining(['book-value', 'disposals', 'purchase-spend', 'year-end-snapshot']));
     await manager.c.get(`${REPORTS}/book-value/rows`).expect(403);
-    await it.c.post(`${REPORTS}/purchase-spend/export`, {}).expect(403);
-    await it.c.get(`${REPORTS}/unknown/rows`).expect(404);
+    await operator.c.post(`${REPORTS}/purchase-spend/export`, {}).expect(403);
+    await operator.c.get(`${REPORTS}/unknown/rows`).expect(404);
   });
 
   it('opens every catalogue report for a Super Admin', async () => {
@@ -131,23 +130,23 @@ describe('reports catalogue, preview and downloads', () => {
 
   it('rejects malformed filters and exports over the row limit without logging a download', async () => {
     const url = `${REPORTS}/asset-register`;
-    await it.c.get(`${url}/rows?categoryId=${categoryId}&filter[categoryId]=${categoryId}`).expect(400);
-    await it.c.get(`${url}/rows?purchaseDateFrom=2025-02-29`).expect(400);
-    await it.c.get(`${url}/rows?pageSize=101`).expect(400);
-    await it.c.post(`${url}/export`, { filters: { unknown: 'value' } }).expect(400);
+    await operator.c.get(`${url}/rows?categoryId=${categoryId}&filter[categoryId]=${categoryId}`).expect(400);
+    await operator.c.get(`${url}/rows?purchaseDateFrom=2025-02-29`).expect(400);
+    await operator.c.get(`${url}/rows?pageSize=101`).expect(400);
+    await operator.c.post(`${url}/export`, { filters: { unknown: 'value' } }).expect(400);
     const provider = jest.spyOn(app.get(AssetReportsProvider), 'load').mockResolvedValueOnce({ rows: [], total: 50_001 });
     try {
-      await it.c.post(`${url}/export`, { filters: { categoryId } }).expect(400);
-      expect(provider).toHaveBeenCalledWith('asset-register', { categoryId }, expect.objectContaining({ userId: it.user.id }), 'ALL', 50_001, 0);
+      await operator.c.post(`${url}/export`, { filters: { categoryId } }).expect(400);
+      expect(provider).toHaveBeenCalledWith('asset-register', { categoryId }, expect.objectContaining({ userId: operator.user.id }), 'ALL', 50_001, 0);
     } finally {
       provider.mockRestore();
     }
-    expect(await owner.auditLog.count({ where: { action: 'export.csv', actorId: it.user.id } })).toBe(0);
+    expect(await owner.auditLog.count({ where: { action: 'export.csv', actorId: operator.user.id } })).toBe(0);
   });
 
   it('records sensitive report reads', async () => {
-    await it.c.get(`${REPORTS}/asset-register/rows?categoryId=${categoryId}`).expect(200);
-    expect(await owner.auditLog.findFirst({ where: { action: 'report.view.sensitive', actorId: it.user.id }, select: { after: true } })).toMatchObject({
+    await operator.c.get(`${REPORTS}/asset-register/rows?categoryId=${categoryId}`).expect(200);
+    expect(await owner.auditLog.findFirst({ where: { action: 'report.view.sensitive', actorId: operator.user.id }, select: { after: true } })).toMatchObject({
       after: { report: 'asset-register', filters: { categoryId } },
     });
   });
