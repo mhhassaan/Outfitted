@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { AuditService } from '../src/audit/audit.service';
+import { PeopleJobs } from '../src/jobs/people-jobs';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { World, buildWorld } from './requests-helpers';
 import { Person, auditActions } from './rbac-helpers';
@@ -155,6 +156,20 @@ describe('approvals: chain, delegation, escalation, executive decision, override
       const ok = await w.fin.c.post(`/approvals/${approvalId}/approve`, {});
       expect(ok.status).toBe(200);
       await w.lead.c.del(`/delegations/${(await owner.delegation.findFirstOrThrow({ where: { delegateId: w.fin.user.id } })).id}?reason=Single%20step%20handled`);
+    });
+
+    it('notifies both users when a future delegation opens and does not revoke it when the window ends', async () => {
+      const created = await w.lead.c.post('/delegations', { delegateId: w.cto.user.id, startsAt: day(1), endsAt: day(3) });
+      expect(created.status).toBe(201);
+      const id = created.body.id as string;
+      const notices = () => owner.notification.findMany({ where: { type: 'DELEGATION_STARTED', entityId: id } });
+      const jobs = app.get(PeopleJobs);
+      expect(await notices()).toHaveLength(0);
+      for (const offset of [1, 1, 3]) {
+        expect((await jobs.run('delegation-window', { trigger: 'SCHEDULE', asOf: day(offset).slice(0, 10) })).status).toBe('SUCCESS');
+      }
+      expect((await notices()).map((n) => n.userId).sort()).toEqual([w.lead.user.id, w.cto.user.id].sort());
+      expect((await owner.delegation.findUniqueOrThrow({ where: { id } })).revokedAt).toBeNull();
     });
   });
 

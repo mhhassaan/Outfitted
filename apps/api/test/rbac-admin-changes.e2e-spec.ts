@@ -232,6 +232,7 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
       expect(a).toMatchObject({ entity_id: id, actor_type: 'SYSTEM_JOB', job_name: 'admin-change-expiry' });
       expect(a.after).toMatchObject({ status: 'EXPIRED', expired: true });
       expect((await sa1.c.post(`/admin-changes/${id}/reject`, { reason: REASON })).status).toBe(409);
+      expect(await owner.notification.count({ where: { userId: su1.user.id, dedupeKey: `ACCOUNT_SECURITY:admin-change-expired:${id}` } })).toBe(1);
       // a fresh proposal is possible again
       expect((await grant(su1, t, 'SYSTEM_ADMIN')).status).toBe(201);
     });

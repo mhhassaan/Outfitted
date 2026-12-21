@@ -4,6 +4,7 @@ import { AuditService } from '../src/audit/audit.service';
 import { ClockService } from '../src/common/clock.service';
 import { EmployeeLifecycleService } from '../src/employees/employee-lifecycle.service';
 import { localDate } from '../src/employees/people-permissions';
+import { PeopleJobs } from '../src/jobs/people-jobs';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ADMIN_PASSWORD, FixtureUser, loginAs, makeUser } from './auth-helpers';
 import { catalogue, floorAndDesks, giveAsset, giveSeat, requestTypes } from './people-fixtures';
@@ -189,6 +190,64 @@ describe('people: directory, joiner, leaver, mover, clearance, audit views (inte
       expect(row.holdingsCount).toBe(0);
       const far = await hr.c.get('/users/contracts-ending?days=5');
       expect(far.body.items.find((x: { id: string }) => x.id === c.id)).toBeUndefined();
+    });
+
+    it('alerts HR and the manager once per contract date and cancels an unstarted automatic leaver on extension', async () => {
+      const contractor = await makeUser(owner, roles, { name: 'Contract Jobs', managerId: mgr.user.id });
+      const contractEndsAt = ymd(17);
+      await owner.user.update({
+        where: { id: contractor.id },
+        data: { employmentType: 'CONTRACTOR', contractEndsAt: new Date(`${contractEndsAt}T00:00:00Z`) },
+      });
+      const jobs = app.get(PeopleJobs);
+      const notices = () => owner.notification.findMany({ where: { type: 'CONTRACT_ENDING', entityId: contractor.id } });
+      const leavers = () => owner.employeeEvent.findMany({ where: { type: 'LEAVER', userId: contractor.id } });
+
+      expect((await jobs.run('contract-expiry', { trigger: 'SCHEDULE', asOf: ymd(2) })).status).toBe('SUCCESS');
+      expect(await notices()).toHaveLength(0);
+      for (const day of [3, 3, 4]) {
+        expect((await jobs.run('contract-expiry', { trigger: 'SCHEDULE', asOf: ymd(day) })).status).toBe('SUCCESS');
+      }
+      expect((await notices()).map((n) => n.userId).sort()).toEqual([hr.user.id, mgr.user.id].sort());
+      expect((await notices()).every((n) => n.dedupeKey === `CONTRACT_ENDING:${contractor.id}:${contractEndsAt}`)).toBe(true);
+      expect((await jobs.run('employee-events', { trigger: 'SCHEDULE', asOf: contractEndsAt })).status).toBe('SUCCESS');
+      expect(await leavers()).toHaveLength(0);
+      for (let repeat = 0; repeat < 2; repeat++) {
+        expect((await jobs.run('contract-expiry', { trigger: 'SCHEDULE', asOf: contractEndsAt })).status).toBe('SUCCESS');
+      }
+      expect(await leavers()).toEqual([expect.objectContaining({ status: 'PLANNED', createdById: null, effectiveDate: new Date(`${contractEndsAt}T00:00:00Z`) })]);
+      expect((await owner.user.findUniqueOrThrow({ where: { id: contractor.id } })).status).toBe('NOTICE');
+
+      const extended = await hr.c.patch(`/users/${contractor.id}`, { contractEndsAt: ymd(35), reason: 'Project extended for another phase' });
+      expect(extended.status).toBe(200);
+      expect(await leavers()).toEqual([expect.objectContaining({ status: 'CANCELLED' })]);
+      expect(await owner.user.findUniqueOrThrow({ where: { id: contractor.id } })).toMatchObject({ status: 'ACTIVE', leftAt: null, contractAlertSentAt: null });
+      expect((await jobs.run('contract-expiry', { trigger: 'SCHEDULE', asOf: ymd(21) })).status).toBe('SUCCESS');
+      expect(await notices()).toHaveLength(4);
+    });
+
+    it('reminds IT, Admin and HR at each clearance stage without duplicates', async () => {
+      const leaver = await makeUser(owner, roles, { name: 'Clearance Jobs' });
+      await giveAsset(owner, { tag: 'OFT-LAP-90999', modelId: cat.laptop.id, userId: leaver.id, byId: itm.user.id });
+      let friday = 7;
+      while (new Date(`${ymd(friday)}T00:00:00Z`).getUTCDay() !== 5) friday += 1;
+      const created = await hr.c.post('/employee-events', { type: 'LEAVER', userId: leaver.id, effectiveDate: ymd(friday) });
+      expect(created.status).toBe(201);
+      const id = created.body.id as string;
+      const jobs = app.get(PeopleJobs);
+      const reminders = () =>
+        owner.notification.findMany({
+          where: { type: 'CLEARANCE_PENDING', entityId: id, dedupeKey: { startsWith: `CLEARANCE_PENDING:${id}:` } },
+        });
+      expect((await jobs.run('clearance-reminders', { trigger: 'SCHEDULE', asOf: ymd(friday - 6) })).status).toBe('SKIPPED');
+      expect(await reminders()).toHaveLength(0);
+      for (const offset of [friday - 7, friday - 7, friday - 2, friday - 1, friday]) {
+        expect((await jobs.run('clearance-reminders', { trigger: 'SCHEDULE', asOf: ymd(offset) })).status).toBe('SUCCESS');
+      }
+      const rows = await reminders();
+      expect(rows).toHaveLength(9);
+      expect([...new Set(rows.map((n) => n.userId))].sort()).toEqual([itm.user.id, adm.user.id, hr.user.id].sort());
+      expect(new Set(rows.map((n) => n.dedupeKey)).size).toBe(3);
     });
 
     it('bulk department change is all or nothing, one audit row per user, needs a reason and employees.manage', async () => {
