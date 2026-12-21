@@ -34,7 +34,7 @@ export const MENU: readonly MenuDefinition[] = [
   { key: 'notifications', label: 'Notifications', path: '/notifications', needs: null },
   { key: 'audit', label: 'Audit log', path: '/audit', needs: ['audit.read', 'audit.read.financial'] },
   { key: 'settings', label: 'Settings', path: '/settings', needs: ['settings.manage', 'settings.read', 'users.manage', 'roles.manage', 'catalogue.manage', 'vendors.manage'] },
-  { key: 'system', label: 'System status', path: '/system', needs: ['settings.read', 'jobs.run'] },
+  { key: 'system', label: 'System status', path: '/settings/status', needs: ['settings.read'] },
 ];
 
 export function menuFor(permissions: ReadonlySet<string>): { key: string; label: string; path: string; dynamic?: boolean }[] {

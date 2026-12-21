@@ -307,7 +307,7 @@ RESET=$REPO_ROOT/apps/api/db/reset.sql
 reset_as() { # reset_as <role> <environment>
   psql "$(libpq_url "$(conn "$1")")" -X -qAt -v ON_ERROR_STOP=1 -c "SET ims.environment = '$2'" -f "$RESET" 2>&1; }
 if out="$(reset_as owner production)"; then note bad "reset must refuse in production" "$out"; elif grep -q 'forbidden outside' <<<"$out"; then note ok "reset refuses ims.environment=production"; else note bad "reset refuses production" "$out"; fi
-if out="$(run owner "BEGIN; $(cat "$RESET" | sed '1,/^BEGIN;/d' | sed '$d')" 2>&1)"; then note bad "reset without ims.environment must refuse" "$out"; elif grep -q 'forbidden outside' <<<"$out"; then note ok "reset refuses when ims.environment is not set"; else note bad "reset without environment" "$out"; fi
+if out="$(run owner "$(cat "$RESET")" 2>&1)"; then note bad "reset without ims.environment must refuse" "$out"; elif grep -q 'forbidden outside' <<<"$out"; then note ok "reset refuses when ims.environment is not set"; else note bad "reset without environment" "$out"; fi
 if out="$(reset_as app development)"; then note bad "reset as ims_app must fail" "$out"; elif grep -Eq 'permission denied|must run as' <<<"$out"; then note ok "reset as ims_app is refused"; else note bad "reset as ims_app" "$out"; fi
 if out="$(reset_as ret development)"; then note bad "reset as ims_retention must fail" "$out"; elif grep -Eq 'permission denied|must run as' <<<"$out"; then note ok "reset as ims_retention is refused"; else note bad "reset as ims_retention" "$out"; fi
 eq "audit rows exist before the reset" owner "SELECT count(*) > 0 FROM audit_logs" "t"

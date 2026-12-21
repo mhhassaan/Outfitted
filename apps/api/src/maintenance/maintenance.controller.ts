@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiOperation, ApiPropertyOptional, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { IsOptional, IsString, Matches } from 'class-validator';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+
 import { AuditAction } from '../audit/audit-actions';
 import { Audited } from '../audit/audited.decorator';
 import { CurrentPrincipal } from '../auth/current-principal.decorator';
@@ -8,7 +8,7 @@ import { ApiErrorResponses } from '../common/api-docs';
 import { Principal, RequirePermission } from '../common/permissions';
 import { ReportLossBody } from '../disposals/disposals.dto';
 import { flatQuery } from '../assets/flat-query';
-import { MaintenanceJobsService } from './maintenance-jobs.service';
+
 import { MaintPerm } from './maintenance-permissions';
 import {
   CancelTicketBody,
@@ -219,37 +219,5 @@ export class MaintenanceSchedulesController {
   @ApiErrorResponses(400, 401, 403, 404)
   update(@Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateScheduleBody) {
     return this.schedules.update(id, body);
-  }
-}
-
-class RunBody {
-  @ApiPropertyOptional({ example: '2026-12-01', description: 'Business day to run for (Asia/Karachi). Defaults to today.' }) @IsOptional() @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) asOf?: string;
-}
-
-/** On demand runs of the maintenance jobs (SRS 5.4). */
-@ApiTags('jobs')
-@ApiCookieAuth()
-@Controller('jobs')
-export class MaintenanceJobsController {
-  constructor(private readonly jobs: MaintenanceJobsService) {}
-
-  @Post('maintenance-schedules/run')
-  @HttpCode(200)
-  @RequirePermission(MaintPerm.JOBS_RUN)
-  @Audited(AuditAction.JOB_RUN)
-  @ApiOperation({ summary: 'Raise PREVENTIVE tickets for schedules within their lead days and move the due date on (idempotent)' })
-  @ApiErrorResponses(400, 401, 403)
-  schedules(@Body() body: RunBody, @CurrentPrincipal() p: Principal) {
-    return this.jobs.runSchedules({ trigger: 'MANUAL', userId: p.userId, asOf: body.asOf });
-  }
-
-  @Post('ticket-auto-close/run')
-  @HttpCode(200)
-  @RequirePermission(MaintPerm.JOBS_RUN)
-  @Audited(AuditAction.JOB_RUN)
-  @ApiOperation({ summary: 'Close tickets RESOLVED for ticket.autoCloseDays with no reopen (ticket.autoclose)' })
-  @ApiErrorResponses(400, 401, 403)
-  autoClose(@Body() body: RunBody, @CurrentPrincipal() p: Principal) {
-    return this.jobs.runAutoClose({ trigger: 'MANUAL', userId: p.userId, asOf: body.asOf });
   }
 }

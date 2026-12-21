@@ -5,7 +5,6 @@ import { LoanJobsService } from './loan-jobs.service';
 import { LoanNotifier } from './loan-notifier';
 import { LoanReservationsService } from './loan-reservations.service';
 import { LoanRulesService } from './loan-rules.service';
-import { LoanJobsController } from './loans-jobs.controller';
 import { LoanReservationsController, LoansController } from './loans.controller';
 import { LoansService } from './loans.service';
 
@@ -18,7 +17,7 @@ import { LoansService } from './loans.service';
  */
 @Module({
   imports: [AssetsModule, DisposalsModule],
-  controllers: [LoansController, LoanReservationsController, LoanJobsController],
+  controllers: [LoansController, LoanReservationsController],
   providers: [LoanNotifier, LoanRulesService, LoanReservationsService, LoansService, LoanJobsService],
   exports: [LoansService, LoanReservationsService, LoanJobsService, LoanRulesService],
 })

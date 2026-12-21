@@ -18,6 +18,7 @@ import { RequestContext } from '../common/request-context.service';
 import { APP_CONFIG, AppConfig } from '../config';
 import { PrismaService } from '../prisma/prisma.service';
 import { DepartureService } from '../employees/departure.service';
+import { EmployeeEventsService } from '../employees/employee-events.service';
 import { SettingsService } from '../settings/settings.service';
 import { AdminGuardRails } from './admin-guard-rails.service';
 import { PendingAdminChangeService } from './pending-admin-change.service';
@@ -61,6 +62,7 @@ export class UsersService {
     private readonly rails: AdminGuardRails,
     private readonly pending: PendingAdminChangeService,
     private readonly departure: DepartureService,
+    private readonly events: EmployeeEventsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -262,6 +264,16 @@ export class UsersService {
 
     const updated = await this.prisma.runInTx(async () => {
       const db = this.prisma.client;
+      if (touched.has('contractEndsAt')) {
+        await db.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
+        if (ends) {
+          const automatic = await db.employeeEvent.findFirst({
+            where: { userId: id, type: 'LEAVER', status: 'PLANNED', createdById: null, effectiveDate: { lt: toDate(ends) as Date } },
+            select: { id: true },
+          });
+          if (automatic) await this.events.cancel(automatic.id, dto.reason as string, principal);
+        }
+      }
       if (roleChange) {
         data.tokenVersion = { increment: 1 }; // role change forces a token refresh (data dictionary: tokenVersion)
         if (roleChange.remove.length) await db.userRole.deleteMany({ where: { userId: id, roleId: { in: roleChange.remove.map((r) => r.id) } } });

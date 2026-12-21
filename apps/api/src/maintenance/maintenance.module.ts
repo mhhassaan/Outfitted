@@ -5,7 +5,7 @@ import { AssetsModule } from '../assets/assets.module';
 import { MasterModule } from '../master/master.module';
 import { MaintenanceNotifier } from './maintenance-notifier.service';
 import { MaintenanceJobsService } from './maintenance-jobs.service';
-import { MaintenanceJobsController, MaintenanceSchedulesController, TicketsController } from './maintenance.controller';
+import { MaintenanceSchedulesController, TicketsController } from './maintenance.controller';
 import { SchedulesService } from './schedules.service';
 import { TicketAssetService } from './ticket-asset.service';
 import { TicketAttachmentOwner } from './ticket-attachment-owner';
@@ -18,7 +18,7 @@ import { TicketsService } from './tickets.service';
  */
 @Module({
   imports: [AssetsModule, MasterModule, LoansModule, DisposalsModule],
-  controllers: [TicketsController, MaintenanceSchedulesController, MaintenanceJobsController],
+  controllers: [TicketsController, MaintenanceSchedulesController],
   providers: [MaintenanceNotifier, TicketAssetService, TicketsQueryService, TicketsService, SchedulesService, MaintenanceJobsService, TicketAttachmentOwner],
   exports: [TicketsService, TicketsQueryService, SchedulesService, MaintenanceJobsService],
 })

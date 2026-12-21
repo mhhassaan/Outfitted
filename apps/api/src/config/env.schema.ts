@@ -34,8 +34,12 @@ export const envSchema = z
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(600), // per client IP across the whole API, 0 = off; sign-in has its own stricter throttle
     DEMO_MODE: bool.default(false),
     SEED_MODE: z.enum(['small', 'full', 'none']).optional(),
+    SCHEDULER_ENABLED: bool.default(true),
+    ENABLE_DB_RESET: bool.optional(),
+    BACKUP_DIR: optionalString,
+    DATABASE_VOLUME_DIR: optionalString,
 
-    // Database (SRS 4.6.13). The app only ever needs DATABASE_URL (ims_app).
+    // Database (SRS 4.6.13). The retention jobs have their own restricted role.
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     DATABASE_OWNER_URL: optionalString,
     DATABASE_RETENTION_URL: optionalString,
@@ -43,6 +47,7 @@ export const envSchema = z
     // Audit chain key, held outside the database (FR-AUD-020).
     AUDIT_HMAC_KEY: z.string().min(8, 'AUDIT_HMAC_KEY must be at least 8 characters'),
     AUDIT_ANCHOR_PATH: optionalString,
+    AUDIT_ARCHIVE_DIR: optionalString,
 
     // Tokens and cookies (NFR-SEC-03, NFR-SEC-04).
     JWT_SECRET: z.string().min(8, 'JWT_SECRET must be at least 8 characters'),
@@ -111,6 +116,10 @@ export interface AppConfig {
   /** development, test or demo: the environments where seed reset, time travel and Swagger Origin are allowed. */
   isNonProduction: boolean;
   demoMode: boolean;
+  schedulerEnabled: boolean;
+  enableDbReset: boolean;
+  backupDir: string;
+  databaseVolumeDir?: string;
   port: number;
   logLevel: Env['LOG_LEVEL'];
   trustProxy: string | undefined;
@@ -118,8 +127,10 @@ export interface AppConfig {
   apiPublicOrigin: string | undefined;
   databaseUrl: string;
   databaseOwnerUrl: string | undefined;
+  databaseRetentionUrl: string | undefined;
   auditHmacKey: string;
   auditAnchorPath: string | undefined;
+  auditArchiveDir: string | undefined;
   jwt: { secret: string; accessTtlSeconds: number; refreshTtlDays: number };
   cookie: { secret: string | undefined; domain: string | undefined; secure: boolean; sameSite: 'lax' | 'strict' };
   /** Configured Origin allowlist (CORS and the state-changing Origin check). */
@@ -139,6 +150,10 @@ export function buildConfig(env: Env): AppConfig {
     isProduction,
     isNonProduction: !isProduction,
     demoMode: env.DEMO_MODE,
+    schedulerEnabled: env.SCHEDULER_ENABLED,
+    enableDbReset: env.ENABLE_DB_RESET ?? env.NODE_ENV === 'demo',
+    backupDir: resolve(env.BACKUP_DIR ?? '/backups'),
+    databaseVolumeDir: env.DATABASE_VOLUME_DIR ? resolve(env.DATABASE_VOLUME_DIR) : undefined,
     port: env.API_PORT,
     logLevel: env.LOG_LEVEL,
     trustProxy: env.TRUST_PROXY,
@@ -146,8 +161,10 @@ export function buildConfig(env: Env): AppConfig {
     apiPublicOrigin: env.API_PUBLIC_ORIGIN?.replace(/\/+$/, ''),
     databaseUrl: env.DATABASE_URL,
     databaseOwnerUrl: env.DATABASE_OWNER_URL,
+    databaseRetentionUrl: env.DATABASE_RETENTION_URL,
     auditHmacKey: env.AUDIT_HMAC_KEY,
     auditAnchorPath: env.AUDIT_ANCHOR_PATH,
+    auditArchiveDir: env.AUDIT_ARCHIVE_DIR && resolve(env.AUDIT_ARCHIVE_DIR),
     jwt: { secret: env.JWT_SECRET, accessTtlSeconds: env.JWT_ACCESS_TTL_SECONDS, refreshTtlDays: env.JWT_REFRESH_TTL_DAYS },
     cookie: {
       secret: env.COOKIE_SECRET,

@@ -33,6 +33,7 @@ export function rng(seed: number): () => number {
 
 const isoDate = (d: Date): string => d.toISOString().slice(0, 10);
 const addDays = (d: Date, n: number): Date => new Date(d.getTime() + n * 86_400_000);
+const ROSTER_BASELINE = Date.UTC(2026, 11, 17);
 
 /**
  * The whole user plan of a mode in creation order (managers before the people they manage): the 15 named demo
@@ -57,7 +58,8 @@ export function planUsers(mode: SeedMode, runDate: Date): PlannedUser[] {
       return { name: `${first} ${last}`, email };
     }
   };
-  const joined = () => isoDate(new Date(Date.UTC(2022, 5, 1) + Math.floor(rand() * 1580) * 86_400_000));
+  const shiftJoinedDate = (date: number) => isoDate(new Date(runDate.getTime() + (date - ROSTER_BASELINE)));
+  const joined = () => shiftJoinedDate(Date.UTC(2022, 5, 1) + Math.floor(rand() * 1580) * 86_400_000);
   const headKey = (dept: string) => {
     const demo = DEMO_USERS.find((u) => u.dept === dept && u.head);
     return demo ? demo.key : `head.${dept}`;
@@ -72,7 +74,7 @@ export function planUsers(mode: SeedMode, runDate: Date): PlannedUser[] {
       dept: u.dept,
       roles: u.roles,
       jobTitle: u.jobTitle,
-      joinedAt: u.joinedAt,
+      joinedAt: shiftJoinedDate(Date.parse(u.joinedAt)),
       phone: phone(),
       manager: u.manager === null ? null : u.manager.startsWith('head:') ? headKey(u.manager.slice(5)) : u.manager,
       employmentType: 'EMPLOYEE',

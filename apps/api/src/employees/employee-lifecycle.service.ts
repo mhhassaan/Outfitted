@@ -7,9 +7,11 @@ import { TokenService } from '../auth/token.service';
 import { ClockService } from '../common/clock.service';
 import { RequestContext } from '../common/request-context.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { EmployeeEventsService } from './employee-events.service';
+import { HoldingsPort } from './holdings.port';
 import { PeopleQueries, countBlocking } from './people-queries';
-import { dateOnly, toDate } from './people-permissions';
+import { OPEN_EVENT_STATUSES, ROLE_HR, addDays, dateOnly, toDate } from './people-permissions';
 
 export interface DailyReport {
   today: string;
@@ -18,7 +20,6 @@ export interface DailyReport {
   leaversInProgress: number;
   completed: number;
   deactivated: number;
-  contractLeavers: number;
   failures: { eventId?: string; userId?: string; message: string }[];
 }
 
@@ -44,6 +45,8 @@ export class EmployeeLifecycleService {
     private readonly people: PeopleQueries,
     private readonly tokens: TokenService,
     private readonly cache: PermissionCacheService,
+    private readonly settings: SettingsService,
+    private readonly holdings: HoldingsPort,
   ) {}
 
   private get db() {
@@ -62,12 +65,12 @@ export class EmployeeLifecycleService {
   /** The whole daily run. `asOf` is for tests and time travel. */
   async runDaily(asOf?: Date): Promise<DailyReport> {
     const at = asOf ?? this.clock.now();
-    return this.clock.runAt(at, () => this.runAsJob(() => this.dailyInner()));
+    return this.clock.runAt(at, () => this.runAsJob(() => this.applyDueEvents()));
   }
 
-  private async dailyInner(): Promise<DailyReport> {
+  async applyDueEvents(): Promise<DailyReport> {
     const today = await this.events.today();
-    const report: DailyReport = { today, moversApplied: 0, joinersStarted: 0, leaversInProgress: 0, completed: 0, deactivated: 0, contractLeavers: 0, failures: [] };
+    const report: DailyReport = { today, moversApplied: 0, joinersStarted: 0, leaversInProgress: 0, completed: 0, deactivated: 0, failures: [] };
     const guard = async (ref: { eventId?: string; userId?: string }, fn: () => Promise<void>) => {
       try {
         await fn();
@@ -76,8 +79,6 @@ export class EmployeeLifecycleService {
         report.failures.push({ ...ref, message: (e as Error).message });
       }
     };
-
-    report.contractLeavers = (await this.expireContracts(today, report)).length;
 
     for (const e of await this.events.dueEvents(today)) {
       await guard({ eventId: e.id }, async () => {
@@ -88,7 +89,7 @@ export class EmployeeLifecycleService {
           await this.startJoiner(e.id);
           report.joinersStarted += 1;
         } else {
-          if (await this.startLeaver(e.id)) report.leaversInProgress += 1;
+          if (await this.startLeaver(e.id, e.userId)) report.leaversInProgress += 1;
         }
       });
     }
@@ -122,8 +123,9 @@ export class EmployeeLifecycleService {
   }
 
   /** LEAVER PLANNED -> IN_PROGRESS on the last working day, only while clearance is still open. */
-  private async startLeaver(eventId: string): Promise<boolean> {
+  private async startLeaver(eventId: string, userId: string): Promise<boolean> {
     return this.prisma.runInTx(async () => {
+      await this.db.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
       const e = await this.db.employeeEvent.findUniqueOrThrow({ where: { id: eventId } });
       if (e.status !== 'PLANNED') return false;
       await this.db.employeeEvent.update({ where: { id: eventId }, data: { status: 'IN_PROGRESS', appliedAt: this.clock.now() } });
@@ -146,6 +148,7 @@ export class EmployeeLifecycleService {
   async setInactive(userId: string): Promise<boolean> {
     const today = await this.events.today();
     const changed = await this.prisma.runInTx(async () => {
+      await this.db.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
       const user = await this.db.user.findUnique({ where: { id: userId } });
       if (!user || user.status !== 'NOTICE' || !user.leftAt || dateOnly(user.leftAt)! >= today) return null;
       const cleared = await this.db.employeeEvent.findFirst({ where: { userId, type: 'LEAVER', status: 'COMPLETED' }, select: { id: true } });
@@ -168,30 +171,65 @@ export class EmployeeLifecycleService {
     return true;
   }
 
-  /** Contract end reached (FR-AUTH-034): opens a LEAVER event with the contract end as last working day when none is open. */
-  async expireContracts(today: string, report?: DailyReport): Promise<string[]> {
+  /** FR-AUTH-034: notify within the configured threshold and open due contract leavers. */
+  async checkContracts(asOf: string) {
+    const today = toDate(asOf) as Date;
+    const [alertDays, hr] = await Promise.all([this.settings.get<number>('contract.alertDays'), this.people.userIdsWithRoles([ROLE_HR])]);
+    const threshold = addDays(today, alertDays);
     const users = await this.db.user.findMany({
       where: {
         employmentType: { not: 'EMPLOYEE' },
-        status: 'ACTIVE',
-        contractEndsAt: { not: null, lte: toDate(today) as Date },
-        employeeEventsByUser: { none: { type: 'LEAVER', status: { in: ['PLANNED', 'IN_PROGRESS'] } } },
+        OR: [
+          { status: 'ACTIVE', contractEndsAt: { lte: today }, employeeEventsByUser: { none: { type: 'LEAVER', status: { in: [...OPEN_EVENT_STATUSES] } } } },
+          { status: { not: 'INACTIVE' }, contractEndsAt: { gt: today, lte: threshold }, contractAlertSentAt: null },
+        ],
       },
-      select: { id: true, contractEndsAt: true },
+      select: { id: true },
     });
-    const created: string[] = [];
-    for (const u of users) {
+    const report = { processed: users.length, alerts: 0, leavers: 0, skipped: 0, failures: [] as NonNullable<DailyReport['failures']> };
+    for (const { id } of users) {
       try {
-        await this.prisma.runInTx(async () => {
-          const ev = await this.events.openLeaver(u.id, dateOnly(u.contractEndsAt) as string, { createdById: null, note: 'Contract end reached', jobCreated: true });
-          await this.audit.record({ action: AuditAction.EMPLOYEE_CONTRACT_EXPIRE, entityType: 'user', entityId: u.id, after: { eventId: ev.id, contractEndsAt: dateOnly(u.contractEndsAt) } });
-          created.push(ev.id);
+        const result = await this.prisma.runInTx(async () => {
+          await this.db.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
+          const user = await this.db.user.findUnique({ where: { id }, include: { manager: { select: { id: true, status: true } } } });
+          if (!user?.contractEndsAt || user.status === 'INACTIVE' || user.employmentType === 'EMPLOYEE') return null;
+          const end = dateOnly(user.contractEndsAt) as string;
+          if (user.contractEndsAt <= today) {
+            if (user.status !== 'ACTIVE') return null;
+            const open = await this.db.employeeEvent.count({ where: { userId: id, type: 'LEAVER', status: { in: [...OPEN_EVENT_STATUSES] } } });
+            if (open) return null;
+            const event = await this.events.openLeaver(id, end, { createdById: null, note: 'Contract end reached', jobCreated: true });
+            await this.audit.record({ action: AuditAction.EMPLOYEE_CONTRACT_EXPIRE, entityType: 'user', entityId: id, after: { eventId: event.id, contractEndsAt: end } });
+            return { alerts: 0, leavers: 1 };
+          }
+          if (user.contractEndsAt > threshold || user.contractAlertSentAt) return null;
+          const recipients = [...hr];
+          if (user.manager && user.manager.status !== 'INACTIVE') recipients.push(user.manager.id);
+          if (!recipients.length) return null;
+          const count = await this.holdings.countOpenHoldings(id);
+          const alerts = await this.people.notify(
+            recipients,
+            'CONTRACT_ENDING',
+            'Contract ending',
+            `${user.name} (${user.employmentType}) contract ends on ${end}. ${count} item(s) held.`,
+            `${id}:${end}`,
+            `/employees/${id}`,
+            { type: 'user', id },
+          );
+          await this.db.user.update({ where: { id }, data: { contractAlertSentAt: this.clock.now() } });
+          return { alerts, leavers: 0 };
         });
+        if (result) {
+          report.alerts += result.alerts;
+          report.leavers += result.leavers;
+        } else {
+          report.skipped += 1;
+        }
       } catch (e) {
-        report?.failures.push({ userId: u.id, message: (e as Error).message });
+        report.failures.push({ userId: id, message: (e as Error).message });
       }
     }
-    return created;
+    return report;
   }
 
   /** True while a user still has open departure items: used by tests and by the clearance. */

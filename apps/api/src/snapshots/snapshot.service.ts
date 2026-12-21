@@ -30,7 +30,7 @@ export class SnapshotService {
     private readonly audit: AuditService,
   ) {}
   run(annual: boolean, opts: JobOptions & { userId: string }) {
-    return this.jobs.run(annual ? 'year-end-snapshot' : 'monthly-depreciation', opts, async (day) => {
+    return this.jobs.run(annual ? 'year-end-snapshot' : 'monthly-depreciation', opts.trigger === 'SCHEDULE' ? { ...opts, userId: null } : opts, async (day) => {
       const db = this.prisma.client;
       const { monthEnd, yearEnd, start, isMonthEnd, isYearEnd } = snapshotPeriod(day);
       const skip = (reason: string) => ({ processed: 0, created: 0, skipped: 1, skip: reason });

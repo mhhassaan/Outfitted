@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ClearanceLine, Prisma, ReturnLineStatus } from '@prisma/client';
+import { isWorkingDay, workingDaysBetween } from '../approvals/working-days';
 import { AuditAction } from '../audit/audit-actions';
 import { AuditService } from '../audit/audit.service';
 import { requireScope, scopeWhere } from '../auth/scope';
@@ -14,7 +15,7 @@ import { EmployeeEventsService, EventView, eventView } from './employee-events.s
 import { EmployeeLifecycleService } from './employee-lifecycle.service';
 import { ListClearancesQuery, PatchClearanceLineBody, SignoffBody } from './employees.dto';
 import { HoldingsPort } from './holdings.port';
-import { OPEN_EVENT_STATUSES, PeoplePerm, ROLE_ADMIN, ROLE_HR, ROLE_IT, ROLE_SYSTEM_ADMIN, dateOnly } from './people-permissions';
+import { OPEN_EVENT_STATUSES, PeoplePerm, ROLE_ADMIN, ROLE_HR, ROLE_IT, ROLE_SYSTEM_ADMIN, dateOnly, toDate } from './people-permissions';
 import { PeopleQueries } from './people-queries';
 import { RequestsAdapter } from './requests.adapter';
 
@@ -49,6 +50,55 @@ export class ClearanceService {
 
   private get db() {
     return this.prisma.client;
+  }
+
+  /** BR-063: notify on the configured lead day and the last two working days. */
+  async sendReminders(asOf: string) {
+    const [weekend, holidays, leadDays] = await Promise.all([
+      this.settings.get<string[]>('calendar.weekend'),
+      this.settings.get<string[]>('calendar.holidays'),
+      this.settings.get<number>('clearance.reminderDaysBefore'),
+    ]);
+    const calendar = { weekend, holidays };
+    if (!isWorkingDay(asOf, calendar)) return { processed: 0, created: 0, skipped: 0, skip: 'not a working day' };
+    const today = toDate(asOf) as Date;
+    const rows = await this.db.employeeEvent.findMany({
+      where: {
+        type: 'LEAVER',
+        status: { in: [...OPEN_EVENT_STATUSES] },
+        effectiveDate: { gte: today },
+        clearanceLinesByEmployeeEvent: { some: { status: { in: BLOCKING_LINE_STATUSES } } },
+      },
+      select: {
+        id: true,
+        effectiveDate: true,
+        user: { select: { name: true } },
+        _count: { select: { clearanceLinesByEmployeeEvent: { where: { status: { in: BLOCKING_LINE_STATUSES } } } } },
+      },
+    });
+    const recipients = await this.people.userIdsWithRoles([ROLE_IT, ROLE_ADMIN, ROLE_HR]);
+    let created = 0;
+    let skipped = 0;
+    for (const row of rows) {
+      const remaining = workingDaysBetween(today, row.effectiveDate, calendar);
+      if (remaining > 1 && remaining !== leadDays) {
+        skipped += 1;
+        continue;
+      }
+      const stage = remaining <= 1 ? `final-${remaining}` : 'advance';
+      const count = await this.people.notify(
+        recipients,
+        'CLEARANCE_PENDING',
+        'Clearance reminder',
+        `${row.user.name} leaves on ${dateOnly(row.effectiveDate)}. ${row._count.clearanceLinesByEmployeeEvent} line(s) still open.`,
+        `${row.id}:${stage}`,
+        `/clearances/${row.id}`,
+        { type: 'employee_event', id: row.id },
+      );
+      created += count;
+      if (!count) skipped += 1;
+    }
+    return { processed: rows.length, created, skipped };
   }
 
   // ---- read -------------------------------------------------------------------------------------------------------------

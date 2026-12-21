@@ -38,6 +38,11 @@ export function LoginForm() {
             Your session ended. Sign in again to continue.
           </p>
         )}
+        {params.get('reason') === 'demo-reset' && (
+          <p role="status" className="mb-3 rounded-control bg-info-bg p-2 text-[13px] text-info-fg">
+            Demo data was reset. Sign in again to continue.
+          </p>
+        )}
         <Form
           form={form}
           guardUnsaved={false}

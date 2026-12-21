@@ -7,7 +7,7 @@ import { LicenseJobsService } from './license-jobs.service';
 import { LicenseNotifier } from './license-notifier';
 import { LicenseReclaimService } from './license-reclaim.service';
 import { LicenseRenewalsService } from './license-renewals.service';
-import { LicenseReportsController, LicenseJobsController } from './license-reports.controller';
+import { LicenseReportsController } from './license-reports.controller';
 import { LicenseReportsService } from './license-reports.service';
 import { LicenseSeatPortAdapter } from './license-seat-port';
 import { LicenseSeatsService } from './license-seats.service';
@@ -23,7 +23,7 @@ import { LicensesService } from './licenses.service';
  */
 @Module({
   imports: [MasterModule, ApprovalsModule],
-  controllers: [LicensesController, LicenseSeatsController, LicenseRenewalsController, LicenseReportsController, LicenseJobsController],
+  controllers: [LicensesController, LicenseSeatsController, LicenseRenewalsController, LicenseReportsController],
   providers: [
     LicenseNotifier,
     LicensesService,

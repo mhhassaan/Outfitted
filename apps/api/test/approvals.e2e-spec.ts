@@ -1,7 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { AuditService } from '../src/audit/audit.service';
+import { PeopleJobs } from '../src/jobs/people-jobs';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { dayKey } from '../src/stock/stock-math';
 import { World, buildWorld } from './requests-helpers';
 import { Person, auditActions } from './rbac-helpers';
 
@@ -114,9 +116,8 @@ describe('approvals: chain, delegation, escalation, executive decision, override
 
   describe('delegation', () => {
     const day = (offset: number, hour = 12) => {
-      const d = new Date(Date.now() + offset * 86400000);
-      d.setUTCHours(hour, 0, 0, 0);
-      return d.toISOString();
+      const date = dayKey(new Date(Date.now() + offset * 86400000));
+      return `${date}T${String(hour).padStart(2, '0')}:00:00+05:00`;
     };
 
     it('validates, lets the delegate decide on behalf, and ends', async () => {
@@ -156,10 +157,24 @@ describe('approvals: chain, delegation, escalation, executive decision, override
       expect(ok.status).toBe(200);
       await w.lead.c.del(`/delegations/${(await owner.delegation.findFirstOrThrow({ where: { delegateId: w.fin.user.id } })).id}?reason=Single%20step%20handled`);
     });
+
+    it('notifies both users when a future delegation opens and does not revoke it when the window ends', async () => {
+      const created = await w.lead.c.post('/delegations', { delegateId: w.cto.user.id, startsAt: day(1), endsAt: day(3) });
+      expect(created.status).toBe(201);
+      const id = created.body.id as string;
+      const notices = () => owner.notification.findMany({ where: { type: 'DELEGATION_STARTED', entityId: id } });
+      const jobs = app.get(PeopleJobs);
+      expect(await notices()).toHaveLength(0);
+      for (const offset of [1, 1, 3]) {
+        expect((await jobs.run('delegation-window', { trigger: 'SCHEDULE', asOf: day(offset).slice(0, 10) })).status).toBe('SUCCESS');
+      }
+      expect((await notices()).map((n) => n.userId).sort()).toEqual([w.lead.user.id, w.cto.user.id].sort());
+      expect((await owner.delegation.findUniqueOrThrow({ where: { id } })).revokedAt).toBeNull();
+    });
   });
 
   describe('reminders and escalation', () => {
-    const addDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    const addDays = (n: number) => dayKey(new Date(Date.now() + n * 86400000));
 
     it('reminds, then escalates, with a replacement row, supersede both ways, and is idempotent', async () => {
       const req = await raise(w.emp);

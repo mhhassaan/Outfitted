@@ -1,4 +1,4 @@
-import { Archive, ListChecks, BookUser, Boxes, Building2, FileText, Gauge, Hash, Landmark, MapPin, ShieldCheck, Tags, Users, type LucideIcon } from 'lucide-react';
+import { Activity, Archive, CalendarClock, ListChecks, BookUser, Boxes, Building2, FileText, Gauge, Hash, Landmark, MapPin, ShieldCheck, Tags, Users, type LucideIcon } from 'lucide-react';
 
 export interface SettingsArea {
   href: string;
@@ -28,6 +28,8 @@ export const SETTINGS_AREAS: SettingsArea[] = [
     perms: ['settings.manage', 'settings.read'],
   },
   { href: '/settings/limits', label: 'Limits and approvers', description: 'Thresholds, reminder days, loan rules and approver positions.', icon: Gauge, perms: ['settings.manage', 'settings.read'] },
+  { href: '/settings/status', label: 'System status', description: 'Backups, storage, audit integrity and scheduler health.', icon: Activity, perms: ['settings.read'] },
+  { href: '/settings/jobs', label: 'Jobs console', description: 'Run scheduled jobs and review their execution history.', icon: CalendarClock, perms: ['jobs.run'] },
   {
     href: '/imports/new',
     label: 'CSV import',

@@ -1,6 +1,12 @@
-# Handoff for OpenAI Codex
+# Outfitted IMS — engineering handoff
 
-Written 2026-12-18 by Claude (Claude Code) at the owner's request, before a usage limit stops further work. Read this file first, then `docs/Outfitted-IMS-SRS-v1.3.md` (the requirements) and `README.md` (commands, roster, env variables). Facts here were taken from the repository and the project notes; anything marked **Unverified** was not checked in code.
+## Resume here
+
+Phase 6A merged in [PR #9](https://github.com/mhhassaan/Outfitted/pull/9) at `b84f097`. **Phase 6B, operations**, is implemented and submitted for review in [PR #10](https://github.com/mhhassaan/Outfitted/pull/10) on `feature/phase-6b-operations`. Check `git status -sb`, `git log --oneline b84f097..HEAD` and the PR on GitHub before changing anything. If the owner has merged it, fetch the new main and branch from that commit. Otherwise resume this branch and keep its review history intact.
+
+The owner wants a separate, descriptive commit for each completed unit, as in PR #5. Keep related commits on one branch, open a detailed PR with evidence and limitations, and leave merging to the owner. If delegating, the owner requested GPT-6.3 Astra as orchestrator and GPT-6.2 Sol at medium effort for subagents where available.
+
+Read sections 6–10 below and the relevant parts of `docs/Outfitted-IMS-SRS-v1.3.md`. For operations, start with 3.12, 5.4, SCR-73, SCR-102, T-78 and 9.7. The summaries of older phases are historical context.
 
 ## 1. Product goal
 
@@ -80,7 +86,7 @@ Demo logins: all `@outfitted.demo`, password `Demo#2026!` (for example `ceo@`, `
 | `DATABASE_RETENTION_URL`                     | `ims_retention`                 | direct                                                                   |
 | `IMS_APP_PASSWORD`, `IMS_RETENTION_PASSWORD` | passwords the bootstrap assigns | n/a                                                                      |
 
-Plus `JWT_SECRET`, `AUDIT_HMAC_KEY` (32+ chars in production), `WEB_ORIGIN`/`CORS_ORIGIN`. At the time of writing **`DATABASE_OWNER_URL` and `DATABASE_URL` for Neon were still to be supplied by Hassaan**; ask him, never invent or commit them. Real values live only in `.env` or a secret store.
+Plus `JWT_SECRET`, `AUDIT_HMAC_KEY` (32+ chars in production), `WEB_ORIGIN`/`CORS_ORIGIN`. Check which connections are configured without printing any credentials. Real values live only in `.env` or a secret store.
 
 **Seeding:** `SEED_MODE` is `full` (150 users, 400 assets, 90 days stock history), `small` (30 users, about 60 assets, default under `NODE_ENV=test`) or `none` (production). Seeding Neon from Pakistan is very slow (every statement is a round trip; full can take over an hour). Use `SEED_MODE=small` first, raise `DB_TX_TIMEOUT_MS`/`DB_TX_MAX_WAIT_MS` (the seed already allows 10 minutes), and expect resumable reruns (steps are skipped when present). Phase 5 adds stage progress and batched lookups.
 
@@ -88,13 +94,13 @@ Plus `JWT_SECRET`, `AUDIT_HMAC_KEY` (32+ chars in production), `WEB_ORIGIN`/`COR
 
 ```bash
 npm run lint && npm run format:check && npm run typecheck
-npm test                      # unit (342 passing at end of Phase 4)
+npm test                      # unit tests
 npm run build -w @outfitted/shared && npm run test:e2e   # resets the local DB first! never point at a shared DB
 npm run db:verify             # roles/integrity on a throwaway DB (needs superuser; not on Neon)
 npm run ci:migrations
 ```
 
-Phase 4 baseline: e2e 510 passing, 1 skipped. CI (`.github/workflows/ci.yml`) must be green on every PR: lint, format, types, migrations, unit, e2e, route inventory, seed twice, build, dependency audit. Re-run only failing specs while fixing (`npx jest -c test/jest-e2e.json <file>` in `apps/api`).
+CI (`.github/workflows/ci.yml`) must be green on every PR: lint, format, types, migrations, unit, e2e, route inventory, seed twice, build, dependency audit. Re-run only failing specs while fixing (`npx jest -c test/jest-e2e.json <file>` in `apps/api`).
 
 ## 8. Git workflow
 
@@ -114,7 +120,7 @@ Phase 4 baseline: e2e 510 passing, 1 skipped. CI (`.github/workflows/ci.yml`) mu
 | 3     | Requests, approvals, consumable stock                                                                 | Merged, PR #3                                              |
 | 4     | Licenses, maintenance, loans, request license/return lines, `GET /me/waiting`, approval-rules builder | Merged, PR #5 (PR #4 was the remote-seed fix, also merged) |
 | 5     | Purchasing, disposal, depreciation                                                                    | Merged, PR #8                                              |
-| 6     | Reports, dashboards, notifications, jobs, hardening                                                   | Phase 6A in progress                                       |
+| 6     | Reports, dashboards, notifications, jobs, hardening                                                   | 6A merged in #9, 6B submitted in #10, 6C pending           |
 
 ### Phase 5 implementation
 
@@ -122,20 +128,37 @@ See the README for workflows and seed scenarios. Purchases, short closes, dispos
 
 ### Phase 6A implementation
 
-The report catalogue, dashboard, named browser views, notification inbox and Finance snapshot commands are on `feature/phase-6-reports-operations`. See README for the reporting API and close process. Use the same branch for related work and commit each logical unit as it is completed, following the granular history of PR #5. Keep API, web, test and documentation changes easy to review.
+PR #9 delivered the report catalogue, dashboard, named browser views, notification inbox and Finance snapshot commands. See README for the reporting API and close process. Use the same branch for related work and commit each logical unit as it is completed, following the granular history of PR #5. Keep API, web, test and documentation changes easy to review.
+
+### Phase 6B implementation
+
+- `apps/api/src/jobs/catalogue.ts` defines the 26 SRS schedules plus the monthly R6 depreciation close. `dispatcher.ts` uses Karachi business dates and PostgreSQL transaction advisory locks. Only the HTTP entry point starts timers. Set `SCHEDULER_ENABLED=false` for manual-only operation. Never enable automatic retention against a database you intend to keep without checking its policy, credentials and archive volume.
+- The jobs console at `/settings/jobs` uses `GET /jobs`, `GET /jobs/runs` and `POST /jobs/{name}/run`. All need `jobs.run`. Financial closes also require `reports.finance`. Destructive jobs refuse simulated dates. Check the JobRun status and affected counts, since a completed HTTP request can report a failed job.
+- `/settings/status` calls `GET /admin/status` with `settings.read`. A missing backup directory, inaccessible migration table or remote database volume can leave readings unknown. The backup check inspects existing dumps. It does not create backups or prove recovery.
+- `apps/api/src/demo` contains the guarded reset. Only use a disposable demo database. T-78 and section 9.7 specify the exact confirmation `RESET DEMO`. The caller needs the System Admin role and jobs.run, demo environment and mode, reset enabled, seed mode other than none and matching application and owner database targets. The web and CLI paths share `apps/api/db/reset.sql`. Reset logs the action on the fresh chain and invalidates existing sessions.
+- Apply all forward migrations including `20261221100000_retention_jobs`. Keep the owner, application and retention URLs distinct. Never copy credentials into the handoff or PR. Check `.env.example` for scheduling, backup, archive and mail configuration.
+
+### Verification and continuation
+
+Local verification for PR #10 used Node 24 and isolated PostgreSQL databases. Lint, formatting, type checks, both production builds, migration checks (443 protected objects) and 367 API unit tests passed. The initial end-to-end run passed 549 of 550 tests across 32 suites. The audit test selected an unrelated leaver after contract fixtures were added. It now uses the exact clearance event ID. All 35 people tests passed on rerun. The separate operations and snapshot run passed 6 tests, including the four new operations tests. Check `gh pr checks 10` for a complete run on the latest commit.
+
+On a disposable small demo, all 27 manual handlers ran without failures. The stock-count reminder skipped outside the first working day and monthly depreciation skipped an existing close. A second API boot with timers enabled returned 27 next-run dates. Verified CLI reseed and HTTP reset with re-dating, then confirmed the prior session received 401. See [Jobs](docs/screenshots/phase-6b/jobs.png) and [Status](docs/screenshots/phase-6b/status.png). External SMTP, production-sized remote reset, long-running timers and restore from backups remain unverified.
+
+**Next agent:** Check the PR and CI first. Resolve any failures on the operations branch. After merge, start Phase 6C on a new branch from updated main. Begin with a checklist mapping SRS 8.2.7, 9.5 and 9.6 to existing test evidence and gaps, then reconcile the full demo seed and profile the reported navigation delay. Keep the deferred security review visible in the release checklist. Do not run reset or destructive tests on shared data.
 
 ### Known gaps and leftovers
 
 - **Phase 4 leftovers:** borrower acknowledgement of a loan (BR-044) not built; report-lost is a row action, not its own dialog (SCR-108); licenses CSV importer; USAGE_BASED licenses keep the monthly amount in `costPerSeat`.
-- **No scheduler:** jobs run only through `POST /jobs/<name>/run`. The cron runner belongs to Phase 6 (all 26 jobs of SRS 5.4 including `audit-purge`).
 - **Slow navigation:** the owner reported that moving between screens in the web app is slow. Cause **not investigated** (suspects: remote Neon latency from Pakistan, unbatched API calls per screen, no prefetch or caching, dev-mode compilation). Profile API timings per screen first; add indexes and batching, TanStack Query caching, and `next build` production checks. Treat as a Phase 6 performance item at the latest.
 - **Slow Neon seed:** see section 6.
 - PR #7 addressed the reported login URL issue and added web and API protections. The owner deferred further review. Phase 6 still includes security testing.
-- Nothing else is known to be broken; the Phase 4 PR reported lint clean and all tests green.
 
 ### Remaining phases
 
-Phase 6 remaining work includes the cron runner for all jobs, admin status page, demo reset and re-date, seed completion in full mode, performance check, accessibility pass, restore test, security tests, user guide per role, admin runbook, ERD, final README, deployment readiness checklist (SRS 9.6), UAT (8.2.7). Done means SRS 9.5 holds for the whole system.
+1. Reconcile the full demo seed with the SRS data requirements. Review the open gaps above and test report permissions, job retries and notification delivery.
+2. Measure navigation and dashboard performance, run accessibility checks and test restore of both database and attachment storage in an isolated environment.
+3. Run the security and acceptance checks, record evidence for SRS 8.2.7, and close the deployment checklist in 9.6.
+4. Complete the role guides, admin runbook, ERD and final README. Use SRS 9.5 to assess readiness. A green build alone does not establish release readiness.
 
 ## 10. How to work
 
