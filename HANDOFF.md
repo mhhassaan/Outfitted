@@ -90,7 +90,7 @@ Demo logins: all `@outfitted.demo`, password `Demo#2026!` (for example `ceo@`, `
 
 Plus `JWT_SECRET`, `AUDIT_HMAC_KEY` (32+ chars in production), `WEB_ORIGIN`/`CORS_ORIGIN`. Check which connections are configured without printing any credentials. Real values live only in `.env` or a secret store.
 
-**Seeding:** `SEED_MODE` is `full` (150 users, 400 assets, 90 days stock history), `small` (30 users, about 60 assets, default under `NODE_ENV=test`) or `none` (production). Seeding Neon from Pakistan is very slow (every statement is a round trip; full can take over an hour). Use `SEED_MODE=small` first, raise `DB_TX_TIMEOUT_MS`/`DB_TX_MAX_WAIT_MS` (the seed already allows 10 minutes), and expect resumable reruns (steps are skipped when present). Phase 5 adds stage progress and batched lookups.
+**Seeding:** `SEED_MODE` is `full` (150 users, 1,200 assets, 90 days stock history), `small` (30 users, about 120 assets, default under `NODE_ENV=test`) or `none` (production). Seeding Neon from Pakistan is very slow (every statement is a round trip; full can take over an hour). Use `SEED_MODE=small` first, raise `DB_TX_TIMEOUT_MS`/`DB_TX_MAX_WAIT_MS` (the seed already allows 10 minutes), and expect resumable reruns (steps are skipped when present). Phase 5 adds stage progress and batched lookups.
 
 ## 7. Tests and CI
 

@@ -36,7 +36,7 @@ export interface SeedReport {
   deferred: string[];
 }
 
-export const DEFERRED = ['full asset register volumes (4.9.5)', 'transfer and laptop-loan requests', 'import batches (import phase)'];
+export const DEFERRED = ['transfer and laptop-loan requests', 'import batches (import phase)'];
 
 const SEED_REASON = 'Seed: default value of the settings registry';
 
@@ -78,7 +78,7 @@ export class SeedRunner {
       const { mode } = options;
       log(`seed: run ${runId}, NODE_ENV=${options.nodeEnv}, SEED_MODE=${mode}`);
       if (options.demoPasswords) log(`seed: NOTICE demo accounts use the shared password "${DEMO_PASSWORD}" (development, test and demo only)`);
-      if (process.env.SEED_ASSETS) log('seed: SEED_ASSETS is ignored: the register size follows SEED_MODE (about 60 small, 400 full)');
+      if (process.env.SEED_ASSETS) log('seed: SEED_ASSETS is ignored: the register size follows SEED_MODE (120 small, 1,200 full, SRS 4.9.5)');
 
       // 1. Permissions and the eight system roles.
       log('seed: preparing roles and permissions');
