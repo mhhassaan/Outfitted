@@ -312,7 +312,9 @@ export function CsvImportWizard({ entity: fixed, entities, onDone }: { entity?: 
             )}
             <div className="flex flex-wrap gap-2">
               {info && (
-                <LinkButton href={info.after} variant="primary">View {info.label.toLowerCase()}</LinkButton>
+                <LinkButton href={info.after} variant="primary">
+                  View {info.label.toLowerCase()}
+                </LinkButton>
               )}
               <Button onClick={reset}>Import another file</Button>
             </div>

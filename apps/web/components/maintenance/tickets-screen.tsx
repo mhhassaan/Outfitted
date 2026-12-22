@@ -88,8 +88,8 @@ function Screen() {
         actions={
           <Can perm="tickets.create">
             <LinkButton href="/tickets/new" variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />}>
-                Report a fault
-              </LinkButton>
+              Report a fault
+            </LinkButton>
           </Can>
         }
       />

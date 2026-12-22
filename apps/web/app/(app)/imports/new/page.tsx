@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { CsvImportWizard, IMPORT_ENTITY_INFO } from '@/components/domain';
-import { PageHeader, Skeleton , NoAccess } from '@/components/ui';
+import { PageHeader, Skeleton, NoAccess } from '@/components/ui';
 import { IMPORT_ENTITIES, type ImportEntity } from '@/lib/api/master';
 import { can, useSession } from '@/lib/session';
 

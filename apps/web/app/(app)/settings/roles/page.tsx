@@ -156,8 +156,8 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
         </div>
         <div className="flex flex-wrap gap-2">
           <LinkButton href={`/settings/users?role=${encodeURIComponent(role.code)}`} size="sm" leftIcon={<Users className="size-3.5" aria-hidden />}>
-              {plural(role.userCount, 'person', 'people')}
-            </LinkButton>
+            {plural(role.userCount, 'person', 'people')}
+          </LinkButton>
           {canEdit && (
             <Button size="sm" leftIcon={<Copy className="size-3.5" aria-hidden />} onClick={() => setDialog('clone')}>
               Clone

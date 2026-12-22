@@ -44,8 +44,8 @@ function Inner() {
         description="Recent CSV imports, dry runs included."
         actions={
           <LinkButton href="/imports/new" variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />}>
-              New import
-            </LinkButton>
+            New import
+          </LinkButton>
         }
       />
       <DataTable
@@ -58,7 +58,9 @@ function Inner() {
           title: 'No imports yet',
           description: 'Load users, vendors, locations and more from a CSV file.',
           action: (
-            <LinkButton href="/imports/new" variant="primary">New import</LinkButton>
+            <LinkButton href="/imports/new" variant="primary">
+              New import
+            </LinkButton>
           ),
         }}
       />

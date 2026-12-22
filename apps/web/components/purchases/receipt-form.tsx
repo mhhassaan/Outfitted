@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { LocationField } from '@/components/assets/pickers';
 import { LinkButton } from '@/components/domain/people/shared';
 import { CheckboxField, Form, SelectField, TextareaField, TextField } from '@/components/forms/form';
-import { Button, Card, CardBody, ErrorState, Field, Input, PageHeader , NoAccess } from '@/components/ui';
+import { Button, Card, CardBody, ErrorState, Field, Input, PageHeader, NoAccess } from '@/components/ui';
 import { notify } from '@/components/ui/toaster';
 import { ScreenSkeleton, useStockLocations } from '@/components/workflow/shared';
 import { attachmentsApi } from '@/lib/api/master';

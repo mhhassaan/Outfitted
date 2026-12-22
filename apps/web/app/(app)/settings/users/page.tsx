@@ -273,7 +273,9 @@ function UsersInner() {
         description="Accounts, lock state, roles and temporary passwords."
         actions={
           <>
-            <LinkButton href="/imports/new?entity=users" leftIcon={<Upload className="size-3.5" aria-hidden />}>Import users</LinkButton>
+            <LinkButton href="/imports/new?entity=users" leftIcon={<Upload className="size-3.5" aria-hidden />}>
+              Import users
+            </LinkButton>
             {manage && (
               <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>
                 Create user

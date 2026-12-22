@@ -59,7 +59,21 @@ export function IconButton({ label, className, variant = 'ghost', size = 'md', c
 }
 
 /** A link that looks like a button. Use instead of nesting <Button> inside <Link> (two tab stops, invalid HTML). */
-export function LinkButton({ href, children, variant = 'secondary', size = 'md', className, leftIcon }: { href: string; children: ReactNode; variant?: VariantProps<typeof buttonVariants>['variant']; size?: VariantProps<typeof buttonVariants>['size']; className?: string; leftIcon?: ReactNode }) {
+export function LinkButton({
+  href,
+  children,
+  variant = 'secondary',
+  size = 'md',
+  className,
+  leftIcon,
+}: {
+  href: string;
+  children: ReactNode;
+  variant?: VariantProps<typeof buttonVariants>['variant'];
+  size?: VariantProps<typeof buttonVariants>['size'];
+  className?: string;
+  leftIcon?: ReactNode;
+}) {
   return (
     <Link href={href} className={cn(buttonVariants({ variant, size }), className)}>
       {leftIcon}

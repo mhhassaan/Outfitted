@@ -9,7 +9,9 @@ export default function NotFound() {
         title="Page not found"
         description="This page does not exist, or has not been built yet."
         action={
-          <LinkButton href="/dashboard" variant="primary">Go to dashboard</LinkButton>
+          <LinkButton href="/dashboard" variant="primary">
+            Go to dashboard
+          </LinkButton>
         }
       />
     </div>

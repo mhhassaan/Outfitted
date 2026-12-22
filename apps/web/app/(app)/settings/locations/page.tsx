@@ -210,7 +210,9 @@ export default function LocationsPage() {
         actions={
           manage && (
             <>
-              <LinkButton href="/imports/new?entity=locations" leftIcon={<Upload className="size-3.5" aria-hidden />}>Import CSV</LinkButton>
+              <LinkButton href="/imports/new?entity=locations" leftIcon={<Upload className="size-3.5" aria-hidden />}>
+                Import CSV
+              </LinkButton>
               <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null, parent: null })}>
                 Add location
               </Button>

@@ -12,7 +12,9 @@ export default function Forbidden() {
         title="You don't have access"
         description="Ask your admin."
         action={
-          <LinkButton href="/dashboard" variant="primary">Go to dashboard</LinkButton>
+          <LinkButton href="/dashboard" variant="primary">
+            Go to dashboard
+          </LinkButton>
         }
       />
     </div>
