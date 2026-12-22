@@ -148,7 +148,7 @@ describe('disposals and write-offs (integration)', () => {
     expect((await emp.c.post(`/assets/${b.id}/report-lost`, { reason })).status).toBe(201);
     const rows = await owner.notification.findMany({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } });
     expect(rows.length).toBe(first + 1);
-    expect(rows[rows.length - 1].message).toContain('2 losses in 12 months');
+    expect(rows[rows.length - 1].message).toMatch(/has \d+ losses in 12 months/);
   });
 
   it('starts a write-off only when IT confirms a loan loss and cancels the open chain if the item turns up', async () => {

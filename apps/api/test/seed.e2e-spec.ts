@@ -102,7 +102,7 @@ describe('seed (small mode, NODE_ENV=test)', () => {
     expect(await n('SELECT count(*) AS n FROM approval_rule_steps')).toBe(15);
     expect(await n('SELECT count(*) AS n FROM stock_locations')).toBe(4);
     // Register assets, the maintenance loaner, one receipt asset and three disposal assets.
-    expect(await n("SELECT count(*) AS n FROM assets WHERE tag NOT IN ('OFT-LAP-98001', 'OFT-MON-98002', 'OFT-LAP-98003')")).toBe(65);
+    expect(await n("SELECT count(*) AS n FROM assets WHERE tag NOT IN ('OFT-LAP-98001', 'OFT-MON-98002', 'OFT-LAP-98003')")).toBe(125);
     expect(await n('SELECT count(*) AS n FROM assignments WHERE returned_at IS NULL')).toBeGreaterThan(25);
     expect(await n('SELECT count(*) AS n FROM asset_history')).toBeGreaterThan(120);
     expect(await n('SELECT count(*) AS n FROM requests WHERE employee_event_id IS NULL')).toBeGreaterThanOrEqual(8);

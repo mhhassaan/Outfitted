@@ -11,22 +11,22 @@ import type { LocationRefs } from './seed-master.service';
 import { ASSET_MODELS, CATEGORY_LEAVES, SEED_FAKER_SEED } from './seed.data';
 import type { SeedMode } from './seed.options';
 
-/** Assets per leaf category: about half of SRS 4.9.5 in small mode (60 of 120) and a third in full (400 of 1,200). */
+/** Assets per leaf category, exactly the counts of SRS 4.9.5 (small mode totals 120, full mode 1,200). */
 const PLAN: Record<string, { small: number; full: number; pool?: [number, number] }> = {
-  Monitor: { small: 13, full: 92 },
-  'Desktop tower': { small: 7, full: 47 },
-  Desk: { small: 7, full: 47 },
-  Chair: { small: 7, full: 47 },
-  Webcam: { small: 7, full: 47 },
-  Headset: { small: 7, full: 47 },
-  Laptop: { small: 4, full: 27, pool: [2, 20] },
-  Mac: { small: 2, full: 4, pool: [1, 3] },
-  'Air conditioner': { small: 2, full: 8 },
-  'Water dispenser': { small: 1, full: 2 },
-  'Router or switch': { small: 1, full: 12 },
-  Printer: { small: 1, full: 2 },
-  'Meeting room equipment': { small: 1, full: 5 },
-  'Docking station': { small: 0, full: 13 },
+  Monitor: { small: 28, full: 280 },
+  'Desktop tower': { small: 14, full: 140 },
+  Desk: { small: 14, full: 140 },
+  Chair: { small: 14, full: 140 },
+  Webcam: { small: 14, full: 140 },
+  Headset: { small: 14, full: 140 },
+  Laptop: { small: 8, full: 80, pool: [4, 20] },
+  Mac: { small: 4, full: 12, pool: [2, 8] },
+  'Air conditioner': { small: 4, full: 24 },
+  'Water dispenser': { small: 2, full: 6 },
+  'Router or switch': { small: 2, full: 36 },
+  Printer: { small: 1, full: 6 },
+  'Meeting room equipment': { small: 1, full: 16 },
+  'Docking station': { small: 0, full: 40 },
 };
 
 /** Small deterministic generator (the seed must give the same data on every run, SRS 4.9). */
@@ -114,7 +114,7 @@ export class SeedAssetsService {
     const planned: Planned[] = [];
     let serialNo = 0;
     let soonWarranty = full ? 6 : 2;
-    let ordered = full ? 4 : 1;
+    let ordered = full ? 12 : 2;
     for (const [leaf, n] of Object.entries(PLAN)) {
       const models = ASSET_MODELS.filter((m) => m.leaf === leaf && (full || m.small));
       const count = full ? n.full : n.small;
@@ -130,7 +130,7 @@ export class SeedAssetsService {
         const cost = Math.round((m.cost * (0.92 + rand() * 0.16)) / 100) * 100;
         const isPool = i < poolCount;
         const isOrdered = !isPool && ordered > 0 && leaf === 'Monitor' && i % 7 === 3 && ordered-- > 0;
-        const wantStatus: Planned['wantStatus'] = isOrdered ? 'ORDERED' : isPool || rand() < 0.22 ? 'IN_STOCK' : 'ASSIGNED';
+        const wantStatus: Planned['wantStatus'] = isOrdered ? 'ORDERED' : isPool || rand() < (full ? 0.2 : 0.22) ? 'IN_STOCK' : 'ASSIGNED';
         let warrantyEnd = addDays(purchase, 365 * (1 + Math.floor(rand() * 3)));
         if (soonWarranty > 0 && !isOrdered && i % 5 === 1 && warrantyEnd > now) {
           warrantyEnd = addDays(now, 5 + Math.floor(rand() * 24));
