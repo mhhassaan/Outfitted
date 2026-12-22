@@ -5,6 +5,7 @@ import { Plus, ScanLine, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { WaitingBlock } from '@/components/approvals/waiting-block';
 import { DashboardPanels } from '@/components/dashboard/dashboard-panels';
+import { ExecutiveDashboard } from '@/components/dashboard/executive-dashboard';
 import { ErrorState, PageHeader, Skeleton } from '@/components/ui';
 import { buttonVariants } from '@/components/ui/button';
 import { dashboardApi } from '@/lib/api/dashboard';
@@ -13,6 +14,7 @@ import { useCan, useSession } from '@/lib/session';
 export default function DashboardPage() {
   const { me } = useSession();
   const first = me?.user.name.trim().split(/\s+/)[0];
+  const executive = !!me?.roles.some((r) => r.code === 'SUPER_ADMIN');
   const canRequest = useCan('requests.create');
   const canReportFault = useCan('tickets.create');
   const query = useQuery({
@@ -44,8 +46,14 @@ export default function DashboardPage() {
           </>
         }
       />
-      <WaitingBlock />
-      {query.isPending ? (
+      {!executive && <WaitingBlock />}
+      {executive ? (
+        query.isError && !query.data ? (
+          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        ) : (
+          <ExecutiveDashboard panels={query.data?.panels ?? []} loading={query.isPending} onDecision={() => void query.refetch()} />
+        )
+      ) : query.isPending ? (
         <div className="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Loading dashboard">
           <Skeleton className="h-36 md:col-span-2" />
           <Skeleton className="h-44" />
