@@ -130,7 +130,7 @@ export default function ClearancePage() {
               <LinkButton href={`/employees/${e.user.id}`}>Open employee</LinkButton>
               {open && (
                 <Can perm="employees.manage">
-                  <Button variant="danger-ghost" onClick={() => setCancelOpen(true)}>
+                  <Button variant="danger" onClick={() => setCancelOpen(true)}>
                     Cancel leaver
                   </Button>
                 </Can>

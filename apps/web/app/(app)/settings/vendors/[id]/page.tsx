@@ -65,7 +65,7 @@ export default function VendorPage() {
                   Restore
                 </Button>
               ) : (
-                <Button variant="danger-ghost" onClick={() => flow.ask(v)} leftIcon={<Archive className="size-3.5" aria-hidden />}>
+                <Button variant="danger" onClick={() => flow.ask(v)} leftIcon={<Archive className="size-3.5" aria-hidden />}>
                   Archive
                 </Button>
               ))

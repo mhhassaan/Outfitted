@@ -169,7 +169,7 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
             </Button>
           )}
           {canEdit && !role.isSystem && (
-            <Button size="sm" variant="danger-ghost" leftIcon={<Trash2 className="size-3.5" aria-hidden />} onClick={() => setDialog('delete')}>
+            <Button size="sm" variant="danger" leftIcon={<Trash2 className="size-3.5" aria-hidden />} onClick={() => setDialog('delete')}>
               Delete
             </Button>
           )}

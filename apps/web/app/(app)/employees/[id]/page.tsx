@@ -239,7 +239,7 @@ export default function EmployeeDetailPage() {
                   </LinkButton>
                 )}
                 {d.status === 'ACTIVE' && (
-                  <LinkButton href={`/employees/${d.id}/leaver`} variant="danger-ghost" leftIcon={<LogOut className="size-3.5" aria-hidden />}>
+                  <LinkButton href={`/employees/${d.id}/leaver`} variant="danger" leftIcon={<LogOut className="size-3.5" aria-hidden />}>
                     Start leaver
                   </LinkButton>
                 )}
