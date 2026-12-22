@@ -219,17 +219,22 @@ export class ClearanceService {
         const open = await this.db.assignment.findFirst({ where: { assetId: line.assetId, userId, returnedAt: null }, select: { id: true } });
         if (to === 'RETURNED' || to === 'RETURNED_DAMAGED') {
           if (open) {
-            const r = await this.holdings.returnAssignment(open.id, { damaged: to === 'RETURNED_DAMAGED', byUserId: principal.userId, now, reason });
+            await this.holdings.returnAssetViaAssignments(
+              line.assetId,
+              { damaged: to === 'RETURNED_DAMAGED', note, dataWipeMethod: body.dataWipeMethod, wipedById: body.wipedById, wipedAt: body.wipedAt },
+              principal,
+            );
             await this.audit.record({
               action: AuditAction.ASSIGNMENT_RETURN,
               entityType: 'asset',
               entityId: line.assetId,
-              before: { holderId: userId, status: r.fromStatus },
-              after: { holderId: null, status: r.toStatus, condition: to === 'RETURNED_DAMAGED' ? 'DAMAGED' : undefined, source: 'clearance', eventId: ev.id },
+              before: { holderId: userId },
+              after: { holderId: null, condition: to === 'RETURNED_DAMAGED' ? 'DAMAGED' : undefined, source: 'clearance', eventId: ev.id },
             });
           }
         } else if (to === 'MISSING') {
           await this.holdings.flagLossReview(line.assetId);
+          await this.holdings.openLossForMissingLine(line.assetId, note, principal);
           await this.audit.record({
             action: AuditAction.ASSET_UPDATE,
             entityType: 'asset',

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AssetsModule } from '../assets/assets.module';
+import { DisposalsModule } from '../disposals/disposals.module';
 import { MasterModule } from '../master/master.module';
 import { ApprovalsModule } from '../approvals/approvals.module';
 import { LoansModule } from '../loans/loans.module';
@@ -21,7 +23,7 @@ import { RequestsAdapter } from './requests.adapter';
  * Reads and writes custody and request rows through HoldingsPort and RequestsAdapter only.
  */
 @Module({
-  imports: [MasterModule, ApprovalsModule, RequestsModule, LicensesModule, LoansModule],
+  imports: [MasterModule, ApprovalsModule, RequestsModule, LicensesModule, LoansModule, AssetsModule, DisposalsModule],
   // UserPeopleController comes first so /users/contracts-ending is matched before /users/:id of the UsersModule.
   controllers: [UserPeopleController, EmployeesController, EmployeeEventsController, ClearanceController],
   providers: [HoldingsPort, RequestsAdapter, KitResolver, PeopleQueries, EmployeesService, EmployeeEventsService, DepartureService, ClearanceService, EmployeeLifecycleService],

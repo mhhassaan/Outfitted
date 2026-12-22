@@ -105,6 +105,15 @@ export class DisposalsService {
     return this.query.forMutation(id, principal);
   }
 
+  /** Leaver clearance, line MISSING: opens the write-off for the asset the leaver still holds. Does nothing when one is already open. */
+  async openLossForClearance(principal: Principal, assetId: string, reason: string): Promise<void> {
+    await this.prisma.runInTx(async () => {
+      const asset = await this.life.lock(assetId);
+      if (asset.disposalPending) return;
+      await this.openLoss(asset, principal, { reason }, undefined, true);
+    });
+  }
+
   /** Open a write-off in the transaction that records the source's loss, with the asset already locked. */
   async openLoss(asset: AssetRow, principal: Principal, body: ReportLossBody, source?: LossSource, deferStatus = false): Promise<Disposal> {
     this.assertNoPending(asset, 'writeoff.request');

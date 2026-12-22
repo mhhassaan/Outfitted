@@ -135,6 +135,12 @@ export const LINE_STATUSES = ['OPEN', 'RETURNED', 'RETURNED_DAMAGED', 'MISSING',
 export class PatchClearanceLineBody {
   @ApiProperty({ enum: LINE_STATUSES }) @IsIn(LINE_STATUSES) status!: (typeof LINE_STATUSES)[number];
   @ApiPropertyOptional({ description: 'Required (10 to 1,000 characters) for MISSING, WAIVED, ESCALATED_HR and RETURNED_DAMAGED.' }) @IsOptional() @IsString() @MaxLength(1000) note?: string;
+  @ApiPropertyOptional({ enum: ['CLEAR', 'PURGE', 'DESTROY', 'NOT_APPLICABLE'], description: 'Data wipe record (BR-216). Required to return a laptop, Mac, PC, phone or drive in good condition.' })
+  @IsOptional()
+  @IsIn(['CLEAR', 'PURGE', 'DESTROY', 'NOT_APPLICABLE'])
+  dataWipeMethod?: 'CLEAR' | 'PURGE' | 'DESTROY' | 'NOT_APPLICABLE';
+  @ApiPropertyOptional({ description: 'Who wiped the device. Defaults to the caller.' }) @IsOptional() @IsUUID() wipedById?: string;
+  @ApiPropertyOptional({ description: 'When it was wiped. Defaults to now.' }) @IsOptional() @IsString() wipedAt?: string;
 }
 
 export class SignoffBody {
