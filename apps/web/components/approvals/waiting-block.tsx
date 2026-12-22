@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { Inbox } from 'lucide-react';
 import Link from 'next/link';
 import { Badge, Card, CardBody, CardHeader, CardTitle, ErrorState, LinkButton, Skeleton } from '@/components/ui';
 import { waitingApi, type WaitingGroup, type WaitingItem } from '@/lib/api/requests';
@@ -72,9 +73,14 @@ export function WaitingBlock({ limit = 3, className }: { limit?: number; classNa
   const groups = (q.data?.groups ?? []).filter((g) => g.count > 0);
   return (
     <section aria-label="Waiting for me" className={cn('mb-4', className)} data-testid="waiting-block">
-      <Card>
-        <CardHeader>
-          <CardTitle>Waiting for me</CardTitle>
+      <Card className="flex h-full flex-col overflow-hidden">
+        <CardHeader className="h-14 shrink-0">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
+              <Inbox className="size-4" aria-hidden />
+            </span>
+            <CardTitle className="truncate">Waiting for me</CardTitle>
+          </div>
           <div className="flex items-center gap-2">
             {q.data && q.data.total > 0 && <Badge tone="info">{plural(q.data.total, 'item')}</Badge>}
             {q.data && q.data.overdueCount > 0 && <Badge tone="warning">{q.data.overdueCount} overdue</Badge>}
@@ -83,7 +89,7 @@ export function WaitingBlock({ limit = 3, className }: { limit?: number; classNa
             </LinkButton>
           </div>
         </CardHeader>
-        <CardBody className={groups.length ? 'p-0' : undefined}>
+        <CardBody className={cn('flex-1', groups.length ? 'p-0' : undefined)}>
           {q.isLoading ? (
             <Skeleton className="h-16 w-full" />
           ) : q.isError ? (

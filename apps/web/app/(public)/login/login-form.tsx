@@ -127,7 +127,7 @@ export function LoginForm() {
           </div>
         </div>
 
-        <section aria-label="Quick login" className="flex flex-col justify-center border-border bg-surface/90 px-6 py-10 backdrop-blur-md sm:px-12 lg:border-l">
+        <section aria-label="Quick login" className="flex flex-col justify-center border-border bg-surface/65 px-6 py-10 backdrop-blur-[2px] sm:px-12 lg:border-l">
           <div className="mx-auto w-full max-w-3xl">
             <h2 className="text-base font-semibold">Quick login</h2>
             <p className="mt-0.5 mb-6 text-[13px] text-fg-muted">Click a card to sign in as that person. Password is filled for you.</p>

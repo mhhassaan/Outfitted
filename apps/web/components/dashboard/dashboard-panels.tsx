@@ -27,12 +27,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { DashboardMetric, DashboardPanel, DashboardRow } from '@outfitted/shared';
 import { ApproveDialog, OverrideDialog } from '@/components/approvals/dialogs';
-import { Button, Card, CardHeader, CardTitle, DateText, Dialog, ErrorState, LinkButton, Money, Skeleton, StatusBadge, Tabs } from '@/components/ui';
+import { Button, Card, CardHeader, CardTitle, DateText, Dialog, ErrorState, LinkButton, Skeleton, StatusBadge, Tabs } from '@/components/ui';
 import { api } from '@/lib/api/client';
-import { formatNumber } from '@/lib/format';
+import { formatMoney, formatMoneyCompact, formatNumber } from '@/lib/format';
 import { cn, sentenceCase } from '@/lib/utils';
 
 const percent = new Intl.NumberFormat('en-PK', { maximumFractionDigits: 1 });
@@ -42,19 +42,28 @@ type OverrideStep = { id: string; stepOrder: number; status: string; approver: {
 
 function MetricValue({ metric }: { metric: DashboardMetric }) {
   if (metric.format === 'status' && typeof metric.value === 'string') return <StatusBadge value={metric.value} />;
-  if (metric.format === 'money') return <Money value={metric.value} className="whitespace-nowrap" />;
+  if (metric.format === 'money') {
+    // Short text so a big amount never clips; the exact amount is the tooltip.
+    return (
+      <span className="tnum whitespace-nowrap" title={formatMoney(metric.value as string | number)}>
+        {formatMoneyCompact(metric.value as string | number)}
+      </span>
+    );
+  }
   if (metric.value === null) return <span aria-label="No decisions in this period">—</span>;
   if (typeof metric.value === 'string') return metric.value;
   return metric.format === 'percent' ? `${percent.format(metric.value)}%` : formatNumber(metric.value);
 }
 
-function MetricTile({ metric }: { metric: DashboardMetric }) {
+function MetricTile({ metric, single }: { metric: DashboardMetric; single?: boolean }) {
   return (
     <div className="relative min-w-0 bg-surface">
-      <div className="flex h-[5.25rem] flex-col justify-center gap-1.5 px-4">
-        <dt className="flex h-5 items-center gap-1.5 text-xs text-fg-muted">
-          {metric.attention && <CircleAlert className="size-3.5 shrink-0 text-warning-fg" aria-label="Needs attention" />}
-          <span className="truncate">{sentenceCase(metric.label)}</span>
+      <div className={cn('flex flex-col justify-center gap-1 px-4', single ? 'h-[4.5rem]' : 'h-[6rem]')}>
+        <dt className={cn('flex items-start gap-1.5 text-xs leading-4 text-fg-muted', single ? 'h-4' : 'h-8')}>
+          {metric.attention && <CircleAlert className="mt-0.5 size-3.5 shrink-0 text-warning-fg" aria-label="Needs attention" />}
+          <span className="line-clamp-2" title={sentenceCase(metric.label)}>
+            {sentenceCase(metric.label)}
+          </span>
         </dt>
         <dd className="truncate whitespace-nowrap text-xl font-semibold leading-7 tracking-tight tnum sm:text-2xl">
           {metric.href ? (
@@ -237,7 +246,7 @@ const GROUPS: { id: string; label: string; icon: LucideIcon; panels: string[] }[
 ];
 /** From this many cards on, a dashboard uses tabs. */
 const TAB_FROM = 5;
-const ROW_SLOTS = 5;
+const ROW_SLOTS = 3;
 
 /** Panels each role sees, from the SRS dashboard table (section 4, "Dashboard widgets per role"). A user with several roles sees the union. */
 const ROLE_PANELS: Record<string, string[]> = {
@@ -277,9 +286,9 @@ function OpenButton({ panel }: { panel: DashboardPanel }) {
 function OverviewPanel({ panel, onAction, span }: { panel: DashboardPanel; onAction: (action: Action) => void; span: boolean }) {
   const wide = WIDE.has(panel.id) || span;
   const count = panel.metrics?.length ?? 0;
-  const cols = wide ? Math.min(count, 4) || 4 : Math.min(count, 2) || 2;
+  const cols = wide ? (count === 5 ? 5 : Math.min(count, 4) || 4) : Math.min(count, 2) || 2;
   const filler = panel.id === 'assets' || count === 0 ? 0 : (cols - (count % cols)) % cols;
-  const gridCols = cols === 1 ? 'grid-cols-1' : cols === 3 ? 'grid-cols-2 lg:grid-cols-3' : cols === 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2';
+  const gridCols = cols === 1 ? 'grid-cols-1' : cols === 3 ? 'grid-cols-2 lg:grid-cols-3' : cols === 5 ? 'grid-cols-2 lg:grid-cols-5' : cols === 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2';
   return (
     <Card className={cn('flex h-full min-w-0 flex-col overflow-hidden', wide && 'md:col-span-2')} data-widget={panel.id}>
       <CardHeader className="h-14 shrink-0">
@@ -303,7 +312,7 @@ function OverviewPanel({ panel, onAction, span }: { panel: DashboardPanel; onAct
         ) : (
           <dl className={cn('grid gap-px bg-border', gridCols)}>
             {panel.metrics.map((metric) => (
-              <MetricTile key={metric.label} metric={metric} />
+              <MetricTile key={metric.label} metric={metric} single={count === 1} />
             ))}
             {Array.from({ length: filler }, (_, i) => (
               <div key={`filler-${i}`} aria-hidden className="bg-surface" />
@@ -319,9 +328,7 @@ function OverviewPanel({ panel, onAction, span }: { panel: DashboardPanel; onAct
               ))}
             </ul>
           ) : (
-            <p className="flex items-center px-4 text-[13px] text-fg-muted" style={{ minHeight: `${ROW_SLOTS * 3.5}rem` }}>
-              {panel.empty}
-            </p>
+            <p className="flex h-14 items-center px-4 text-[13px] text-fg-muted">{panel.empty}</p>
           )}
         </div>
       )}
@@ -339,7 +346,7 @@ export function DashboardSkeleton() {
       </CardHeader>
       <div className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="flex h-[5.25rem] flex-col justify-center gap-2 bg-surface px-4">
+          <div key={i} className="flex h-[6rem] flex-col justify-center gap-2 bg-surface px-4">
             <Skeleton className="h-3 w-20" />
             <Skeleton className="h-6 w-16" />
           </div>
@@ -392,25 +399,35 @@ export function DecisionDialog({ action, onClose, onDone }: { action: Action; on
   return <OverrideDialog {...common} requester={row.approval?.requester} skipped={skipped} />;
 }
 
-function PanelGrid({ panels, onAction }: { panels: DashboardPanel[]; onAction: (action: Action) => void }) {
+function PanelGrid({ panels, onAction, lead }: { panels: DashboardPanel[]; onAction: (action: Action) => void; lead?: ReactNode }) {
   // A last panel on its own would leave a hole beside it, so it takes the full width.
   const oddLast = panels.filter((p) => !WIDE.has(p.id)).length % 2 === 1;
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
+  const grid = (
+    <div className="grid content-start gap-4 md:grid-cols-2">
       {panels.map((panel, i) => (
         <OverviewPanel key={panel.id} panel={panel} onAction={onAction} span={oddLast && i === panels.length - 1} />
       ))}
     </div>
   );
+  if (!lead) return grid;
+  // The lead card (Waiting for me) is one of the cards: same top edge, same frame. From 1536 px it stands in its own column.
+  return (
+    <div className={cn('flex flex-col gap-4', panels.length > 0 && '2xl:grid 2xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]')}>
+      <div className="min-w-0 [&>*]:h-full">{lead}</div>
+      {panels.length > 0 && grid}
+    </div>
+  );
 }
 
-export function DashboardPanels({ panels, roleCodes = [], onDecision }: { panels: DashboardPanel[]; roleCodes?: string[]; onDecision: () => void }) {
+export function DashboardPanels({ panels, roleCodes = [], lead, onDecision }: { panels: DashboardPanel[]; roleCodes?: string[]; lead?: ReactNode; onDecision: () => void }) {
   const [action, setAction] = useState<Action | null>(null);
   const ordered = orderPanels(panelsForRoles(panels, roleCodes));
-  const groups = GROUPS.map((g) => ({ ...g, items: ordered.filter((p) => g.panels.includes(p.id)) })).filter((g) => g.items.length > 0);
+  const base = GROUPS.map((g) => ({ ...g, items: ordered.filter((p) => g.panels.includes(p.id)) }));
+  // With a lead card, "My work" always exists: it holds the lead card and the user's own cards.
+  const groups = base.filter((g) => g.items.length > 0 || (lead && g.id === 'work'));
   const grouped = new Set(groups.flatMap((g) => g.items.map((p) => p.id)));
   const rest = ordered.filter((p) => !grouped.has(p.id));
-  const tabbed = ordered.length >= TAB_FROM && groups.length >= 2;
+  const tabbed = ordered.length + (lead ? 1 : 0) >= TAB_FROM && groups.length >= 2;
   const [tab, setTab] = useState<string | undefined>(undefined);
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab');
@@ -448,11 +465,11 @@ export function DashboardPanels({ panels, roleCodes = [], onDecision }: { panels
                 {g.label}
               </span>
             ),
-            content: <PanelGrid panels={i === groups.length - 1 ? [...g.items, ...rest] : g.items} onAction={setAction} />,
+            content: <PanelGrid panels={i === groups.length - 1 ? [...g.items, ...rest] : g.items} onAction={setAction} lead={g.id === 'work' ? lead : undefined} />,
           }))}
         />
       ) : (
-        <PanelGrid panels={ordered} onAction={setAction} />
+        <PanelGrid panels={ordered} onAction={setAction} lead={lead} />
       )}
     </>
   );

@@ -63,6 +63,17 @@ export function formatMoney(amount: string | number | null | undefined, currency
   return `${currency} ${moneyFmt.format(n)}`;
 }
 
+/** Short money for tiles: PKR 6.0M, PKR 1.3B. Below one million the whole number shows without paisa. */
+export function formatMoneyCompact(amount: string | number | null | undefined, currency = 'PKR'): string {
+  if (amount === null || amount === undefined || amount === '') return '—';
+  const n = typeof amount === 'number' ? amount : Number(amount);
+  if (Number.isNaN(n)) return '—';
+  const abs = Math.abs(n);
+  if (abs >= 1e9) return `${currency} ${(n / 1e9).toFixed(1)}B`;
+  if (abs >= 1e6) return `${currency} ${(n / 1e6).toFixed(1)}M`;
+  return `${currency} ${Math.round(n).toLocaleString('en-US')}`;
+}
+
 export const RESTRICTED_LABEL = 'Restricted';
 
 export function formatNumber(n: number | null | undefined): string {
