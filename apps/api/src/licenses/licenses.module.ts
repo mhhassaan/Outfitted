@@ -3,6 +3,7 @@ import { ApprovalsModule } from '../approvals/approvals.module';
 import { MasterModule } from '../master/master.module';
 import { LICENSE_SEAT_PORT } from '../requests/request-ports';
 import { LicenseAttachmentOwner } from './license-attachment-owner';
+import { LicenseImportAdapter } from './license-import.adapter';
 import { LicenseJobsService } from './license-jobs.service';
 import { LicenseNotifier } from './license-notifier';
 import { LicenseReclaimService } from './license-reclaim.service';
@@ -32,6 +33,7 @@ import { LicensesService } from './licenses.service';
     LicenseRenewalsService,
     LicenseReportsService,
     LicenseJobsService,
+    LicenseImportAdapter,
     LicenseAttachmentOwner,
     LicenseSeatPortAdapter,
     { provide: LICENSE_SEAT_PORT, useExisting: LicenseSeatPortAdapter },
