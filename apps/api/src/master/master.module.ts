@@ -24,6 +24,8 @@ import { ImportsController } from './imports/imports.controller';
 import { ImportsService } from './imports/imports.service';
 import { ItemModelsController } from './item-models/item-models.controller';
 import { ItemModelsService } from './item-models/item-models.service';
+import { KitsController } from './kits/kits.controller';
+import { KitsService } from './kits/kits.service';
 import { LocationsController } from './locations/locations.controller';
 import { LocationsService } from './locations/locations.service';
 import { VendorsController } from './vendors/vendors.controller';
@@ -36,7 +38,17 @@ import { VendorsService } from './vendors/vendors.service';
  * (customFields JSON of assets, models, licenses), CategoryTreeService, CsvExportService (POST list exports).
  */
 @Module({
-  controllers: [DepartmentsController, LocationsController, CategoriesController, CustomFieldsController, ItemModelsController, VendorsController, AttachmentsController, ImportsController],
+  controllers: [
+    DepartmentsController,
+    LocationsController,
+    CategoriesController,
+    CustomFieldsController,
+    ItemModelsController,
+    VendorsController,
+    KitsController,
+    AttachmentsController,
+    ImportsController,
+  ],
   providers: [
     CsvExportService,
     CategoryTreeService,
@@ -48,6 +60,7 @@ import { VendorsService } from './vendors/vendors.service';
     CustomFieldsService,
     ItemModelsService,
     VendorsService,
+    KitsService,
     ImportRegistry,
     ImportsService,
     UsersImporter,
