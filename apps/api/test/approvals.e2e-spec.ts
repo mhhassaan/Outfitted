@@ -148,6 +148,17 @@ describe('approvals: chain, delegation, escalation, executive decision, override
       expect((await w.cto.c.post(`/approvals/${req2.approvals[0].id}/approve`, {})).status).toBe(403);
     });
 
+    it('shows the Approvals menu to a delegate without requests.approve while the delegation lasts (FR-REQ-047)', async () => {
+      const menuKeys = async () => ((await w.other.c.get('/auth/me')).body.menu as { key: string }[]).map((m) => m.key);
+      expect(await menuKeys()).not.toContain('approvals');
+      const created = await w.lead.c.post('/delegations', { delegateId: w.other.user.id, startsAt: day(0, 0), endsAt: day(2), reason: 'Menu access test for a delegate' });
+      expect(created.status).toBe(201);
+      expect(await menuKeys()).toContain('approvals');
+      expect((await w.other.c.get('/approvals')).status).toBe(200);
+      expect((await w.lead.c.del(`/delegations/${created.body.id}?reason=Menu%20access%20test%20finished`)).status).toBe(204);
+      expect(await menuKeys()).not.toContain('approvals');
+    });
+
     it('delegates a single step with POST /approvals/:id/delegate', async () => {
       const req = await raise(w.emp);
       const approvalId = req.approvals[0].id as string;
