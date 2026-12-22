@@ -1,4 +1,3 @@
-import { ApiError } from '../common/api-error';
 import type { AppConfig } from '../config';
 import { DEMO_PASSWORD } from '../seed/seed.data';
 import { DemoAccountsService } from './demo-accounts.service';
