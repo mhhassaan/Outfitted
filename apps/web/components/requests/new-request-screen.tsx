@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { useLookup, userOption } from '@/components/assets/pickers';
+import { locationOption, useLookup, userOption } from '@/components/assets/pickers';
 import { UnsavedChangesGuard } from '@/components/forms/form';
 import { Badge, Button, Card, CardBody, Combobox, ErrorState, Field, IconButton, Input, PageHeader, Select, Skeleton, Switch, Textarea, notify, type ComboboxOption } from '@/components/ui';
 import { catalogueItem, catalogueOption } from '@/components/workflow/shared';
@@ -212,7 +212,9 @@ export function NewRequestScreen() {
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [requester, setRequester] = useState<ComboboxOption | null>(null);
   const [beneficiary, setBeneficiary] = useState<ComboboxOption | null>(null);
-  const [errors, setErrors] = useState<{ type?: string; lines?: string; reason?: string; urgentReason?: string; beneficiary?: string; form?: Record<string, string> }>({});
+  const [toPlace, setToPlace] = useState<ComboboxOption | null>(null);
+  const [targetKind, setTargetKind] = useState<'person' | 'location'>('person');
+  const [errors, setErrors] = useState<{ type?: string; lines?: string; reason?: string; urgentReason?: string; beneficiary?: string; toLocation?: string; form?: Record<string, string> }>({});
   const [serverMsg, setServerMsg] = useState<string | null>(null);
   const [lineErrors, setLineErrors] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<'draft' | 'submit' | null>(null);
@@ -220,6 +222,7 @@ export function NewRequestScreen() {
 
   const users = useLookup('req-users', lookupsApi.users, userOption, onBehalf);
   const people = useLookup('req-beneficiary', lookupsApi.users, userOption, type?.kind === 'TRANSFER');
+  const places = useLookup('req-to-location', (q) => lookupsApi.locations(q), locationOption, type?.kind === 'TRANSFER');
 
   const kind = type?.kind ?? 'NEW_ITEM';
   const holderId = requester?.value ?? me?.user.id ?? '';
@@ -240,7 +243,8 @@ export function NewRequestScreen() {
   function next() {
     if (step === 0) {
       if (!type) return setErrors({ type: 'Choose what kind of request this is' });
-      if (type.kind === 'TRANSFER' && !beneficiary) return setErrors({ beneficiary: 'Choose who receives it' });
+      if (type.kind === 'TRANSFER' && targetKind === 'person' && !beneficiary) return setErrors({ beneficiary: 'Choose who receives it' });
+      if (type.kind === 'TRANSFER' && targetKind === 'location' && !toPlace) return setErrors({ toLocation: 'Choose the location that receives it' });
     }
     if (step === 1) {
       const p = linesProblem(lines);
@@ -270,7 +274,8 @@ export function NewRequestScreen() {
         urgent,
         ...(urgent ? { urgentReason: urgentReason.trim() } : {}),
         ...(onBehalf && requester ? { requesterId: requester.value } : {}),
-        ...(type.kind === 'TRANSFER' && beneficiary ? { beneficiaryId: beneficiary.value } : {}),
+        ...(type.kind === 'TRANSFER' && targetKind === 'person' && beneficiary ? { beneficiaryId: beneficiary.value } : {}),
+        ...(type.kind === 'TRANSFER' && targetKind === 'location' && toPlace ? { toLocationId: toPlace.value } : {}),
         lines: lines.map(lineBody),
         formData: Object.fromEntries((type.formSchema ?? []).filter((f) => answers[f.key] !== undefined && answers[f.key] !== '').map((f) => [f.key, answers[f.key]])),
         submit,
@@ -365,9 +370,30 @@ export function NewRequestScreen() {
                   </p>
                 )}
                 {type?.kind === 'TRANSFER' && (
-                  <Field label="Receiving person" required hint="Who the item is handed over to." error={errors.beneficiary}>
-                    {(ids) => <Combobox id={ids.id} value={beneficiary} onValueChange={setBeneficiary} {...people} placeholder="Search by name or code" invalid={ids.invalid} />}
-                  </Field>
+                  <>
+                    <Field label="Hand over to" className="max-w-xs">
+                      {(ids) => (
+                        <Select
+                          id={ids.id}
+                          value={targetKind}
+                          onValueChange={(v) => setTargetKind((v as 'person' | 'location') ?? 'person')}
+                          options={[
+                            { value: 'person', label: 'A person' },
+                            { value: 'location', label: 'A location' },
+                          ]}
+                        />
+                      )}
+                    </Field>
+                    {targetKind === 'person' ? (
+                      <Field label="Receiving person" required hint="Who the item is handed over to." error={errors.beneficiary}>
+                        {(ids) => <Combobox id={ids.id} value={beneficiary} onValueChange={setBeneficiary} {...people} placeholder="Search by name or code" invalid={ids.invalid} />}
+                      </Field>
+                    ) : (
+                      <Field label="Receiving location" required hint="The room or desk that receives the item." error={errors.toLocation}>
+                        {(ids) => <Combobox id={ids.id} value={toPlace} onValueChange={setToPlace} {...places} placeholder="Search by name" invalid={ids.invalid} />}
+                      </Field>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -469,10 +495,16 @@ export function NewRequestScreen() {
                   <dd>{type.name || sentenceCase(type.kind)}</dd>
                   <dt className="text-fg-muted">Requester</dt>
                   <dd>{requester?.label ?? me?.user.name}</dd>
-                  {beneficiary && (
+                  {kind === 'TRANSFER' && targetKind === 'person' && beneficiary && (
                     <>
                       <dt className="text-fg-muted">Receiving person</dt>
                       <dd>{beneficiary.label}</dd>
+                    </>
+                  )}
+                  {kind === 'TRANSFER' && targetKind === 'location' && toPlace && (
+                    <>
+                      <dt className="text-fg-muted">Receiving location</dt>
+                      <dd>{toPlace.label}</dd>
                     </>
                   )}
                   <dt className="text-fg-muted">{plural(lines.length, 'Line')}</dt>

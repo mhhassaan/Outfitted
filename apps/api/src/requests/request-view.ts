@@ -20,6 +20,7 @@ export const REQUEST_DETAIL_INCLUDE = {
   createdBy: person,
   cancelledBy: person,
   completedBy: person,
+  toLocation: { select: { id: true, name: true } },
   overriddenBy: person,
   requestType: { select: { id: true, code: true, name: true, kind: true, requiresApproval: true, allowUrgent: true, formSchema: true } },
   requestLinesByRequest: {
@@ -141,6 +142,7 @@ export function toRequestDetailView(r: RequestDetailRow, approvals: ApprovalView
     cancelReason: r.cancelReason,
     cancelledBy: r.cancelledBy,
     completedBy: r.completedBy,
+    toLocation: r.toLocation,
     overriddenById: r.overriddenById,
     overriddenBy: r.overriddenBy,
     overrideReason: r.overrideReason,
