@@ -7,13 +7,13 @@ import { employeesApi, type EmployeeDetail } from '@/lib/api/people';
 import { StatusBadge } from '@/components/ui';
 
 /** Loads the person and frames a joiner, leaver or mover flow (SCR-27 to SCR-29): breadcrumbs, a header and a narrow column. */
-export function FlowShell({ id, title, description, children }: { id: string; title: string; description: string; children: (d: EmployeeDetail) => ReactNode }) {
+export function FlowShell({ id, title, children }: { id: string; title: string; children: (d: EmployeeDetail) => ReactNode }) {
   const q = useQuery({ queryKey: ['employees', 'detail', id], queryFn: () => employeesApi.detail(id) });
   return (
     <>
       <PageHeader
         title={q.data ? `${title}: ${q.data.name}` : title}
-        description={description}
+
         breadcrumbs={[{ label: 'Employees', href: '/employees' }, { label: q.data?.name ?? '…', href: `/employees/${id}` }, { label: title }]}
       />
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data ? children(q.data) : <Skeleton className="h-72 max-w-3xl" />}

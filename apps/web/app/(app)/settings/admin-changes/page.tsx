@@ -106,7 +106,7 @@ export default function AdminChangesPage() {
     <>
       <PageHeader
         title="Admin changes"
-        description="Changes to administrator accounts need a second administrator. A proposal expires after 48 hours."
+
         actions={<Badge tone="info">Two-person rule</Badge>}
       />
       <DataTable

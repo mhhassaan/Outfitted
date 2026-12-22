@@ -117,7 +117,7 @@ export default function CustodyPage() {
   const ready = mode === 'asset' ? assetId.trim().length >= 3 : !!person;
   return (
     <>
-      <PageHeader title="Custody lookup" description="Who held an asset on a day, or what a person held. Rebuilt from assignments, loans and software seats." />
+      <PageHeader title="Custody lookup" />
       <AuditNav />
       <Card className="mb-4 max-w-3xl">
         <CardBody>

@@ -10,7 +10,7 @@ export default function SettingsHomePage() {
   const areas = SETTINGS_AREAS.filter((a) => can(me, a.perms));
   return (
     <>
-      <PageHeader title="Settings" description="Master data, access and policy for the whole company." />
+      <PageHeader title="Settings" />
       {error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : isLoading ? (

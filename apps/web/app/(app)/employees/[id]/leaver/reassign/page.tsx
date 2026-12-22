@@ -199,7 +199,7 @@ function Screen() {
     <>
       <PageHeader
         title="Departure checklist"
-        description="Hand over the leaver's reports, departments, tickets, licenses, stock contacts and approvals. Everything happens in one step, or not at all."
+
         breadcrumbs={[{ label: 'Employees', href: '/employees' }, { label: 'Employee', href: `/employees/${id}` }, { label: 'Departure checklist' }]}
       />
       {eventId ? (

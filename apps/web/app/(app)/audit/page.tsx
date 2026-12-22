@@ -120,7 +120,7 @@ function Screen() {
     <>
       <PageHeader
         title="Audit log"
-        description="Every change, decision and denied attempt, in order. Rows cannot be edited or deleted. Opening this page is itself logged."
+
         actions={
           <Can perm="audit.export">
             <Button onClick={() => setExportOpen(true)} leftIcon={<Download className="size-3.5" aria-hidden />}>

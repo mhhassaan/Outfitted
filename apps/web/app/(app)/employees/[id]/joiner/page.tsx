@@ -102,7 +102,7 @@ function JoinerForm({ d }: { d: EmployeeDetail }) {
 export default function JoinerPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <FlowShell id={id} title="Start joiner" description="Set the start date and desk. A pre-approved request for the department kit is created.">
+    <FlowShell id={id} title="Start joiner">
       {(d) => <JoinerForm d={d} />}
     </FlowShell>
   );

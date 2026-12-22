@@ -1,5 +1,6 @@
 'use client';
 
+import { LogoMark } from '@/components/brand/logo';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
@@ -112,7 +113,7 @@ export function NavList({ menu, compact, onNavigate }: { menu: MenuEntry[]; comp
 export function Brand({ compact }: { compact?: boolean }) {
   return (
     <Link href="/dashboard" className="flex h-12 items-center gap-2 px-4 font-semibold tracking-tight" aria-label="Outfitted IMS, dashboard">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-accent text-xs text-accent-fg">O</span>
+      <LogoMark className="size-7 text-accent" />
       <span className={cn(compact && 'sr-only')}>Outfitted</span>
     </Link>
   );

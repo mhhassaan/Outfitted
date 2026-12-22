@@ -186,7 +186,7 @@ function Inbox() {
     <>
       <PageHeader
         title="Approvals"
-        description={query.data ? `${plural(query.data.total, 'item')} in this view.` : 'Decide what is waiting for you.'}
+        description={query.data ? `${plural(query.data.total, 'item')} in this view.` : undefined}
         actions={
           <>
             <Can perm="requests.approve">

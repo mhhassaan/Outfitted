@@ -50,7 +50,7 @@ export default function SystemStatusPage() {
       <PageHeader
         title="System status"
         breadcrumbs={[{ label: 'Settings', href: '/settings' }, { label: 'System status' }]}
-        description="Backup freshness, storage, audit integrity and the scheduler."
+
         actions={
           <>
             {canRun && (

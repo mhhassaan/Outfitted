@@ -84,7 +84,7 @@ function Screen() {
     <>
       <PageHeader
         title="Tickets"
-        description="Faults, repairs and preventive work. A fault puts the asset in repair until it is fixed or the ticket is cancelled."
+
         actions={
           <Can perm="tickets.create">
             <LinkButton href="/tickets/new" variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />}>

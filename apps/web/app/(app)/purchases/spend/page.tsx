@@ -35,7 +35,7 @@ function Report() {
   const years = Array.from({ length: 15 }, (_, i) => new Date().getFullYear() - i);
   return (
     <>
-      <PageHeader title="Purchase spend" description="Accepted goods by invoice date, falling back to receipt date. Each financial year runs from July to June. Reversals are excluded." />
+      <PageHeader title="Purchase spend" />
       <PurchaseNav />
       <DataTable
         caption="Purchase spend"

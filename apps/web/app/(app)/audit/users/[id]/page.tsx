@@ -43,7 +43,7 @@ function Screen() {
       <PageHeader
         title={`Activity of ${name}`}
         breadcrumbs={[{ label: 'Audit log', href: '/audit' }, { label: name }]}
-        description="Everything this person did, and everything done on their behalf, newest first."
+
         actions={<LinkButton href={`/employees/${id}`}>Open employee</LinkButton>}
       />
       <AuditNav />

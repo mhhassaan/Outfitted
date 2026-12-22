@@ -123,13 +123,7 @@ export default function ClearancePage() {
             <Skeleton className="h-6 w-48" />
           )
         }
-        description={
-          e ? (
-            <>
-              Last working day <DateText value={e.effectiveDate} />. The account becomes inactive the day after clearance.
-            </>
-          ) : undefined
-        }
+
         actions={
           e && (
             <>

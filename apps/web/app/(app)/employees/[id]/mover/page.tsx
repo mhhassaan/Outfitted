@@ -159,7 +159,7 @@ function MoverForm({ d }: { d: EmployeeDetail }) {
 export default function MoverPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <FlowShell id={id} title="Start mover" description="Change department, floor, desk or manager from a date. Desk-bound items stay with the desk.">
+    <FlowShell id={id} title="Start mover">
       {(d) => <MoverForm d={d} />}
     </FlowShell>
   );

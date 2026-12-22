@@ -25,7 +25,7 @@ export function ReportsHub() {
 
   return (
     <>
-      <PageHeader title="Reports" description="Browse reports by area to view results, save filters, and export data." />
+      <PageHeader title="Reports" />
       {catalogue.isPending ? (
         <div role="status" className="space-y-4">
           <span className="sr-only">Loading reports</span>

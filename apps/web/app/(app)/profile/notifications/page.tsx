@@ -38,7 +38,7 @@ export default function NotificationPreferencesPage() {
       <PageHeader
         title="Notification choices"
         breadcrumbs={[{ label: 'My account', href: '/profile' }, { label: 'Notification choices' }]}
-        description="Clear a box to stop that type of notification. Notices about approvals, security and system faults always arrive."
+
         actions={
           <Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={() => save.mutate()}>
             Save

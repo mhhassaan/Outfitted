@@ -103,7 +103,7 @@ function JobsConsole() {
       <PageHeader
         title="Jobs console"
         breadcrumbs={[{ label: 'Settings', href: '/settings' }, { label: 'Jobs console' }]}
-        description="Run scheduled tasks on demand and review their outcomes."
+
         actions={
           <>
             {canReadStatus && (

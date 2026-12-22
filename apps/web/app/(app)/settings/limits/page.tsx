@@ -203,10 +203,7 @@ export default function LimitsPage() {
   );
   return (
     <>
-      <PageHeader
-        title="Limits and approver positions"
-        description="Thresholds, reminder days, loan rules and who holds each approver position. Every change needs a reason and is written to the audit log."
-      />
+      <PageHeader title="Limits and approver positions" />
       <ViewOnlyBanner manage="settings.manage" />
       <div className="relative mb-4 max-w-xs">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-subtle" aria-hidden />

@@ -90,7 +90,7 @@ function EmployeesScreen() {
     <>
       <PageHeader
         title="Employees"
-        description="Everyone you may see, with the floor and desk they use."
+
         actions={
           <>
             <LinkButton href="/employees/tree" leftIcon={<GitFork className="size-3.5" aria-hidden />}>

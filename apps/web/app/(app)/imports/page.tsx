@@ -41,7 +41,7 @@ function Inner() {
     <>
       <PageHeader
         title="Imports"
-        description="Recent CSV imports, dry runs included."
+
         actions={
           <LinkButton href="/imports/new" variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />}>
             New import
