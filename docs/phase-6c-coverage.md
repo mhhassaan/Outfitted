@@ -51,7 +51,6 @@ Functional:
 - Fulfilment differs from the SRS: no reserve step, no completer recorded, APPROVED stays until the first fulfil call (FR-REQ-027 to 029).
 - Manual stock receive needs `stock.issue` instead of `purchases.receive`, and the vendor is stored only in a note (FR-STK-006). Ad-hoc `POST /stock/issue` accepts any `requestId` without checking it is an approved consumable request.
 - Borrower acknowledgement of a loan with the two-day reminder is not built (BR-044). BR-225 sends a notification only, the loaner is issued by hand.
-- Kit selection uses only an explicit kit or the department default, and ignores role links and the `kit.default` setting (FR-CFG-021).
 - Spend report uses invoice date, the SRS says purchase date (FR-PUR-015). Usage-based licenses reuse `costPerSeat` with no per-month history (FR-LIC-020).
 - Missing: asset-versus-consumable suggestion (FR-AST-005), HR review after two losses (FR-ASG-026). Partial: location transfer requests, reservation start time, per-line cancel with a note.
 - Notification preferences have no API or screen (FR-NTF-017). `APPROVAL_NEEDED` is never auto-resolved (FR-NTF-019). One bad record aborts several jobs, and `approval-reminders` failures are forced to SUCCESS (`dispatcher.ts:154`).
