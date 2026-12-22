@@ -37,9 +37,6 @@
   --danger-fg: oklch(0.45 0.18 25);
   --danger-border: oklch(0.88 0.07 20);
   --danger: oklch(0.5 0.21 25);
-  --success-solid: oklch(0.52 0.13 155);
-  --warning-solid: oklch(0.8 0.15 82);
-  --warning-solid-fg: oklch(0.25 0.06 65);
   --info-bg: oklch(0.96 0.025 245);
   --info-fg: oklch(0.42 0.12 250);
   --info-border: oklch(0.88 0.05 245);
@@ -84,9 +81,6 @@
   --danger-fg: oklch(0.84 0.1 20);
   --danger-border: oklch(0.4 0.1 20);
   --danger: oklch(0.55 0.2 25);
-  --success-solid: oklch(0.55 0.13 155);
-  --warning-solid: oklch(0.78 0.15 82);
-  --warning-solid-fg: oklch(0.22 0.05 65);
   --info-bg: oklch(0.27 0.05 245);
   --info-fg: oklch(0.84 0.09 245);
   --info-border: oklch(0.38 0.07 245);
@@ -121,9 +115,6 @@
   --color-accent-soft: var(--accent-soft);
   --color-ring: var(--ring);
   --color-danger: var(--danger);
-  --color-success-solid: var(--success-solid);
-  --color-warning-solid: var(--warning-solid);
-  --color-warning-solid-fg: var(--warning-solid-fg);
   --color-success-bg: var(--success-bg);
   --color-success-fg: var(--success-fg);
   --color-success-border: var(--success-border);
@@ -234,16 +225,22 @@ time,
   --emboss-drop: oklch(0.3 0.15 25 / 0.4);
 }
 .emboss-success {
-  --e-base: var(--success-solid);
-  --emboss-hl: oklch(1 0 0 / 0.25);
-  --emboss-lo: oklch(0.2 0.08 155 / 0.45);
-  --emboss-drop: oklch(0.3 0.1 155 / 0.4);
+  --e-base: var(--success-bg);
+  --emboss-hl: oklch(1 0 0 / 0.55);
+  --emboss-lo: oklch(0.5 0.08 155 / 0.18);
+  --emboss-drop: oklch(0.4 0.08 155 / 0.16);
 }
 .emboss-caution {
-  --e-base: var(--warning-solid);
-  --emboss-hl: oklch(1 0 0 / 0.4);
-  --emboss-lo: oklch(0.3 0.09 70 / 0.45);
-  --emboss-drop: oklch(0.35 0.1 70 / 0.4);
+  --e-base: var(--warning-bg);
+  --emboss-hl: oklch(1 0 0 / 0.55);
+  --emboss-lo: oklch(0.55 0.1 75 / 0.2);
+  --emboss-drop: oklch(0.45 0.1 75 / 0.16);
+}
+.dark .emboss-success,
+.dark .emboss-caution {
+  --emboss-hl: oklch(1 0 0 / 0.08);
+  --emboss-lo: oklch(0 0 0 / 0.35);
+  --emboss-drop: oklch(0 0 0 / 0.3);
 }
 .emboss-primary:hover:not(:disabled) {
   --e-base: var(--accent-hover);
