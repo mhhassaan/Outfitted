@@ -10,6 +10,7 @@ import { ADMIN_PASSWORD, FixtureUser, loginAs, makeUser } from './auth-helpers';
 import { catalogue, floorAndDesks, giveAsset, giveSeat, requestTypes } from './people-fixtures';
 import { FakeMailer, Person, auditActions, countAudit, createRbacApp, freshRbacWorld, person } from './rbac-helpers';
 import { ownerClient } from './helpers';
+import { setSetting } from './requests-helpers';
 
 /** Calendar date in the company time zone, `days` from today (the API compares dates in Asia/Karachi). */
 const ymd = (days: number): string => localDate(new Date(Date.now() + days * 86_400_000), 'Asia/Karachi');
@@ -361,6 +362,22 @@ describe('people: directory, joiner, leaver, mover, clearance, audit views (inte
     let reqId: string;
 
     beforeAll(async () => {
+      // The write-off a MISSING line opens needs its chain: the line manager, then the Finance head (FR-ASG-025).
+      const financeHead = await makeUser(owner, roles, { name: 'Faye Finance Head' });
+      await setSetting(app, 'approver.financeHead', financeHead.id);
+      await owner.approvalRule.create({
+        data: {
+          name: 'Clearance write-off approval',
+          priority: 500,
+          subject: 'WRITE_OFF',
+          approvalRuleStepsByRule: {
+            create: [
+              { stepOrder: 1, approverType: 'LINE_MANAGER' },
+              { stepOrder: 2, approverType: 'POSITION', positionKey: 'FINANCE_HEAD' },
+            ],
+          },
+        },
+      });
       leaver = await makeUser(owner, roles, { name: 'Leo Leaver', password: ADMIN_PASSWORD, managerId: mgr.user.id });
       lc = { user: leaver, c: await login(leaver) };
       report = await makeUser(owner, roles, { name: 'Rita Report', managerId: leaver.id });
@@ -442,6 +459,9 @@ describe('people: directory, joiner, leaver, mover, clearance, audit views (inte
       const miss = await itm.c.patch(`/clearance-lines/${laptop.id}`, { status: 'MISSING', note: 'Not in the bag at the exit interview' });
       expect(miss.status).toBe(200);
       expect((await owner.asset.findUniqueOrThrow({ where: { id: laptopId } })).lossReviewPending).toBe(true);
+      const writeOff = await owner.disposal.findFirstOrThrow({ where: { assetId: laptopId } });
+      expect(writeOff.status).toBe('PROPOSED');
+      expect((await owner.approval.findMany({ where: { subjectType: 'WRITE_OFF', subjectId: writeOff.id }, orderBy: { stepOrder: 'asc' } })).map((a) => a.stepOrder)).toEqual([1, 2]);
       expect((await itm.c.post(`/employee-events/${eventId}/clear`)).status).toBe(409);
       const esc = await itm.c.patch(`/clearance-lines/${laptop.id}`, { status: 'ESCALATED_HR', note: 'Loss report filed, HR to review' });
       expect(esc.status).toBe(200);
@@ -575,6 +595,49 @@ describe('people: directory, joiner, leaver, mover, clearance, audit views (inte
   });
 
   // ---- deactivation guard -----------------------------------------------------------------------------------------------------------
+
+  describe('clearance returns follow the asset return rules (FR-ASG-022 to 025, BR-216)', () => {
+    let eventId2: string;
+    let wipeLaptop: string;
+    let brokenLaptop: string;
+    let wipeLine: string;
+    let brokenLine: string;
+
+    beforeAll(async () => {
+      await owner.category.updateMany({ where: { tagPrefix: 'LAP' }, data: { requiresDataWipe: true } });
+      const second = await makeUser(owner, roles, { name: 'Lena Leaver', managerId: mgr.user.id });
+      wipeLaptop = (await giveAsset(owner, { tag: 'OFT-LAP-91001', modelId: cat.laptop.id, userId: second.id, byId: itm.user.id })).asset.id;
+      brokenLaptop = (await giveAsset(owner, { tag: 'OFT-LAP-91002', modelId: cat.laptop.id, userId: second.id, byId: itm.user.id })).asset.id;
+      const ev = await hr.c.post('/employee-events', { type: 'LEAVER', userId: second.id, effectiveDate: ymd(30) });
+      expect(ev.status).toBe(201);
+      eventId2 = ev.body.id;
+      const lines = await owner.clearanceLine.findMany({ where: { employeeEventId: eventId2 } });
+      wipeLine = lines.find((l) => l.assetId === wipeLaptop)!.id;
+      brokenLine = lines.find((l) => l.assetId === brokenLaptop)!.id;
+    });
+
+    it('a laptop cannot go back to stock without a wipe record, and the record is kept with who and when', async () => {
+      const refused = await itm.c.patch(`/clearance-lines/${wipeLine}`, { status: 'RETURNED' });
+      expect(refused.status).toBe(422);
+      expect(refused.body.code).toBe('BUSINESS_RULE');
+      expect((await owner.asset.findUniqueOrThrow({ where: { id: wipeLaptop } })).status).toBe('ASSIGNED');
+      const ok = await itm.c.patch(`/clearance-lines/${wipeLine}`, { status: 'RETURNED', dataWipeMethod: 'PURGE' });
+      expect(ok.status).toBe(200);
+      expect((await owner.asset.findUniqueOrThrow({ where: { id: wipeLaptop } })).status).toBe('IN_STOCK');
+      const a = await owner.assignment.findFirstOrThrow({ where: { assetId: wipeLaptop }, orderBy: { assignedAt: 'desc' } });
+      expect(a).toMatchObject({ dataWipeMethod: 'PURGE', wipedById: itm.user.id });
+      expect(a.wipedAt).not.toBeNull();
+      expect(await owner.notification.count({ where: { type: 'ASSET_RETURNED', entityId: a.id } })).toBe(1);
+    });
+
+    it('a damaged return sends the asset to repair and opens a corrective ticket', async () => {
+      const r = await itm.c.patch(`/clearance-lines/${brokenLine}`, { status: 'RETURNED_DAMAGED', note: 'Cracked screen found at the exit check' });
+      expect(r.status).toBe(200);
+      expect((await owner.asset.findUniqueOrThrow({ where: { id: brokenLaptop } })).status).toBe('IN_REPAIR');
+      const ticket = await owner.maintenanceTicket.findFirstOrThrow({ where: { assetId: brokenLaptop, type: 'CORRECTIVE' } });
+      expect(ticket.title).toContain('Damaged on return');
+    });
+  });
 
   describe('deactivation outside a leaver event', () => {
     it('a manager with reports cannot be deactivated (409 DEPARTURE_OPEN); once the reports move it works', async () => {
