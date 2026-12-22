@@ -13,7 +13,7 @@ import { cn, sentenceCase } from '@/lib/utils';
 
 const percent = new Intl.NumberFormat('en-PK', { maximumFractionDigits: 1 });
 
-type Action = { row: DashboardRow; kind: 'approve' | 'override' };
+export type Action = { row: DashboardRow; kind: 'approve' | 'override' };
 type OverrideStep = { id: string; stepOrder: number; status: string; approver: { name: string } };
 
 function MetricValue({ metric }: { metric: DashboardMetric }) {
@@ -159,7 +159,7 @@ function OverviewPanel({ panel, onAction }: { panel: DashboardPanel; onAction: (
   );
 }
 
-function DecisionDialog({ action, onClose, onDone }: { action: Action; onClose: () => void; onDone: () => void }) {
+export function DecisionDialog({ action, onClose, onDone }: { action: Action; onClose: () => void; onDone: () => void }) {
   const row = action.row;
   const detail = useQuery({
     queryKey: ['approvals', 'dashboard-override', row.id],
