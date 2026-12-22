@@ -106,7 +106,7 @@ CI (`.github/workflows/ci.yml`) must be green on every PR: lint, format, types, 
 
 ## 8. Git workflow
 
-- Repo: github.com/mhhassaan/Outfitted. **One descriptive branch and one PR per phase** (for example `feature/phase-5-purchasing-disposal-depreciation`). Never push to `main`.
+- Repo: github.com/mhhassaan/Outfitted. **One descriptive branch and one PR per substantial milestone** (for example `feature/phase-5-purchasing-disposal-depreciation`). Never push to `main`.
 - **Hassaan merges PRs himself** in the GitHub UI. Open the PR and leave the merge to him.
 - Commits are authored as `mhhassaan <mh.hassaan03@gmail.com>`. Keep the Co-Authored-By trailer for the AI that did the work (for Codex, use its own co-author line).
 - PR descriptions must list **everything done on the branch in detail** (modules, endpoints, screens, seed, tests, known gaps), like PR #5. A PR template may exist; mirror its headings.
@@ -184,12 +184,24 @@ The smoke tests above used isolated data. Never point `db:reset` or the integrat
 - **Slow Neon seed:** see section 6.
 - PR #7 addressed the reported login URL issue and added web and API protections. The owner deferred further review. Phase 6 still includes security testing.
 
-### Remaining phases
+### Phase 6C plan
 
-1. Reconcile the full demo seed with the SRS data requirements. Review the open gaps above and test report permissions, job retries and notification delivery.
-2. Measure navigation and dashboard performance, run accessibility checks and test restore of both database and attachment storage in an isolated environment.
-3. Run the security and acceptance checks, record evidence for SRS 8.2.7, and close the deployment checklist in 9.6.
-4. Complete the role guides, admin runbook, ERD and final README. Use SRS 9.5 to assess readiness. A green build alone does not establish release readiness.
+The following sequence is proposed for acceptance and release readiness. The owner has not signed off these stages. Keep evidence separate from assumptions and record any change to priorities here.
+
+**6C.1 — Review SRS coverage first.** Suggested branch `docs/phase-6c-srs-coverage`. Create `docs/phase-6c-coverage.md` against a recorded main commit. The existing SRS gap audit explains how v1.3 was written. This review should compare the running implementation with v1.3.
+
+1. Start with the phase exit criteria in 9.1.1, UAT scenarios in 8.2.7, definitions of done in 9.5 and 9.5.1, and deployment checklist in 9.6.1. Cross-reference the screen, functional requirement, business rule and test IDs for each workflow. Consult section 10 for decisions.
+2. Record one row per check with the SRS reference, expected behavior, affected role, code or screen path, test or manual evidence, status and remaining action. Use **verified**, **partial**, **missing** or **unverified**. A route existing alone does not prove a workflow works.
+3. Reproduce the known gaps above before prioritising fixes. Include denied access, audit history, empty states and retries. Distinguish a missing feature from an untested one. Flag release blockers and any decisions the owner needs to make.
+4. Submit the coverage matrix and prioritised backlog for review. Link the evidence from this file. Keep implementation changes in subsequent PRs so reviewers can see which findings each change resolves.
+
+| Proposed stage                      | Work and evidence to deliver                                                                                                                                                                                                                                      |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **6C.2 — Feature and seed gaps**    | Address confirmed omissions in priority order. Compare the full demo seed with SRS 4.9 on an isolated database. Record counts, scenario coverage, repeat-seed behavior and audit verification.                                                                    |
+| **6C.3 — Performance**              | Reproduce slow navigation with a production web build. Measure dashboard and screen transitions, API latency, query counts and database time. Compare before and after under the same conditions. Verify that cache changes preserve permission boundaries.       |
+| **6C.4 — Accessibility and mobile** | Check keyboard navigation, focus, forms, contrast and narrow layouts against the UI requirements. Include My items and scanning on mobile. Record affected routes, fixes and screenshots.                                                                         |
+| **6C.5 — Operations and security**  | Restore database and attachments together in isolation. Verify audit continuity, scheduled retries, backup alerts and SMTP delivery. Revisit the deferred security review and audit exceptions with the owner. Record deployment and rollback checks under 9.6.1. |
+| **6C.6 — Acceptance and release**   | Run the role-based UAT scripts in 8.2.7, collect outcomes and owner sign-off, and complete role guides, the admin runbook, ERD and README. Reconcile open issues against 9.5.1 before recommending release.                                                       |
 
 ## 10. How to work
 
