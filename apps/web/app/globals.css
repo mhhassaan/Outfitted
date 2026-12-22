@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Hover styles only on devices that can hover, so taps do not leave them stuck (audit S2). */
+@custom-variant hover (@media (hover: hover) { &:hover });
 
 /* Design tokens (docs/ui-direction.md). Light is the default; .dark is set by next-themes. */
 :root,
@@ -13,7 +15,8 @@
   --surface-2: oklch(0.967 0.003 260);
   --surface-3: oklch(0.94 0.004 260);
   --border: oklch(0.915 0.005 260);
-  --border-strong: oklch(0.85 0.007 260);
+  /* Control edges and the switch track: 3.6:1 on surface, 3.3:1 on surface-2 (WCAG 1.4.11). Hairlines use --border. */
+  --border-strong: oklch(0.62 0.01 260);
   --fg: oklch(0.21 0.01 262);
   --fg-muted: oklch(0.47 0.012 262);
   --fg-subtle: oklch(0.52 0.012 262);
@@ -56,7 +59,8 @@
   --surface-2: oklch(0.235 0.01 262);
   --surface-3: oklch(0.27 0.011 262);
   --border: oklch(0.3 0.01 262);
-  --border-strong: oklch(0.38 0.012 262);
+  /* 4.6:1 on surface, 3.0:1 on surface-2 */
+  --border-strong: oklch(0.52 0.012 262);
   --fg: oklch(0.96 0.003 262);
   --fg-muted: oklch(0.74 0.01 262);
   --fg-subtle: oklch(0.64 0.012 262);
@@ -148,6 +152,8 @@ h3 {
   letter-spacing: -0.01em;
 }
 table,
+dd,
+time,
 .tnum {
   font-variant-numeric: tabular-nums;
 }
@@ -291,6 +297,14 @@ table,
   transform: translateY(100%);
 }
 
+@media (max-width: 639px) {
+  /* Dialogs become bottom sheets on phones. */
+  .dialog-popup[data-starting-style],
+  .dialog-popup[data-ending-style] {
+    transform: translateY(100%);
+  }
+}
+
 @keyframes skeleton {
   0%,
   100% {
@@ -325,9 +339,36 @@ table,
   .tooltip-popup[data-ending-style] {
     transform: none;
   }
+  /* Remove movement, keep the fade. */
+  .dialog-popup[data-starting-style],
+  .dialog-popup[data-ending-style],
   .sheet-popup[data-starting-style],
   .sheet-popup[data-ending-style] {
     transform: none !important;
+    opacity: 0;
+  }
+  /* A busy spinner that stops looks frozen: slow it down instead. */
+  .animate-spin {
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* Touch targets: below 640 px an invisible 44 px hit area centred on small controls (desktop density stays 28/32 px). */
+@layer components {
+  @media (max-width: 639px) {
+    .hit-slop {
+      position: relative;
+    }
+    .hit-slop::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
   }
 }
 

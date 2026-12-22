@@ -7,7 +7,7 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { cn } from '@/lib/utils';
 
 export const buttonVariants = cva(
-  'press inline-flex shrink-0 [&_svg]:shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
+  'press hit-slop inline-flex shrink-0 [&_svg]:shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
   {
     variants: {
       variant: {
