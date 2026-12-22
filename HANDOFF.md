@@ -2,7 +2,9 @@
 
 ## Resume here
 
-Phase 6A merged in [PR #9](https://github.com/mhhassaan/Outfitted/pull/9) at `b84f097`. **Phase 6B, operations**, is implemented and submitted for review in [PR #10](https://github.com/mhhassaan/Outfitted/pull/10) on `feature/phase-6b-operations`. Check `git status -sb`, `git log --oneline b84f097..HEAD` and the PR on GitHub before changing anything. If the owner has merged it, fetch the new main and branch from that commit. Otherwise resume this branch and keep its review history intact.
+**Phase 6B is merged. Phase 6C.1 is next.** The last implementation merge was [PR #10](https://github.com/mhhassaan/Outfitted/pull/10) at `ce19ce8`. The owner merged it after CI passed. No release sign-off has been recorded.
+
+Start with `git status -sb` and `git fetch origin main`. Check `git log --first-parent --oneline -8 origin/main` for work after this handoff. With a clean tree, branch from the latest main for the SRS coverage review. See [section 9](#9-state-of-the-project) for the takeover history and [the Phase 6C plan](#phase-6c-plan) for the first deliverable. The operations branch is historical.
 
 The owner wants a separate, descriptive commit for each completed unit, as in PR #5. Keep related commits on one branch, open a detailed PR with evidence and limitations, and leave merging to the owner. If delegating, the owner requested GPT-6.3 Astra as orchestrator and GPT-6.2 Sol at medium effort for subagents where available.
 
@@ -105,7 +107,7 @@ CI (`.github/workflows/ci.yml`) must be green on every PR: lint, format, types, 
 ## 8. Git workflow
 
 - Repo: github.com/mhhassaan/Outfitted. **One descriptive branch and one PR per phase** (for example `feature/phase-5-purchasing-disposal-depreciation`). Never push to `main`.
-- **Hassaan squash-merges PRs himself** in the GitHub UI (for Verified commits). Open the PR, do not merge it.
+- **Hassaan merges PRs himself** in the GitHub UI. Open the PR and leave the merge to him.
 - Commits are authored as `mhhassaan <mh.hassaan03@gmail.com>`. Keep the Co-Authored-By trailer for the AI that did the work (for Codex, use its own co-author line).
 - PR descriptions must list **everything done on the branch in detail** (modules, endpoints, screens, seed, tests, known gaps), like PR #5. A PR template may exist; mirror its headings.
 - Hassaan wants **screenshots of new screens** committed under `docs/screenshots/phase-N/` (1440px desktop; mobile for My items and scan).
@@ -120,17 +122,39 @@ CI (`.github/workflows/ci.yml`) must be green on every PR: lint, format, types, 
 | 3     | Requests, approvals, consumable stock                                                                 | Merged, PR #3                                              |
 | 4     | Licenses, maintenance, loans, request license/return lines, `GET /me/waiting`, approval-rules builder | Merged, PR #5 (PR #4 was the remote-seed fix, also merged) |
 | 5     | Purchasing, disposal, depreciation                                                                    | Merged, PR #8                                              |
-| 6     | Reports, dashboards, notifications, jobs, hardening                                                   | 6A merged in #9, 6B submitted in #10, 6C pending           |
+| 6     | Reports, dashboards, notifications, jobs, hardening                                                   | 6A merged in #9, 6B merged in #10, 6C pending              |
+
+### Where Codex took over
+
+The starting point was `9ec988a`, the [original handoff in PR #6](https://github.com/mhhassaan/Outfitted/pull/6). Main already contained Phase 4 ([#5](https://github.com/mhhassaan/Outfitted/pull/5)), the remote seed improvements in #4 and the login URL and security fixes in [#7](https://github.com/mhhassaan/Outfitted/pull/7). The owner deferred further security review and asked Codex to proceed with Phase 5. The following three implementation PRs cover the work since takeover.
+
+To review what each phase changed, run `git diff --stat 9ec988a 114f067`, then compare the next consecutive merge hashes below. Use `git log --oneline --no-merges b84f097..ce19ce8` for the individual operations commits, including the fixes made during CI.
 
 ### Phase 5 implementation
 
-See the README for workflows and seed scenarios. Purchases, short closes, disposals and write-offs use the existing approval registry. A new purchase approval cycle appends steps after the closed chain. A write-off routes first to the holder’s manager, then to Finance. The purchasing and disposal modules use forward migrations and the existing asset, stock, license and audit services. The dashboard access cards have been removed. Phase 5 also links confirmed loan losses and repair loaners to their source records.
+[PR #8](https://github.com/mhhassaan/Outfitted/pull/8) merged at `114f067`. Review [the screens](docs/screenshots/phase-5) alongside `apps/api/src/purchases`, `receipts` and `disposals`.
+
+- **Requests and quotes.** Low stock, unfulfilled request lines and exhausted license seats can initiate purchases. Quote selection retains evidence. Gross value determines approval routing. At PKR 100,000 the requester needs three quotes or a documented exception.
+- **Ordering and delivery.** Approved requests become orders with printable PDFs. A price increase above tolerance (5% by default) appends an approval cycle without replacing earlier decisions. Partial deliveries keep remaining quantities open. High-value short closes go to Finance.
+- **Inventory and Finance.** Accepted receipts create assets, stock movements or license seats. Rejected items remain open for replacement. Vendor returns track debit notes. Reversals undo unused receipts and their inventory movements. Spend and withholding reports exclude reversals.
+- **Disposal and loss.** A pending disposal blocks reassignment and checkout. Completion records wipe evidence, freezes book value and calculates gain or loss. Write-offs go through the holder’s manager and Finance. Confirmed loan loss opens a write-off and recovery cancels an open chain. Repair loaners link back to their source records.
+- **Integration.** Reused the approval registry, audit service and custody workflows. Added three forward migrations, seed scenarios and integration coverage. Removed dashboard permission summaries. After this PR the owner requested smaller commits, so subsequent phases split API, screens, tests and documentation by completed unit.
 
 ### Phase 6A implementation
 
-PR #9 delivered the report catalogue, dashboard, named browser views, notification inbox and Finance snapshot commands. See README for the reporting API and close process. Use the same branch for related work and commit each logical unit as it is completed, following the granular history of PR #5. Keep API, web, test and documentation changes easy to review.
+[PR #9](https://github.com/mhhassaan/Outfitted/pull/9) merged at `b84f097`. See [the screens](docs/screenshots/phase-6a) and the API modules `dashboard`, `reports`, `snapshots` and `notifications`.
+
+- **Dashboard.** Personal counts and pending approvals stay live. Other panels cache results for up to one minute per user and permission scope. Preserve those boundaries when profiling slow navigation.
+- **Reports.** The R1–R36 catalogue, row previews and exports enforce domain access, team scope and cost visibility. HR has a names-only holder view. Saved filters live in the browser per user and page. CSV exports use applied filters, formula-safe text, a UTF-8 BOM and a 50,000-row limit. R32 prints a person’s holdings as a PDF.
+- **Financial closes.** R6 uses book values and an append-only monthly depreciation schedule. R31 groups department spend by kind and July–June financial year. R33 reads the frozen June close. Retrying a close preserves the first snapshot. Phase 6A introduced manual closes and 6B scheduled them.
+- **Inbox.** The bell displays the unread count and latest 50 alerts. The inbox filters by date, type and read state. Users can mark items read or unread, dismiss them and follow links to the relevant records.
 
 ### Phase 6B implementation
+
+[PR #10](https://github.com/mhhassaan/Outfitted/pull/10) merged at `ce19ce8`. See [Jobs](docs/screenshots/phase-6b/jobs.png) and [Status](docs/screenshots/phase-6b/status.png).
+
+- The dispatcher unifies scheduled and manual execution, records skipped and failed attempts and prevents overlapping runs of the same job. Scheduled work includes inventory alerts, license and loan follow-up, maintenance, approval reminders, delegation windows, employee transitions, clearance and contract reminders, admin expiry and the financial closes.
+- Daily digests use pending work and notification preferences. Consistency and backup checks alert administrators. Audit verification exports chain heads. Dedicated retention work covers archives, expired tokens, imports, notifications, job history and leaver anonymisation. The reset path reads permission grants inside the active transaction to avoid blocking on its own locks.
 
 - `apps/api/src/jobs/catalogue.ts` defines the 26 SRS schedules plus the monthly R6 depreciation close. `dispatcher.ts` uses Karachi business dates and PostgreSQL transaction advisory locks. Only the HTTP entry point starts timers. Set `SCHEDULER_ENABLED=false` for manual-only operation. Never enable automatic retention against a database you intend to keep without checking its policy, credentials and archive volume.
 - The jobs console at `/settings/jobs` uses `GET /jobs`, `GET /jobs/runs` and `POST /jobs/{name}/run`. All need `jobs.run`. Financial closes also require `reports.finance`. Destructive jobs refuse simulated dates. Check the JobRun status and affected counts, since a completed HTTP request can report a failed job.
@@ -138,13 +162,20 @@ PR #9 delivered the report catalogue, dashboard, named browser views, notificati
 - `apps/api/src/demo` contains the guarded reset. Only use a disposable demo database. T-78 and section 9.7 specify the exact confirmation `RESET DEMO`. The caller needs the System Admin role and jobs.run, demo environment and mode, reset enabled, seed mode other than none and matching application and owner database targets. The web and CLI paths share `apps/api/db/reset.sql`. Reset logs the action on the fresh chain and invalidates existing sessions.
 - Apply all forward migrations including `20261221100000_retention_jobs`. Keep the owner, application and retention URLs distinct. Never copy credentials into the handoff or PR. Check `.env.example` for scheduling, backup, archive and mail configuration.
 
-### Verification and continuation
+### Verification and CI fixes
 
-Local verification for PR #10 used Node 24 and isolated PostgreSQL databases. Lint, formatting, type checks, both production builds, migration checks (443 protected objects) and 367 API unit tests passed. The initial end-to-end run passed 549 of 550 tests across 32 suites. The audit test selected an unrelated leaver after contract fixtures were added. It now uses the exact clearance event ID. All 35 people tests passed on rerun. The separate operations and snapshot run passed 6 tests, including the four new operations tests. Check `gh pr checks 10` for a complete run on the latest commit.
+[Final PR #10 CI run](https://github.com/mhhassaan/Outfitted/actions/runs/50878502941) passed on `5d2da4d` before merge. GitHub reported 367 unit tests passed, 553 integration tests passed and one skipped, and 22 route inventory tests passed. The separate T-62 role and integrity job passed. Formatting, lint, types, migrations, repeat seeding, build and dependency audit passed. The audit still used four existing documented exceptions. Recheck their expiry before release.
+
+These fixes explain differences between early test reports and the merged code.
+
+- **Clearance history** (`97bdd85`). The contract fixtures introduced another leaver. The audit assertion now uses the exact event that produced the denied clearance attempt.
+- **Repeat seeding** (`b74a1f9`, `9809f74`). A transactional reset gives assets identical creation times. Matching globally by time and tag paired a chair with the IT actor and caused a 403. Replay now matches by model and tag order. The regression test forces equal timestamps. Keep the category authorization check intact.
+- **Dependency audit** (`516b636`). Upgraded Nodemailer from 8.0.11 to 10.6.10 for three high-severity advisories. The local SMTP loopback test passed. No new audit exception was added.
+- **Karachi dates** (`05e21e3`, `5d2da4d`). Between 19:00 and midnight UTC, the business date is already tomorrow in Karachi. Stock, license and delegation fixtures now use the business calendar. All 107 tests in the affected suites passed locally during that window.
 
 On a disposable small demo, all 27 manual handlers ran without failures. The stock-count reminder skipped outside the first working day and monthly depreciation skipped an existing close. A second API boot with timers enabled returned 27 next-run dates. Verified CLI reseed and HTTP reset with re-dating, then confirmed the prior session received 401. See [Jobs](docs/screenshots/phase-6b/jobs.png) and [Status](docs/screenshots/phase-6b/status.png). External SMTP, production-sized remote reset, long-running timers and restore from backups remain unverified.
 
-**Next agent:** Check the PR and CI first. Resolve any failures on the operations branch. After merge, start Phase 6C on a new branch from updated main. Begin with a checklist mapping SRS 8.2.7, 9.5 and 9.6 to existing test evidence and gaps, then reconcile the full demo seed and profile the reported navigation delay. Keep the deferred security review visible in the release checklist. Do not run reset or destructive tests on shared data.
+The smoke tests above used isolated data. Never point `db:reset` or the integration suite at shared or production data.
 
 ### Known gaps and leftovers
 
