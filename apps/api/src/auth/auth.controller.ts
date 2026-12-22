@@ -40,7 +40,7 @@ export class AuthController {
 
   @Get('demo-accounts')
   @Public()
-  @ApiOperation({ summary: 'Seeded demo users and the shared demo password for the login picker. 404 unless DEMO_MODE is on and NODE_ENV is not production (UI-023, R-31).' })
+  @ApiOperation({ summary: 'Seeded demo users and the shared demo password for the quick login panel. 404 in production (UI-023, R-31).' })
   @ApiErrorResponses(404)
   demoAccounts() {
     return this.demo.list();

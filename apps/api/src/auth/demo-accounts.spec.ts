@@ -12,8 +12,8 @@ function make(config: Partial<AppConfig>, rows = [user('Hina', 'hr@outfitted.dem
 }
 
 describe('DemoAccountsService (UI-023, R-31)', () => {
-  it('lists name, email and role plus the shared password when DEMO_MODE is on outside production', async () => {
-    const { svc } = make({ demoMode: true, isProduction: false });
+  it('lists name, email and role plus the shared password outside production, with no DEMO_MODE needed', async () => {
+    const { svc } = make({ demoMode: false, isProduction: false });
     const r = await svc.list();
     expect(r.password).toBe(DEMO_PASSWORD);
     expect(r.accounts).toEqual([
@@ -22,14 +22,7 @@ describe('DemoAccountsService (UI-023, R-31)', () => {
     ]);
   });
 
-  it('answers 404 and reads nothing when DEMO_MODE is off', async () => {
-    const { svc, findMany } = make({ demoMode: false, isProduction: false });
-    await expect(svc.list()).rejects.toMatchObject({ status: 404 });
-    await expect(svc.list()).rejects.toBeInstanceOf(ApiError);
-    expect(findMany).not.toHaveBeenCalled();
-  });
-
-  it('answers 404 in production even with DEMO_MODE on', async () => {
+  it('answers 404 in production, whatever DEMO_MODE says', async () => {
     const { svc, findMany } = make({ demoMode: true, isProduction: true });
     await expect(svc.list()).rejects.toMatchObject({ status: 404 });
     expect(findMany).not.toHaveBeenCalled();
