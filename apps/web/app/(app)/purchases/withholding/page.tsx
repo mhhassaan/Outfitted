@@ -35,7 +35,7 @@ function Report() {
   const query = useQuery(listOptions<MonthlyTax>(['receipt-withholding'], '/reports/receipt-withholding', list.params));
   return (
     <>
-      <PageHeader title="Withholding tax" description="Posted receipts by vendor and month, excluding reversals. Dates follow Karachi time." />
+      <PageHeader title="Withholding tax" />
       <PurchaseNav />
       <DataTable
         caption="Monthly withholding tax by vendor"

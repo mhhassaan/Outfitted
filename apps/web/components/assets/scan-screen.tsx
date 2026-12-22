@@ -149,7 +149,7 @@ export function ScanScreen() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <PageHeader title="Scan" description="Open an asset from its QR label." />
+      <PageHeader title="Scan" />
       <Tabs
         value={mode}
         onValueChange={(v) => setMode(v as Mode)}

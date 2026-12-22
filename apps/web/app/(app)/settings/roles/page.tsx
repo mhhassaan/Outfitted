@@ -358,7 +358,7 @@ function RolesInner() {
     <>
       <PageHeader
         title="Roles and permissions"
-        description="What each role may do, and whether it applies to own records, the team or everything."
+
         actions={
           canEdit && (
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>

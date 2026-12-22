@@ -100,11 +100,7 @@ function Screen() {
 
   return (
     <>
-      <PageHeader
-        title="Org tree"
-        breadcrumbs={[{ label: 'Employees', href: '/employees' }, { label: 'Org tree' }]}
-        description="Reporting lines from each person's manager. Problems are highlighted."
-      />
+      <PageHeader title="Org tree" breadcrumbs={[{ label: 'Employees', href: '/employees' }, { label: 'Org tree' }]} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SearchFilter list={list} placeholder="Search name or code" />
         <SelectFilter list={list} name="departmentId" label="Department" options={depts.options} />

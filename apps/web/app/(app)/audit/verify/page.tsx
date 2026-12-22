@@ -32,7 +32,7 @@ export default function VerifyPage() {
     <>
       <PageHeader
         title="Chain verification"
-        description="Every audit row carries a keyed hash of its content and of the row before it. The tamper check recomputes the whole chain."
+
         actions={
           <Can perm="jobs.run">
             <Button variant="primary" loading={run.isPending} onClick={() => run.mutate()} leftIcon={<Play className="size-3.5" aria-hidden />}>

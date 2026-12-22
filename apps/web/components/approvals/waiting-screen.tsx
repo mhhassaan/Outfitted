@@ -13,7 +13,7 @@ export function WaitingScreen() {
     <>
       <PageHeader
         title="Waiting for me"
-        description="Approvals to decide, requests to fulfil and other things that need you."
+
         actions={q.data && q.data.overdueCount > 0 ? <Badge tone="warning">{plural(q.data.overdueCount, 'item')} overdue</Badge> : undefined}
       />
       {q.isLoading ? (

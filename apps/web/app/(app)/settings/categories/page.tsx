@@ -195,7 +195,7 @@ export default function CategoriesPage() {
     <>
       <PageHeader
         title="Categories"
-        description="The category tree drives tags, depreciation, custom fields and who manages the stock."
+
         actions={
           manage && (
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null, parentId: null })}>

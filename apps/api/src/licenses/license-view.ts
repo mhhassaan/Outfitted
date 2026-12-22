@@ -22,6 +22,8 @@ export interface ViewOptions {
   defaultRate?: number;
   pendingRenewal?: { id: string; newRenewalDate: string; status: string; annualCostPkr: string } | null;
   reclaimCandidates?: number;
+  /** Caller holds licenses.read with scope OWN (an employee): no seat totals, owner, admin account, notes or renewal data. */
+  own?: boolean;
 }
 
 export function costOf(r: Pick<LicenseRow, 'licenseType' | 'billingCycle' | 'seatsBought' | 'costPerSeat' | 'currency' | 'exchangeRateToPkr'>): CostFigures {
@@ -84,6 +86,10 @@ export function toLicenseView(r: LicenseRow, o: ViewOptions) {
     updatedAt: r.updatedAt.toISOString(),
     costMasked: !o.cost,
   };
+  if (o.own) {
+    for (const key of ['seatsBought', 'seatsAssigned', 'seatsFree', 'owner', 'costDepartment', 'adminAccount', 'notes', 'customFields']) delete out[key];
+    return out;
+  }
   if (o.pendingRenewal !== undefined) out.pendingRenewal = o.pendingRenewal;
   if (o.reclaimCandidates !== undefined) out.reclaimCandidates = o.reclaimCandidates;
   if (o.cost) {

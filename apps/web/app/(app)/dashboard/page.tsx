@@ -4,9 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus, ScanLine, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { WaitingBlock } from '@/components/approvals/waiting-block';
-import { DashboardPanels } from '@/components/dashboard/dashboard-panels';
+import { DashboardPanels, DashboardSkeleton } from '@/components/dashboard/dashboard-panels';
 import { ExecutiveDashboard } from '@/components/dashboard/executive-dashboard';
-import { ErrorState, PageHeader, Skeleton } from '@/components/ui';
+import { ErrorState, PageHeader } from '@/components/ui';
 import { buttonVariants } from '@/components/ui/button';
 import { dashboardApi } from '@/lib/api/dashboard';
 import { useCan, useSession } from '@/lib/session';
@@ -46,7 +46,7 @@ export default function DashboardPage() {
           </>
         }
       />
-      {!executive && <WaitingBlock />}
+      <WaitingBlock />
       {executive ? (
         query.isError && !query.data ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
@@ -54,15 +54,11 @@ export default function DashboardPage() {
           <ExecutiveDashboard panels={query.data?.panels ?? []} loading={query.isPending} onDecision={() => void query.refetch()} />
         )
       ) : query.isPending ? (
-        <div className="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Loading dashboard">
-          <Skeleton className="h-36 md:col-span-2" />
-          <Skeleton className="h-44" />
-          <Skeleton className="h-44" />
-        </div>
+        <DashboardSkeleton />
       ) : query.isError && !query.data ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : query.data ? (
-        <DashboardPanels panels={query.data.panels} onDecision={() => void query.refetch()} />
+        <DashboardPanels panels={query.data.panels} roleCodes={me?.roles.map((r) => r.code) ?? []} onDecision={() => void query.refetch()} />
       ) : null}
     </div>
   );

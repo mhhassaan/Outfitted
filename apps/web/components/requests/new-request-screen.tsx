@@ -305,11 +305,7 @@ export function NewRequestScreen() {
   return (
     <>
       <UnsavedChangesGuard dirty={dirty} />
-      <PageHeader
-        title="New request"
-        breadcrumbs={[{ label: 'My requests', href: '/my-requests' }, { label: 'New' }]}
-        description="Say what you need and why. Your manager and any other approvers are picked for you."
-      />
+      <PageHeader title="New request" breadcrumbs={[{ label: 'My requests', href: '/my-requests' }, { label: 'New' }]} />
       {types.isError ? (
         <ErrorState error={types.error} onRetry={() => void types.refetch()} />
       ) : (

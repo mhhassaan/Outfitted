@@ -1,12 +1,12 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, CircleAlert } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { DashboardMetric, DashboardPanel, DashboardRow } from '@outfitted/shared';
 import { ApproveDialog, OverrideDialog } from '@/components/approvals/dialogs';
-import { Button, Card, CardHeader, CardTitle, DateText, Dialog, ErrorState, Money, Skeleton, StatusBadge } from '@/components/ui';
+import { Button, Card, CardHeader, CardTitle, DateText, Dialog, ErrorState, LinkButton, Money, Skeleton, StatusBadge } from '@/components/ui';
 import { api } from '@/lib/api/client';
 import { formatNumber } from '@/lib/format';
 import { cn, sentenceCase } from '@/lib/utils';
@@ -18,7 +18,7 @@ type OverrideStep = { id: string; stepOrder: number; status: string; approver: {
 
 function MetricValue({ metric }: { metric: DashboardMetric }) {
   if (metric.format === 'status' && typeof metric.value === 'string') return <StatusBadge value={metric.value} />;
-  if (metric.format === 'money') return <Money value={metric.value} className="whitespace-normal" />;
+  if (metric.format === 'money') return <Money value={metric.value} className="whitespace-nowrap" />;
   if (metric.value === null) return <span aria-label="No decisions in this period">—</span>;
   if (typeof metric.value === 'string') return metric.value;
   return metric.format === 'percent' ? `${percent.format(metric.value)}%` : formatNumber(metric.value);
@@ -27,12 +27,12 @@ function MetricValue({ metric }: { metric: DashboardMetric }) {
 function MetricTile({ metric }: { metric: DashboardMetric }) {
   return (
     <div className="relative min-w-0 bg-surface">
-      <div className="flex h-full flex-col gap-1.5 p-4">
-        <dt className="flex min-h-5 items-start gap-1.5 text-xs text-fg-muted">
-          {metric.attention && <CircleAlert className="mt-px size-3.5 shrink-0 text-warning-fg" aria-label="Needs attention" />}
-          {sentenceCase(metric.label)}
+      <div className="flex h-[5.25rem] flex-col justify-center gap-1.5 px-4">
+        <dt className="flex h-5 items-center gap-1.5 text-xs text-fg-muted">
+          {metric.attention && <CircleAlert className="size-3.5 shrink-0 text-warning-fg" aria-label="Needs attention" />}
+          <span className="truncate">{sentenceCase(metric.label)}</span>
         </dt>
-        <dd className="break-words text-xl font-semibold tracking-tight tnum sm:text-2xl">
+        <dd className="truncate whitespace-nowrap text-xl font-semibold leading-7 tracking-tight tnum sm:text-2xl">
           {metric.href ? (
             <Link href={metric.href} className="block rounded-control after:absolute after:inset-0 hover:text-accent">
               <span className="sr-only">{sentenceCase(metric.label)}: </span>
@@ -53,7 +53,7 @@ function StatusDistribution({ metrics }: { metrics: DashboardMetric[] }) {
   const max = Math.max(1, ...statuses.map((metric) => Number(metric.value)));
   return (
     <div className="px-4 py-3">
-      <dl className="mb-3 flex items-center justify-between border-b border-border pb-3">
+      <dl className="mb-2 flex h-9 items-center justify-between border-b border-border pb-2">
         <dt className="text-[13px] text-fg-muted">{total.label}</dt>
         <dd className="text-xl font-semibold tnum">
           <MetricValue metric={total} />
@@ -62,9 +62,9 @@ function StatusDistribution({ metrics }: { metrics: DashboardMetric[] }) {
       {statuses.length === 0 ? (
         <p className="py-1 text-[13px] text-fg-muted">No assets to show.</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="min-h-[14rem]">
           {statuses.map((metric) => (
-            <li key={metric.label} className="grid grid-cols-[minmax(7rem,1fr)_minmax(0,2fr)_3ch] items-center gap-3 text-[13px]">
+            <li key={metric.label} className="grid h-7 grid-cols-[minmax(7rem,1fr)_minmax(0,2fr)_4ch] items-center gap-3 whitespace-nowrap text-[13px]">
               {metric.href ? (
                 <Link href={metric.href} className="rounded-control hover:text-accent hover:underline">
                   {sentenceCase(metric.label)}
@@ -88,19 +88,23 @@ function StatusDistribution({ metrics }: { metrics: DashboardMetric[] }) {
 
 function SummaryRow({ row, onAction }: { row: DashboardRow; onAction: (action: Action) => void }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[13px]">
-      <div className="min-w-0 flex-1 basis-32">
+    <li className="flex h-14 items-center gap-3 px-4 text-[13px]">
+      <div className="min-w-0 flex-1">
         {row.href ? (
-          <Link href={row.href} className="break-words rounded-control font-medium hover:text-accent hover:underline">
+          <Link href={row.href} className="block truncate rounded-control font-medium hover:text-accent hover:underline">
             {row.label}
           </Link>
         ) : (
-          <span className="break-words font-medium">{row.label}</span>
+          <span className="block truncate font-medium">{row.label}</span>
         )}
-        {row.detail && <p className="mt-0.5 break-words text-xs text-fg-muted">{row.detail}</p>}
+        {row.detail && <p className="mt-0.5 truncate text-xs text-fg-muted">{row.detail}</p>}
       </div>
-      {row.date !== undefined && <DateText value={row.date} className="text-xs text-fg-muted" />}
-      {row.status && <StatusBadge value={row.status} />}
+      {row.date !== undefined && <DateText value={row.date} className="shrink-0 whitespace-nowrap text-xs text-fg-muted" />}
+      {row.status && (
+        <span className="shrink-0">
+          <StatusBadge value={row.status} />
+        </span>
+      )}
       {(row.approval?.canApprove || row.approval?.canOverride) && (
         <div className="flex shrink-0 items-center gap-1">
           {row.approval.canApprove && (
@@ -109,7 +113,7 @@ function SummaryRow({ row, onAction }: { row: DashboardRow; onAction: (action: A
             </Button>
           )}
           {row.approval.canOverride && (
-            <Button size="sm" variant="ghost" aria-label={`Override ${row.label}`} onClick={() => onAction({ row, kind: 'override' })}>
+            <Button size="sm" aria-label={`Override ${row.label}`} onClick={() => onAction({ row, kind: 'override' })}>
               Override
             </Button>
           )}
@@ -119,43 +123,166 @@ function SummaryRow({ row, onAction }: { row: DashboardRow; onAction: (action: A
   );
 }
 
-function OverviewPanel({ panel, onAction }: { panel: DashboardPanel; onAction: (action: Action) => void }) {
-  const wide = panel.id === 'personal' || panel.id === 'approvals' || panel.id === 'portfolio';
+/** What the "Open" button of a panel leads to, in one or two words. */
+const DESTINATION: Record<string, string> = {
+  approvals: 'approvals',
+  'finance-approvals': 'approvals',
+  personal: 'my items',
+  'my-loans': 'my loans',
+  portfolio: 'assets',
+  assets: 'assets',
+  warranties: 'assets',
+  'request-queue': 'queue',
+  tickets: 'tickets',
+  loans: 'loans',
+  software: 'licenses',
+  stock: 'stock',
+  pantry: 'pantries',
+  'bulk-issues': 'movements',
+  'purchase-exceptions': 'purchases',
+  people: 'employees',
+  clearances: 'clearances',
+  team: 'team',
+  'executive-overrides': 'audit log',
+  'audit-chain': 'verification',
+  system: 'status',
+  'audit-activity': 'audit log',
+};
+
+/** Most urgent first: things that wait for a decision, then work in progress, then reference numbers, then oversight. */
+const ORDER = [
+  'personal',
+  'approvals',
+  'finance-approvals',
+  'request-queue',
+  'tickets',
+  'purchase-exceptions',
+  'clearances',
+  'loans',
+  'my-loans',
+  'people',
+  'team',
+  'warranties',
+  'software',
+  'stock',
+  'pantry',
+  'bulk-issues',
+  'assets',
+  'portfolio',
+  'executive-overrides',
+  'audit-chain',
+  'system',
+  'audit-activity',
+];
+const WIDE = new Set(['personal', 'approvals']);
+const ROW_SLOTS = 5;
+
+/** Panels each role sees, from the SRS dashboard table (section 4, "Dashboard widgets per role"). A user with several roles sees the union. */
+const ROLE_PANELS: Record<string, string[]> = {
+  EMPLOYEE: ['personal', 'my-loans'],
+  MANAGER: ['team', 'approvals'],
+  HR: ['people', 'clearances'],
+  IT_ASSET_MANAGER: ['assets', 'request-queue', 'tickets', 'loans', 'warranties', 'software'],
+  ADMIN_STORE: ['assets', 'request-queue', 'stock', 'pantry', 'bulk-issues'],
+  FINANCE: ['portfolio', 'finance-approvals', 'purchase-exceptions', 'approvals'],
+};
+
+/** Keeps only the panels the SRS lists for the user's roles. Unknown roles and System Admin keep everything the API sent. */
+export function panelsForRoles(panels: DashboardPanel[], roleCodes: string[]): DashboardPanel[] {
+  if (roleCodes.length === 0 || roleCodes.includes('SYSTEM_ADMIN') || roleCodes.some((c) => !(c in ROLE_PANELS))) return panels;
+  const allowed = new Set(roleCodes.flatMap((c) => ROLE_PANELS[c] ?? []));
+  return panels.filter((p) => allowed.has(p.id));
+}
+
+export function orderPanels(panels: DashboardPanel[]): DashboardPanel[] {
+  const rank = (id: string) => {
+    const i = ORDER.indexOf(id);
+    return i === -1 ? ORDER.length : i;
+  };
+  const sorted = [...panels].sort((a, b) => rank(a.id) - rank(b.id));
+  return [...sorted.filter((p) => WIDE.has(p.id)), ...sorted.filter((p) => !WIDE.has(p.id))];
+}
+
+function OpenButton({ panel }: { panel: DashboardPanel }) {
+  if (!panel.href) return null;
   return (
-    <Card className={cn('min-w-0 overflow-hidden', wide && 'md:col-span-2')} data-widget={panel.id}>
-      <CardHeader>
-        <CardTitle>{panel.title}</CardTitle>
-        {panel.href && (
-          <Link href={panel.href} aria-label={`Open ${panel.title}`} className="inline-flex items-center gap-1 rounded-control text-xs text-accent hover:underline">
-            Open <ArrowUpRight className="size-3.5" aria-hidden />
-          </Link>
-        )}
+    <LinkButton href={panel.href} size="sm">
+      Open {DESTINATION[panel.id] ?? panel.title.toLowerCase()}
+    </LinkButton>
+  );
+}
+
+function OverviewPanel({ panel, onAction, span }: { panel: DashboardPanel; onAction: (action: Action) => void; span: boolean }) {
+  const wide = WIDE.has(panel.id) || span;
+  const count = panel.metrics?.length ?? 0;
+  const cols = wide ? 4 : 2;
+  const filler = panel.id === 'assets' ? 0 : (cols - (count % cols)) % cols;
+  return (
+    <Card className={cn('flex h-full min-w-0 flex-col overflow-hidden', wide && 'md:col-span-2')} data-widget={panel.id}>
+      <CardHeader className="h-14 shrink-0">
+        <CardTitle className="truncate">{panel.title}</CardTitle>
+        <OpenButton panel={panel} />
       </CardHeader>
       {panel.metrics &&
         panel.metrics.length > 0 &&
         (panel.id === 'assets' ? (
           <StatusDistribution metrics={panel.metrics} />
         ) : (
-          <dl className={cn('grid grid-cols-2 gap-px bg-border', wide && 'lg:grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))]')}>
+          <dl className={cn('grid grid-cols-2 gap-px bg-border', wide && 'lg:grid-cols-4')}>
             {panel.metrics.map((metric) => (
               <MetricTile key={metric.label} metric={metric} />
+            ))}
+            {Array.from({ length: filler }, (_, i) => (
+              <div key={`filler-${i}`} aria-hidden className="bg-surface" />
             ))}
           </dl>
         ))}
       {panel.rows && (
-        <div className={cn(panel.metrics?.length && 'border-t border-border')}>
+        <div className={cn('flex-1', panel.metrics?.length && 'border-t border-border')}>
           {panel.rows.length ? (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border" style={{ minHeight: `${ROW_SLOTS * 3.5}rem` }}>
               {panel.rows.map((row) => (
                 <SummaryRow key={row.id} row={row} onAction={onAction} />
               ))}
             </ul>
           ) : (
-            <p className="px-4 py-3 text-[13px] text-fg-muted">{panel.empty}</p>
+            <p className="flex items-center px-4 text-[13px] text-fg-muted" style={{ minHeight: `${ROW_SLOTS * 3.5}rem` }}>
+              {panel.empty}
+            </p>
           )}
         </div>
       )}
     </Card>
+  );
+}
+
+/** Same frame as a real panel, so the page does not move when data arrives. */
+export function DashboardSkeleton() {
+  const panel = (key: string, wide: boolean) => (
+    <Card key={key} className={cn('flex h-full min-w-0 flex-col overflow-hidden', wide && 'md:col-span-2')}>
+      <CardHeader className="h-14 shrink-0">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-7 w-24" />
+      </CardHeader>
+      <div className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="flex h-[5.25rem] flex-col justify-center gap-2 bg-surface px-4">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-6 w-16" />
+          </div>
+        ))}
+      </div>
+      <div className="flex-1 border-t border-border" style={{ minHeight: `${ROW_SLOTS * 3.5}rem` }} />
+    </Card>
+  );
+  return (
+    <div className="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Loading dashboard">
+      {panel('a', true)}
+      {panel('b', false)}
+      {panel('c', false)}
+      {panel('d', false)}
+      {panel('e', false)}
+    </div>
   );
 }
 
@@ -192,8 +319,11 @@ export function DecisionDialog({ action, onClose, onDone }: { action: Action; on
   return <OverrideDialog {...common} requester={row.approval?.requester} skipped={skipped} />;
 }
 
-export function DashboardPanels({ panels, onDecision }: { panels: DashboardPanel[]; onDecision: () => void }) {
+export function DashboardPanels({ panels, roleCodes = [], onDecision }: { panels: DashboardPanel[]; roleCodes?: string[]; onDecision: () => void }) {
   const [action, setAction] = useState<Action | null>(null);
+  const ordered = orderPanels(panelsForRoles(panels, roleCodes));
+  // A last panel on its own would leave a hole beside it, so it takes the full width.
+  const oddLast = ordered.filter((p) => !WIDE.has(p.id)).length % 2 === 1;
   return (
     <>
       {action && (
@@ -207,9 +337,9 @@ export function DashboardPanels({ panels, onDecision }: { panels: DashboardPanel
           }}
         />
       )}
-      <div className="grid items-start gap-4 md:grid-cols-2">
-        {panels.map((panel) => (
-          <OverviewPanel key={panel.id} panel={panel} onAction={setAction} />
+      <div className="grid gap-4 md:grid-cols-2">
+        {ordered.map((panel, i) => (
+          <OverviewPanel key={panel.id} panel={panel} onAction={setAction} span={oddLast && i === ordered.length - 1} />
         ))}
       </div>
     </>

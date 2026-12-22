@@ -71,7 +71,7 @@ export function LabelsScreen() {
 
   return (
     <>
-      <PageHeader title="Print labels" breadcrumbs={[{ label: 'Assets', href: '/assets' }, { label: 'Labels' }]} description="QR labels open the asset when scanned. Each print is counted." />
+      <PageHeader title="Print labels" breadcrumbs={[{ label: 'Assets', href: '/assets' }, { label: 'Labels' }]} />
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <Card>

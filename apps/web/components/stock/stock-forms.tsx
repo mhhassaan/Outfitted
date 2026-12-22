@@ -27,10 +27,10 @@ function useDone() {
   };
 }
 
-function Shell({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
-      <PageHeader title={title} description={description} breadcrumbs={[{ label: 'Stock', href: '/stock' }, { label: title }]} />
+      <PageHeader title={title} breadcrumbs={[{ label: 'Stock', href: '/stock' }, { label: title }]} />
       <StockNav />
       <Card className="max-w-2xl">
         <CardBody>{children}</CardBody>
@@ -89,7 +89,7 @@ export function ReceiveScreen() {
   const stores = useStockLocations();
   const form = useApiForm(receiveSchema, { defaultValues: { stockLocationId: '', reference: '', lines: [{ itemModelId: '', quantity: 1, unit: 'PIECE', unitCost: '' }] } });
   return (
-    <Shell title="Receive stock" description="Book goods into a store. A pack is multiplied by the pack size; stock is kept in pieces.">
+    <Shell title="Receive stock">
       <Form
         form={form}
         className="flex flex-col gap-4"
@@ -141,7 +141,7 @@ export function IssueScreen() {
   const stores = useStockLocations();
   const form = useApiForm(issueSchema, { defaultValues: { stockLocationId: '', itemModelId: '', quantity: 1, recipientUserId: '', reference: '' } });
   return (
-    <Shell title="Issue stock" description="Hand consumables to a person or department. Stock never goes below zero.">
+    <Shell title="Issue stock">
       <Form
         form={form}
         className="flex flex-col gap-3"
@@ -180,7 +180,7 @@ export function BulkIssueScreen() {
   const pantries = useStockLocations('PANTRY');
   const form = useApiForm(bulkSchema, { defaultValues: { fromStockLocationId: '', toPantryId: '', recipientName: '', lines: [{ itemModelId: '', quantity: 1 }] } });
   return (
-    <Shell title="Bulk issue to floor" description="Send pantry supplies from the store to a floor pantry. The office boy who took them is recorded.">
+    <Shell title="Bulk issue to floor">
       <Form
         form={form}
         className="flex flex-col gap-4"
@@ -223,7 +223,7 @@ export function TransferScreen() {
   const all = useStockLocations();
   const form = useApiForm(transferSchema, { defaultValues: { fromStockLocationId: '', toStockLocationId: '', reason: '', lines: [{ itemModelId: '', quantity: 1 }] } });
   return (
-    <Shell title="Transfer stock" description="Move stock between a store and a pantry, or return it from a pantry to the store.">
+    <Shell title="Transfer stock">
       <Form
         form={form}
         className="flex flex-col gap-4"

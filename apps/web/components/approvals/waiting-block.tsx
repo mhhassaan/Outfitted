@@ -2,8 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { Badge, Card, CardBody, CardHeader, CardTitle, ErrorState, Skeleton } from '@/components/ui';
+import { Badge, Card, CardBody, CardHeader, CardTitle, ErrorState, LinkButton, Skeleton } from '@/components/ui';
 import { waitingApi, type WaitingGroup, type WaitingItem } from '@/lib/api/requests';
 import { cn, plural } from '@/lib/utils';
 
@@ -79,9 +78,9 @@ export function WaitingBlock({ limit = 3 }: { limit?: number }) {
           <div className="flex items-center gap-2">
             {q.data && q.data.total > 0 && <Badge tone="info">{plural(q.data.total, 'item')}</Badge>}
             {q.data && q.data.overdueCount > 0 && <Badge tone="warning">{q.data.overdueCount} overdue</Badge>}
-            <Link href="/waiting" className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
-              Open <ArrowRight className="size-3" aria-hidden />
-            </Link>
+            <LinkButton href="/waiting" size="sm">
+              Open waiting list
+            </LinkButton>
           </div>
         </CardHeader>
         <CardBody className={groups.length ? 'p-0' : undefined}>

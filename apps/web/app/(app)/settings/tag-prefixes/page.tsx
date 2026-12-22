@@ -69,7 +69,7 @@ export default function TagPrefixesPage() {
   const error = cats.error ?? seqs.error;
   return (
     <>
-      <PageHeader title="Tag prefixes" description="Every asset tag is OFT, the category prefix and a five digit number. The next number is read-only: it only moves when a tag is issued." />
+      <PageHeader title="Tag prefixes" />
       <ViewOnlyBanner manage="settings.manage" />
       <Card>
         {error ? (

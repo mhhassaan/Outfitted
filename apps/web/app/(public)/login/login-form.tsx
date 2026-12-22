@@ -108,7 +108,7 @@ export function LoginForm() {
   return (
     <div className="fixed inset-0 z-20 isolate overflow-y-auto bg-bg">
       <AuthBackdrop />
-      <div className="grid min-h-full lg:grid-cols-[minmax(24rem,3fr)_5fr]">
+      <div className="mx-auto grid min-h-full max-w-[84rem] lg:grid-cols-[minmax(24rem,3fr)_5fr]">
         <div className="flex flex-col justify-center px-6 py-10 sm:px-14">
           <div className="mx-auto w-full max-w-sm lg:mx-0 lg:max-w-none">
             <Logo className="mb-9" />
@@ -122,7 +122,7 @@ export function LoginForm() {
           </div>
         </div>
 
-        <section aria-label="Quick login" className="flex flex-col justify-center border-border bg-surface/40 px-6 py-10 backdrop-blur-[2px] sm:px-12 lg:border-l">
+        <section aria-label="Quick login" className="flex flex-col justify-center border-border px-6 py-10 sm:px-12 lg:border-l">
           <div className="w-full max-w-3xl">
             <h2 className="text-base font-semibold">Quick login</h2>
             <p className="mt-0.5 mb-6 text-[13px] text-fg-muted">Click a card to sign in as that person. Password is filled for you.</p>

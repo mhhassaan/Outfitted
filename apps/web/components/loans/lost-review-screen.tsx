@@ -40,7 +40,7 @@ function Screen() {
   ];
   return (
     <>
-      <PageHeader title="Lost review" description="Loans that stayed out for 14 working days past the due date, or were reported lost. The asset stays on loan until you confirm the outcome." />
+      <PageHeader title="Lost review" />
       <LoansNav />
       <DataTable
         caption="Loans waiting for a loss review"

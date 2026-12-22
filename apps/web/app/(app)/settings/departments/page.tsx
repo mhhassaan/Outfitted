@@ -135,7 +135,7 @@ export default function DepartmentsPage() {
     <>
       <PageHeader
         title="Departments"
-        description="Who heads each department and how many people are in it."
+
         actions={
           manage && (
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>

@@ -61,7 +61,7 @@ function Screen() {
   ];
   return (
     <>
-      <PageHeader title="Clearances" description="Offboardings in progress: every return line closed, IT and Admin signed, then Clear." />
+      <PageHeader title="Clearances" />
       <DataTable
         caption="Clearances"
         columns={columns}

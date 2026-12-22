@@ -181,7 +181,7 @@ function Screen() {
     <>
       <PageHeader
         title="Maintenance schedules"
-        description="Preventive plans. The daily job raises a ticket in the lead days before each due date."
+
         actions={
           <Can perm="tickets.manage">
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setEditing('new')}>

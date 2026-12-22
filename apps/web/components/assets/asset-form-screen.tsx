@@ -16,7 +16,6 @@ export function AssetFormScreen({ mode, id }: { mode: 'create' | 'edit'; id?: st
       <PageHeader
         title={mode === 'create' ? 'New asset' : query.data ? `Edit ${query.data.tag}` : 'Edit asset'}
         breadcrumbs={[{ label: 'Assets', href: '/assets' }, ...(query.data ? [{ label: query.data.tag, href: `/assets/${query.data.id}` }] : []), { label: mode === 'create' ? 'New' : 'Edit' }]}
-        description={mode === 'create' ? 'Register an asset. The tag is issued from the category when you save.' : undefined}
       />
       {mode === 'edit' && query.isPending ? (
         <Skeleton className="h-96 max-w-4xl" />

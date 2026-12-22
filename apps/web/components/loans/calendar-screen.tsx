@@ -42,7 +42,7 @@ function Screen() {
 
   return (
     <>
-      <PageHeader title="Loan calendar" description="When pool assets of a model are free: loans out, holds waiting for collection, and future bookings." />
+      <PageHeader title="Loan calendar" />
       <LoansNav />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="w-72">

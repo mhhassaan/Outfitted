@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUpRight, Bell, Mail, MailOpen, X } from 'lucide-react';
+import { Bell, Mail, MailOpen, X } from 'lucide-react';
 import Link from 'next/link';
 import { IconButton, Tooltip } from '@/components/ui';
 import type { InboxNotification, NotificationAction } from '@/lib/api/notifications';
@@ -42,7 +42,7 @@ export function NotificationRow({
               onNavigate?.();
             }}
           >
-            {item.title} <ArrowUpRight className="inline size-3 text-fg-subtle" aria-hidden />
+            {item.title}
           </Link>
         ) : (
           <p className="text-[13px] font-semibold break-words">{item.title}</p>

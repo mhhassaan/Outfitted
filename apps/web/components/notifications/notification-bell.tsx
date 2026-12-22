@@ -2,7 +2,7 @@
 
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Bell, CheckCheck, ListTodo } from 'lucide-react';
+import { Bell, CheckCheck, ListTodo } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, EmptyState, ErrorState, IconButton, Popover, Skeleton, buttonVariants } from '@/components/ui';
@@ -74,7 +74,7 @@ export function NotificationBell({ userId }: { userId: string }) {
           <ListTodo className="size-4" aria-hidden /> Waiting for me
         </Link>
         <Link href="/notifications" onNavigate={close} className={buttonVariants({ size: 'sm', variant: 'link' })}>
-          Open inbox <ArrowRight className="size-4" aria-hidden />
+          Open inbox
         </Link>
       </div>
     </Popover>

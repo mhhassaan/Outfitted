@@ -148,7 +148,7 @@ export default function CustomFieldsPage() {
     <>
       <PageHeader
         title="Custom fields"
-        description="Extra fields that appear on asset, item model and license forms for a category and its children."
+
         actions={
           manage && (
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>

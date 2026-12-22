@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditAction } from '../audit/audit-actions';
 import { AuditService } from '../audit/audit.service';
-import { requireScope } from '../auth/scope';
+import { requireScope, scopeFor } from '../auth/scope';
 import { ApiError } from '../common/api-error';
 import { ClockService } from '../common/clock.service';
 import { Page, parseFilters, parsePagination, parseSort, toPage } from '../common/pagination';
@@ -116,7 +116,12 @@ export class LicensesService {
   }
 
   private async viewOptions(principal: Principal) {
-    return { today: this.today(), cost: canSeeLicenseCost(principal), defaultRate: Number(await this.settings.get<number>('fx.usdToPkr')) };
+    return {
+      today: this.today(),
+      cost: canSeeLicenseCost(principal) && scopeFor(principal, LicPerm.READ) !== 'OWN',
+      own: scopeFor(principal, LicPerm.READ) === 'OWN',
+      defaultRate: Number(await this.settings.get<number>('fx.usdToPkr')),
+    };
   }
 
   private async listQuery(q: FlatQuery, principal: Principal) {
