@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Drawer, ErrorState, Skeleton } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { CommandMenu } from './command-menu';
+import { ApproverBanner } from './approver-banner';
 import { DemoBanner } from './demo-banner';
 import { Brand, NavList } from './sidebar';
 import { TopBar } from './topbar';
@@ -52,6 +53,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <DemoBanner />
+      <ApproverBanner />
       <div className="flex min-h-0 flex-1">
         <aside className="sticky top-0 hidden h-dvh w-14 shrink-0 flex-col overflow-y-auto border-r border-border bg-surface sm:flex lg:w-60" aria-label="Sidebar">
           <div className="lg:hidden">

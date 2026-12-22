@@ -5,7 +5,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { client } from './auth-helpers';
 import { giveAsset, giveSeat } from './people-fixtures';
 import { Person } from './rbac-helpers';
-import { World, buildWorld } from './requests-helpers';
+import { World, buildWorld, setSetting } from './requests-helpers';
 
 type Body = Record<string, any>;
 const DAY = 86_400_000;
@@ -93,6 +93,15 @@ describe('GET /me/waiting: what needs my action (FR-NTF-021, UI-022)', () => {
       expect(item).toMatchObject({ overdue: true, escalated: true });
       const body = await waiting(w.lead);
       expect(body.overdueCount).toBeGreaterThanOrEqual(1);
+      expect(body.overdueApprovals).toBeGreaterThanOrEqual(1);
+      expect(body.showBanner).toBe(true);
+    });
+
+    it('reports showBanner false when Setting ntf.showBanner is off (FR-NTF-022)', async () => {
+      await setSetting(app, 'ntf.showBanner', false);
+      expect((await waiting(w.lead)).showBanner).toBe(false);
+      await setSetting(app, 'ntf.showBanner', true);
+      expect((await waiting(w.lead)).showBanner).toBe(true);
     });
 
     it('drops the item once the step is decided', async () => {

@@ -412,6 +412,8 @@ export interface Waiting {
   total: number;
   overdueCount: number;
   escalationDays: number;
+  overdueApprovals: number;
+  showBanner: boolean;
 }
 
 export const WAITING_TITLES: Record<string, string> = {
@@ -446,6 +448,8 @@ export const waitingApi = {
       total: raw.total === undefined ? groups.reduce((n, g) => n + g.count, 0) : num(raw.total),
       overdueCount: raw.overdueCount === undefined ? groups.reduce((n, g) => n + g.items.filter((i) => i.overdue).length, 0) : num(raw.overdueCount),
       escalationDays: num(raw.escalationDays, 4),
+      overdueApprovals: raw.overdueApprovals === undefined ? 0 : num(raw.overdueApprovals),
+      showBanner: raw.showBanner !== false,
     };
   },
 };

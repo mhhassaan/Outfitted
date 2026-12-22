@@ -48,4 +48,8 @@ export interface WaitingResponse extends Record<WaitingKey, WaitingItem[]> {
   /** Items older than the escalation threshold. */
   overdueCount: number;
   escalationDays: number;
+  /** Approval steps the caller holds that are past the threshold (FR-NTF-022). */
+  overdueApprovals: number;
+  /** Setting ntf.showBanner. */
+  showBanner: boolean;
 }

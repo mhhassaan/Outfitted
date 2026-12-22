@@ -138,6 +138,19 @@ describe('disposals and write-offs (integration)', () => {
     expect(await world.owner.approval.count({ where: { subjectId: reported.body.id } })).toBe(2);
   });
 
+  it('asks HR for a review when one holder reports a second loss within 12 months (LOSS_REVIEW_HR)', async () => {
+    const { it, emp, hr, owner } = world;
+    const a = await assetOf();
+    const b = await assetOf();
+    for (const x of [a, b]) expect((await it.c.post(`/assets/${x.id}/assign`, { userId: emp.user.id, conditionOut: 'GOOD' })).status).toBe(201);
+    expect((await emp.c.post(`/assets/${a.id}/report-lost`, { reason })).status).toBe(201);
+    const first = await owner.notification.count({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } });
+    expect((await emp.c.post(`/assets/${b.id}/report-lost`, { reason })).status).toBe(201);
+    const rows = await owner.notification.findMany({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } });
+    expect(rows.length).toBe(first + 1);
+    expect(rows[rows.length - 1].message).toContain('2 losses in 12 months');
+  });
+
   it('starts a write-off only when IT confirms a loan loss and cancels the open chain if the item turns up', async () => {
     const a = await assetOf({ pool: true });
     const { it, emp } = world;
