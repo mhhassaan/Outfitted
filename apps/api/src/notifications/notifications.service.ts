@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { NotificationType, Prisma } from '@prisma/client';
 import { AuditAction } from '../audit/audit-actions';
 import { AuditService } from '../audit/audit.service';
 import { ApiError } from '../common/api-error';
@@ -7,6 +7,7 @@ import { ClockService } from '../common/clock.service';
 import { parsePagination, toPage } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
 import { notificationFilters } from './notification-filters';
+import { CRITICAL_NOTIFICATION_TYPES, OPTIONAL_NOTIFICATION_TYPES, optedOutTypes } from './notification-preferences';
 
 const INBOX_FIELDS = {
   id: true,
@@ -98,6 +99,40 @@ export class NotificationsService {
         });
       }
       return { updated };
+    });
+  }
+
+  /** My notification choices (FR-NTF-017). Critical types are listed apart because they cannot be switched off. */
+  async preferences(userId: string) {
+    const user = await this.prisma.client.user.findUniqueOrThrow({ where: { id: userId }, select: { notificationPrefs: true } });
+    const off = new Set(optedOutTypes(user.notificationPrefs));
+    return {
+      items: OPTIONAL_NOTIFICATION_TYPES.map((type) => ({ type, enabled: !off.has(type) })),
+      criticalTypes: CRITICAL_NOTIFICATION_TYPES,
+    };
+  }
+
+  /** Replaces my opt-out list. Only opt-outs are stored, as `{TYPE: false}`; other keys of the JSON stay as they are. */
+  updatePreferences(userId: string, disabled: NotificationType[]) {
+    return this.prisma.runInTx(async () => {
+      const db = this.prisma.client;
+      const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { notificationPrefs: true } });
+      const before = optedOutTypes(user.notificationPrefs).sort();
+      const after = [...new Set(disabled)].sort();
+      const base = user.notificationPrefs && typeof user.notificationPrefs === 'object' && !Array.isArray(user.notificationPrefs) ? user.notificationPrefs : {};
+      const kept = Object.fromEntries(Object.entries(base).filter(([key]) => !(OPTIONAL_NOTIFICATION_TYPES as readonly string[]).includes(key)));
+      const next = { ...kept, ...Object.fromEntries(after.map((type) => [type, false])) };
+      if (before.join() !== after.join()) {
+        await db.user.update({ where: { id: userId }, data: { notificationPrefs: next }, select: { id: true } });
+        await this.audit.record({
+          action: AuditAction.NOTIFICATION_PREFERENCES_UPDATE,
+          entityType: 'user',
+          entityId: userId,
+          before: { disabled: before },
+          after: { disabled: after },
+        });
+      }
+      return this.preferences(userId);
     });
   }
 }

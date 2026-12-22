@@ -183,6 +183,7 @@ const CATALOGUE = [
   ['notification.read_all', 'N'],
   ['notification.unread_all', 'N'],
   ['notification.dismiss', 'N'],
+  ['notification.preferences.update', 'N'],
   // Sensitive reads, exports and jobs
   ['export.csv', 'N'],
   ['report.view.sensitive', 'N'],
