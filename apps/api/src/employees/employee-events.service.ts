@@ -177,7 +177,7 @@ export class EmployeeEventsService {
 
   async joinerPreview(q: PreviewQuery) {
     const user = await this.userOrNotFound(q.userId);
-    const kit = await this.kits.resolve({ kitId: q.kitId, departmentId: user.departmentId, employmentType: user.employmentType });
+    const kit = await this.kits.resolve({ kitId: q.kitId, departmentId: user.departmentId, userId: user.id, employmentType: user.employmentType });
     return { userId: user.id, employmentType: user.employmentType, kit, requestWillBePreApproved: kit.lines.length > 0 };
   }
 
@@ -192,8 +192,8 @@ export class EmployeeEventsService {
     let kitDiff: { add: ResolvedKit['lines']; remove: ResolvedKit['lines'] } = { add: [], remove: [] };
     let newKit: ResolvedKit | null = null;
     if (toDept) {
-      const oldKit = await this.kits.resolve({ departmentId: user.departmentId, employmentType: user.employmentType });
-      newKit = await this.kits.resolve({ departmentId: toDept, employmentType: user.employmentType });
+      const oldKit = await this.kits.resolve({ departmentId: user.departmentId, userId: user.id, employmentType: user.employmentType });
+      newKit = await this.kits.resolve({ departmentId: toDept, userId: user.id, employmentType: user.employmentType });
       kitDiff = this.kits.diff(oldKit, newKit);
     }
     const removeLicenses = new Set(kitDiff.remove.map((l) => l.softwareLicenseId).filter(Boolean));
@@ -249,7 +249,7 @@ export class EmployeeEventsService {
       await this.assertDeskVacant(body.toDeskLocationId, user.id);
     }
     const now = this.clock.now();
-    const kit = await this.kits.resolve({ kitId: body.kitId, departmentId: user.departmentId, employmentType: user.employmentType });
+    const kit = await this.kits.resolve({ kitId: body.kitId, departmentId: user.departmentId, userId: user.id, employmentType: user.employmentType });
     const event = await this.db.employeeEvent.create({
       data: {
         type: 'JOINER',
@@ -533,8 +533,8 @@ export class EmployeeEventsService {
       let seatLines = 0;
       if (e.toDepartmentId) {
         data.departmentId = e.toDepartmentId;
-        const oldKit = await this.kits.resolve({ departmentId: e.fromDepartmentId, employmentType: user.employmentType });
-        const newKit = await this.kits.resolve({ departmentId: e.toDepartmentId, employmentType: user.employmentType });
+        const oldKit = await this.kits.resolve({ departmentId: e.fromDepartmentId, userId: user.id, employmentType: user.employmentType });
+        const newKit = await this.kits.resolve({ departmentId: e.toDepartmentId, userId: user.id, employmentType: user.employmentType });
         kitId = newKit.kitId;
         const diff = this.kits.diff(oldKit, newKit);
         if (diff.add.length) {

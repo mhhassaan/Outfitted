@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { AuditService } from '../src/audit/audit.service';
+import { KitResolver } from '../src/employees/kit.resolver';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ownerClient } from './helpers';
 import { Person, auditActions, createRbacApp, freshRbacWorld, person } from './rbac-helpers';
@@ -139,6 +140,52 @@ describe('kits and request types (FR-CFG-020, FR-CFG-022)', () => {
       expect((await sa.c.get('/kits?filter[archived]=true')).body.items.some((x: { id: string }) => x.id === child.id)).toBe(true);
       // The name is free again once archived.
       expect((await sa.c.post('/kits', { name: 'Child kit', preApproved: true, items: [] })).status).toBe(201);
+    });
+  });
+
+  describe('kit selection (FR-CFG-021)', () => {
+    it('prefers department and role, then department, then role, then the department default, then kit.default', async () => {
+      const resolver = app.get(KitResolver, { strict: false });
+      const roleId = (await prisma.client.userRole.findFirstOrThrow({ where: { userId: emp.user.id }, select: { roleId: true } })).roleId;
+      const mk = async (name: string, link: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) =>
+        (await sa.c.post('/kits', { name, preApproved: true, items: [{ itemModelId: chair, quantity: 1 }], ...link, ...extra })).body.id as string;
+      const dept = (await sa.c.post('/departments', { name: 'Kit Selection Dept' })).body.id as string;
+      const who = { userId: emp.user.id, departmentId: dept, employmentType: 'EMPLOYEE' as const };
+
+      expect(await resolver.pick(who)).toBeNull();
+
+      const fallback = await mk('Selection fallback');
+      expect((await sa.c.put('/settings/kit.default', { value: fallback, reason: 'Test default kit setting' })).status).toBe(200);
+      expect(await resolver.pick(who)).toBe(fallback);
+
+      const deptDefault = await mk('Selection department default');
+      await sa.c.patch(`/departments/${dept}`, { defaultKitId: deptDefault });
+      expect(await resolver.pick(who)).toBe(deptDefault);
+
+      const roleKit = await mk('Selection role kit', { roleId });
+      expect(await resolver.pick(who)).toBe(roleKit);
+
+      const deptKit = await mk('Selection department kit', { departmentId: dept });
+      expect(await resolver.pick(who)).toBe(deptKit);
+
+      const both = await mk('Selection department and role kit', { departmentId: dept, roleId });
+      expect(await resolver.pick(who)).toBe(both);
+
+      // A kit that excludes the employment type is skipped, and an explicit kit always wins.
+      expect(await resolver.pick({ ...who, employmentType: 'CONTRACTOR' })).toBe(both);
+      await sa.c.put(`/kits/${both}`, {
+        name: 'Selection department and role kit',
+        preApproved: true,
+        departmentId: dept,
+        roleId,
+        employmentTypes: ['INTERN'],
+        items: [{ itemModelId: chair, quantity: 1 }],
+      });
+      expect(await resolver.pick(who)).toBe(deptKit);
+      expect((await resolver.resolve({ ...who, kitId: roleKit })).kitId).toBe(roleKit);
+      expect((await resolver.resolve(who)).kitId).toBe(deptKit);
+
+      await prisma.client.department.update({ where: { id: dept }, data: { defaultKitId: null } });
     });
   });
 
