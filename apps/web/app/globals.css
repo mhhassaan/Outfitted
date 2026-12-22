@@ -41,6 +41,10 @@
   --neutral-fg: oklch(0.4 0.012 262);
   --neutral-border: oklch(0.89 0.005 260);
 
+  --emboss-hl: oklch(1 0 0 / 0.95);
+  --emboss-lo: oklch(0.2 0.02 262 / 0.1);
+  --emboss-drop: oklch(0.2 0.02 262 / 0.2);
+  --deboss: oklch(0.2 0.02 262 / 0.09);
   --shadow-float: 0 8px 24px -6px oklch(0.2 0.02 262 / 0.16), 0 0 0 1px oklch(0.2 0.02 262 / 0.06);
   --overlay: oklch(0.2 0.02 262 / 0.4);
   color-scheme: light;
@@ -80,6 +84,10 @@
   --neutral-fg: oklch(0.8 0.01 262);
   --neutral-border: oklch(0.36 0.01 262);
 
+  --emboss-hl: oklch(1 0 0 / 0.1);
+  --emboss-lo: oklch(0 0 0 / 0.45);
+  --emboss-drop: oklch(0 0 0 / 0.55);
+  --deboss: oklch(0 0 0 / 0.4);
   --shadow-float: 0 8px 28px -6px oklch(0 0 0 / 0.5), 0 0 0 1px oklch(1 0 0 / 0.08);
   --overlay: oklch(0 0 0 / 0.55);
   color-scheme: dark;
@@ -164,6 +172,61 @@ table,
 }
 .press:active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.97);
+}
+
+
+/* Embossed controls: a lit top edge, a darker bottom edge and a small drop shadow make a control look raised;
+   pressing flattens it into the surface. Inputs are the opposite (debossed). Shadows only, so no layout change. */
+.emboss {
+  --e-top: color-mix(in oklch, var(--e-base, var(--surface)) 100%, white 8%);
+  --e-bot: color-mix(in oklch, var(--e-base, var(--surface)) 100%, black 5%);
+  background-image: linear-gradient(to bottom, var(--e-top), var(--e-bot));
+  box-shadow:
+    inset 0 1px 0 var(--emboss-hl),
+    inset 0 -1px 0 var(--emboss-lo),
+    0 1px 2px var(--emboss-drop);
+  transition:
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    opacity 150ms var(--ease-out);
+}
+@media (hover: hover) {
+  .emboss:hover:not(:disabled):not([aria-disabled='true']) {
+    box-shadow:
+      inset 0 1px 0 var(--emboss-hl),
+      inset 0 -1px 0 var(--emboss-lo),
+      0 2px 4px var(--emboss-drop);
+  }
+}
+.emboss:active:not(:disabled):not([aria-disabled='true']) {
+  background-image: linear-gradient(to bottom, var(--e-bot), var(--e-top));
+  box-shadow:
+    inset 0 2px 3px var(--emboss-drop),
+    inset 0 -1px 0 var(--emboss-hl);
+}
+.emboss-primary {
+  --e-base: var(--accent);
+  --emboss-hl: oklch(1 0 0 / 0.28);
+  --emboss-lo: oklch(0.15 0.1 275 / 0.45);
+  --emboss-drop: oklch(0.3 0.15 275 / 0.45);
+}
+.emboss-danger {
+  --e-base: var(--danger);
+  --emboss-hl: oklch(1 0 0 / 0.25);
+  --emboss-lo: oklch(0.2 0.1 25 / 0.45);
+  --emboss-drop: oklch(0.3 0.15 25 / 0.4);
+}
+.emboss-primary:hover:not(:disabled) {
+  --e-base: var(--accent-hover);
+}
+/* Debossed: text inputs and select triggers sit slightly sunk into the page. */
+.deboss {
+  box-shadow:
+    inset 0 1px 2px var(--deboss),
+    0 1px 0 var(--emboss-hl);
 }
 
 /* Overlays. Base UI sets data-starting-style / data-ending-style; CSS transitions stay interruptible. */
@@ -251,7 +314,8 @@ table,
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
-  .press:active:not(:disabled) {
+  .press:active:not(:disabled),
+  .emboss:active:not(:disabled) {
     transform: none;
   }
   .dialog-popup[data-starting-style],

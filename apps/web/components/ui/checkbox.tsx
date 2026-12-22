@@ -23,7 +23,7 @@ export function Checkbox({ label, className, onCheckedChange, ...props }: Checkb
     <BaseCheckbox.Root
       {...props}
       onCheckedChange={(v) => onCheckedChange?.(v)}
-      className="press flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-border-strong bg-surface data-[checked]:border-accent data-[checked]:bg-accent data-[indeterminate]:border-accent data-[indeterminate]:bg-accent data-[checked]:text-accent-fg data-[indeterminate]:text-accent-fg"
+      className="press emboss flex size-4 data-[checked]:[--e-base:var(--accent)] data-[indeterminate]:[--e-base:var(--accent)] shrink-0 items-center justify-center rounded-[4px] border border-border-strong bg-surface data-[checked]:border-accent data-[checked]:bg-accent data-[indeterminate]:border-accent data-[indeterminate]:bg-accent data-[checked]:text-accent-fg data-[indeterminate]:text-accent-fg"
     >
       <BaseCheckbox.Indicator className="flex">
         {props.indeterminate ? <Minus className="size-3" strokeWidth={3} aria-hidden /> : <Check className="size-3" strokeWidth={3} aria-hidden />}

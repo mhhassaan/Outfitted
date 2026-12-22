@@ -23,7 +23,7 @@ export function Tabs({ items, value, onValueChange, defaultValue, className }: {
             disabled={t.disabled}
             className={cn(
               'relative -mb-px h-9 shrink-0 border-b-2 border-transparent px-3 text-[13px] font-medium text-fg-muted transition-colors duration-150 hover:text-fg',
-              'data-[active]:border-accent data-[active]:text-fg disabled:opacity-50',
+              'data-[active]:border-accent data-[active]:text-fg disabled:opacity-50 rounded-t-control',
             )}
           >
             {t.label}
