@@ -67,11 +67,11 @@ export function WaitingGroupCard({ group, limit }: { group: WaitingGroup; limit?
  * "Waiting for me" (FR-NTF-021, UI-022): the first block of every dashboard. What needs the signed-in user's action,
  * computed live by GET /me/waiting, oldest first, with a highlight once an item passed the escalation threshold.
  */
-export function WaitingBlock({ limit = 3 }: { limit?: number }) {
+export function WaitingBlock({ limit = 3, className }: { limit?: number; className?: string }) {
   const q = useWaiting();
   const groups = (q.data?.groups ?? []).filter((g) => g.count > 0);
   return (
-    <section aria-label="Waiting for me" className="mb-4" data-testid="waiting-block">
+    <section aria-label="Waiting for me" className={cn('mb-4', className)} data-testid="waiting-block">
       <Card>
         <CardHeader>
           <CardTitle>Waiting for me</CardTitle>

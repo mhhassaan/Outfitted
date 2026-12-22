@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { z } from 'zod';
 import { AuthBackdrop } from '@/components/brand/auth-backdrop';
@@ -13,6 +14,7 @@ import { useDemoAccounts } from '@/components/shell/demo-banner';
 import { Button } from '@/components/ui';
 import { authApi, type DemoAccount } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/errors';
+import { startAuthTransition, useAuthTransition } from '@/lib/auth-transition';
 import { useApiForm } from '@/lib/forms';
 import { cn, safeReturnTo } from '@/lib/utils';
 
@@ -41,18 +43,21 @@ export function LoginForm() {
   const demo = useDemoAccounts();
   const form = useApiForm(schema, { defaultValues: { email: '', password: '' } });
   const [quick, setQuick] = useState<DemoAccount | null>(null);
+  const redirecting = useAuthTransition().kind === 'in';
 
   /** Same call for the form and for quick login. 401 carries one generic text for wrong email and wrong password; 423 and 429 carry their own (lockout, throttle). */
-  async function signIn(v: { email: string; password: string }) {
+  async function signIn(v: { email: string; password: string }): Promise<boolean> {
     try {
       const r = await authApi.login({ ...v, returnTo });
       qc.clear();
+      startAuthTransition('in'); // branded screen until the next page is in place
       if (r.mustChangePassword) router.replace(`/first-login/password?returnTo=${encodeURIComponent(returnTo)}`);
       else router.replace(safeReturnTo(r.returnTo ?? returnTo));
+      return true;
     } catch (e) {
       if (e instanceof ApiError && !e.fields.length) {
         form.setError('root.server', { type: 'server', message: e.status === 401 ? 'Email or password is not right.' : e.message });
-        return;
+        return false;
       }
       throw e;
     }
@@ -81,7 +86,7 @@ export function LoginForm() {
       <FormRootError />
       <TextField name="email" label="Email" type="email" autoComplete="username" required />
       <TextField name="password" label="Password" type="password" autoComplete="current-password" required />
-      <Button type="submit" variant="primary" size="lg" loading={form.formState.isSubmitting && !quick}>
+      <Button type="submit" variant="primary" size="lg" loading={(form.formState.isSubmitting || redirecting) && !quick}>
         Sign in
       </Button>
     </Form>
@@ -135,15 +140,16 @@ export function LoginForm() {
                       <li key={a.email}>
                         <button
                           type="button"
-                          disabled={quick !== null}
+                          disabled={quick !== null || redirecting}
                           aria-busy={quick?.email === a.email || undefined}
                           onClick={async () => {
                             setQuick(a);
                             form.setValue('email', a.email);
+                            let ok = false;
                             try {
-                              await signIn({ email: a.email, password: a.password ?? '' });
+                              ok = await signIn({ email: a.email, password: a.password ?? '' });
                             } finally {
-                              setQuick(null);
+                              if (!ok) setQuick(null); // on success the card keeps its spinner until the page changes
                             }
                           }}
                           className={cn(
@@ -151,7 +157,9 @@ export function LoginForm() {
                             quick?.email === a.email && 'border-accent',
                           )}
                         >
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-xs font-semibold text-accent">{initialsOf(a.name)}</span>
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-accent-soft text-xs font-semibold text-accent">
+                            {quick?.email === a.email ? <Loader2 className="size-4 animate-spin" aria-hidden /> : initialsOf(a.name)}
+                          </span>
                           <span className="min-w-0">
                             <span className="block truncate text-[13px] font-medium">{a.name}</span>
                             <span className="block truncate font-mono text-[11px] text-fg-muted">{a.email}</span>
