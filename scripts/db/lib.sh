@@ -17,7 +17,12 @@ load_env() {
     case "$key" in [A-Za-z_]*) ;; *) continue ;; esac
     # strip one pair of surrounding quotes
     case "$val" in \"*\") val="${val#\"}"; val="${val%\"}" ;; \'*\') val="${val#\'}"; val="${val%\'}" ;; esac
-    if [ -z "${!key+x}" ]; then export "$key=$val"; fi
+    if [ -z "${!key+x}" ]; then
+      export "$key=$val"
+    elif [ "${!key}" != "$val" ]; then
+      # A shell variable or a Codespaces secret hides the .env value. Never print the value: it holds a password.
+      case "$key" in DATABASE_*|SEED_MODE|NODE_ENV) echo "note: $key is already set in the shell and differs from $file; the shell value is used (unset $key to use the file)" >&2 ;; esac
+    fi
   done < "$file"
 }
 
