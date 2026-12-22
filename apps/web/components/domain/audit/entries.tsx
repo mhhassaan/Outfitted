@@ -102,7 +102,7 @@ export function AuditEntry({ r, showRecord = true, defaultOpen = false }: { r: A
             {r.actorType !== 'USER' && <Badge>{sentenceCase(r.actorType)}</Badge>}
           </p>
           {r.reason && (
-            <p className="mt-1.5 max-w-[70ch] border-l-2 border-accent pl-2 text-[13px]">
+            <p className="mt-1.5 max-w-[70ch] rounded-control bg-surface-2 px-2.5 py-1.5 text-[13px]">
               <span className="text-xs text-fg-muted">Reason </span>
               {r.reason}
             </p>

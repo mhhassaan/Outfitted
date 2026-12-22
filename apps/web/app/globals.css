@@ -409,7 +409,6 @@ time,
 }
 .cmd-item[data-selected='true'] {
   background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 .cmd-item[data-selected='true'] .cmd-icon {
   background: var(--accent);
