@@ -125,7 +125,7 @@ The web app is in `apps/web`. It uses Next.js 15 (App Router), Tailwind 4, Base 
 - Run `npm run dev:web`. The app opens at http://localhost:3000.
 - The app sends requests to `NEXT_PUBLIC_API_URL`. The default is `http://localhost:3001/api/v1`. See `apps/web/.env.example`.
 - `CORS_ORIGIN` and `WEB_ORIGIN` of the API must include `http://localhost:3000`. This is the default.
-- Sign in with a demo account (see below).
+- Sign in with a demo account (see below). The login page has a quick login panel. It lists the seeded demo accounts, and one click signs in. It shows when the seed made demo users. It never shows in production. It does not need `DEMO_MODE`.
 - The page `/design` shows all components. It is available in development only.
 - Rules for new screens: `docs/web-conventions.md`. Look and feel: `docs/ui-direction.md`.
 
@@ -290,7 +290,7 @@ The API checks these variables at start (`apps/api/src/config/env.schema.ts`, zo
 | `COOKIE_SECRET`, `COOKIE_DOMAIN`, `COOKIE_SECURE`, `COOKIE_SAMESITE`                              | secure in production and demo; `lax`            | Cookie settings                                                                                      |
 | `JWT_ACCESS_TTL_SECONDS`, `JWT_REFRESH_TTL_DAYS`                                                  | `900`, `7`                                      | Token lifetimes                                                                                      |
 | `TRUST_PROXY`                                                                                     | none                                            | Express `trust proxy` (`true`, a hop count or subnets)                                               |
-| `DEMO_MODE`                                                                                       | `false`                                         | Shows the demo banner and the login hint. Not allowed in production.                                 |
+| `DEMO_MODE`                                                                                       | `false`                                         | Allows the demo reset and the demo as-of date on jobs. Not allowed in production.                    |
 | `DOCS_BASIC_AUTH_USER`, `DOCS_BASIC_AUTH_PASSWORD`                                                | none                                            | Turn on Swagger behind basic auth in production                                                      |
 | `MAIL_DRIVER`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | `log`                                           | Mail settings. The `log` driver prints the mail and does not send it.                                |
 | `LOG_LEVEL`                                                                                       | `log`                                           | `error`, `warn`, `log`, `debug` or `verbose`                                                         |
