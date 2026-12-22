@@ -177,7 +177,13 @@ On a disposable small demo, all 27 manual handlers ran without failures. The sto
 
 The smoke tests above used isolated data. Never point `db:reset` or the integration suite at shared or production data.
 
+### Audit of Phases 5 to 6B (2026-12-22)
+
+Claude audited the Codex work against SRS v1.3 by comparing the 277 endpoint rows with the 319 routes in code, rerunning lint, typecheck and the 367 unit tests, and reading the purchasing rules. It found the two gaps below, fixed on `feature/phase-6c-kits-request-types-management`: no kit management (`/kits`, SCR-67) and no request type create or edit (SCR-68). Remaining differences: the audit list and export routes are `/audit/logs` and `/audit/logs/export` instead of `/audit` and `/audit/export`. The full SRS coverage matrix (6C.1) is still to do.
+
 ### Known gaps and leftovers
+
+- **Request type form questions:** the type stores them, but the request form does not render them and the request has no field for the answers yet.
 
 - **Phase 4 leftovers:** borrower acknowledgement of a loan (BR-044) not built; report-lost is a row action, not its own dialog (SCR-108); licenses CSV importer; USAGE_BASED licenses keep the monthly amount in `costPerSeat`.
 - **Slow navigation:** the owner reported that moving between screens in the web app is slow. Cause **not investigated** (suspects: remote Neon latency from Pakistan, unbatched API calls per screen, no prefetch or caching, dev-mode compilation). Profile API timings per screen first; add indexes and batching, TanStack Query caching, and `next build` production checks. Treat as a Phase 6 performance item at the latest.
