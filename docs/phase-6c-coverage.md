@@ -48,9 +48,10 @@ Confirmed by reading the code unless noted.
 
 Functional:
 - Approvals menu entry needs `requests.approve`, so a fallback approver, escalation target or delegate without it has no way in (FR-REQ-047, `menu.ts:20`).
-- Borrower acknowledgement of a loan with the two-day reminder is not built (BR-044). BR-225 sends a notification only, the loaner is issued by hand.
-- Spend report uses invoice date, the SRS says purchase date (FR-PUR-015). Usage-based licenses reuse `costPerSeat` with no per-month history (FR-LIC-020).
-- Missing: asset-versus-consumable suggestion (FR-AST-005), HR review after two losses (FR-ASG-026). Partial: location transfer requests, reservation start time, per-line cancel with a note.
+- BR-225 sends a notification only, the loaner is issued by hand. (Borrower acknowledgement with the reminder was built in PR 24.)
+- Usage-based licenses reuse `costPerSeat` with no per-month history (FR-LIC-020).
+- Spend reports (the purchase-spend controller, R23, the finance dashboard, the year-end snapshot) all attribute spend to the same purchase date that goods receipts give the assets they create: the invoice date, or the receipt day when the invoice has no date (`receipts.service.ts`). Checked on 2026-12-22; no code change needed for FR-PUR-015 and FR-RPT-014.
+- Missing: asset-versus-consumable suggestion (FR-AST-005). (HR review after two losses was built in PR 19.) Partial: location transfer requests, reservation start time, per-line cancel with a note.
 - Notification preferences have no API or screen (FR-NTF-017). `APPROVAL_NEEDED` is never auto-resolved (FR-NTF-019). One bad record aborts several jobs, and `approval-reminders` failures are forced to SUCCESS (`dispatcher.ts:154`).
 - Report viewer rules disagree between FR-RPT-007 and the SRS table (IT and Admin cannot open R23, R24, R36). **Needs an owner decision.**
 - Single-session revocation and login rate limits live in process memory, so they reset on restart and do not work across two API instances (FR-AUTH-004, FR-AUTH-012).
