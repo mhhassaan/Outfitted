@@ -263,7 +263,7 @@ export class AuthService {
       } satisfies AuthUserView,
       roles: entry.roles,
       permissions: permissionList(entry),
-      menu: withApprovalsEntry(menuFor(new Set(entry.permissions.keys())), await this.hasOpenApprovalWork(principal.userId)),
+      menu: withApprovalsEntry(menuFor(new Set(entry.permissions.keys()), entry.permissions), await this.hasOpenApprovalWork(principal.userId)),
       mustChangePassword: entry.mustChangePassword,
     };
   }

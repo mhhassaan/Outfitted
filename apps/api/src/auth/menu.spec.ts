@@ -31,3 +31,14 @@ describe('withApprovalsEntry (FR-REQ-047)', () => {
     expect(withApprovalsEntry(approver, true)).toBe(approver);
   });
 });
+
+describe('menuFor with scopes', () => {
+  const keys = (scopes: Record<string, string>) => menuFor(new Set(Object.keys(scopes)), new Map(Object.entries(scopes))).map((m) => m.key);
+  it('hides Assets and Licenses from a user who only holds the OWN scope', () => {
+    expect(keys({ 'assets.read': 'OWN', 'licenses.read': 'OWN' })).not.toEqual(expect.arrayContaining(['assets']));
+    expect(keys({ 'assets.read': 'OWN', 'licenses.read': 'OWN' })).not.toContain('licenses');
+  });
+  it('keeps them for TEAM and ALL', () => {
+    expect(keys({ 'assets.read': 'TEAM', 'licenses.read': 'ALL' })).toEqual(expect.arrayContaining(['assets', 'licenses']));
+  });
+});

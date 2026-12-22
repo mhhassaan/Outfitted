@@ -9,6 +9,8 @@ export interface MenuDefinition {
   path: string;
   needs: readonly string[] | null;
   dynamic?: boolean;
+  /** Hidden for a user whose only grant of the permission is scope OWN: they reach their own records through My items (SRS 5.1.3). */
+  hideForOwn?: boolean;
 }
 
 export const MENU: readonly MenuDefinition[] = [
@@ -19,12 +21,12 @@ export const MENU: readonly MenuDefinition[] = [
   { key: 'scan', label: 'Scan', path: '/scan', needs: null },
   { key: 'approvals', label: 'Approvals', path: '/approvals', needs: ['requests.approve'], dynamic: true },
   { key: 'fulfilment', label: 'Request queue', path: '/fulfilment', needs: ['requests.fulfil'] },
-  { key: 'assets', label: 'Assets', path: '/assets', needs: ['assets.read'] },
+  { key: 'assets', label: 'Assets', path: '/assets', needs: ['assets.read'], hideForOwn: true },
   { key: 'loans', label: 'Loans', path: '/loans', needs: ['loans.manage'] },
   { key: 'employees', label: 'Employees', path: '/employees', needs: ['employees.read'] },
   { key: 'contracts', label: 'Contracts ending', path: '/employees/contracts', needs: ['employees.manage'] },
   { key: 'clearances', label: 'Clearances', path: '/clearances', needs: ['clearance.signoff', 'employees.manage'] },
-  { key: 'licenses', label: 'Licenses', path: '/licenses', needs: ['licenses.read'] },
+  { key: 'licenses', label: 'Licenses', path: '/licenses', needs: ['licenses.read'], hideForOwn: true },
   { key: 'stock', label: 'Stock', path: '/stock', needs: ['stock.read'] },
   { key: 'tickets', label: 'Tickets', path: '/tickets', needs: ['tickets.read'] },
   { key: 'purchases', label: 'Purchases', path: '/purchases', needs: ['purchases.read'] },
@@ -37,8 +39,9 @@ export const MENU: readonly MenuDefinition[] = [
   { key: 'system', label: 'System status', path: '/settings/status', needs: ['settings.read'] },
 ];
 
-export function menuFor(permissions: ReadonlySet<string>): { key: string; label: string; path: string; dynamic?: boolean }[] {
-  return MENU.filter((m) => m.needs === null || m.needs.some((c) => permissions.has(c))).map(({ key, label, path, dynamic }) => ({
+export function menuFor(permissions: ReadonlySet<string>, scopes?: ReadonlyMap<string, string>): { key: string; label: string; path: string; dynamic?: boolean }[] {
+  const reaches = (m: MenuDefinition) => m.needs === null || m.needs.some((c) => permissions.has(c) && !(m.hideForOwn && (scopes?.get(c) ?? 'ALL') === 'OWN'));
+  return MENU.filter(reaches).map(({ key, label, path, dynamic }) => ({
     key,
     label,
     path,
