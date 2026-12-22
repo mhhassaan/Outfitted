@@ -152,7 +152,7 @@ export function CommandMenu({ me, menu, open, onOpenChange }: { me: Me; menu: Me
         <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-[var(--overlay)]" />
         <BaseDialog.Popup
           aria-label="Command menu"
-          className="cmd-popup fixed top-[11vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-[44rem] -translate-x-1/2 overflow-hidden rounded-xl border border-border-strong bg-surface outline-none"
+          className="cmd-popup fixed top-[11vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-[44rem] -translate-x-1/2 overflow-hidden rounded-card border border-border bg-surface outline-none"
         >
           <BaseDialog.Title className="sr-only">Command menu</BaseDialog.Title>
           <Command label="Command menu" loop>

@@ -378,11 +378,11 @@ time,
 }
 
 .cmd-popup {
-  /* Solid surface, a firm edge and a deep shadow: the menu must stand clear of the page behind it. */
-  box-shadow:
-    0 28px 70px -14px oklch(0.2 0.03 262 / 0.45),
-    0 6px 16px -6px oklch(0.2 0.03 262 / 0.25),
-    0 0 0 1px oklch(0.2 0.02 262 / 0.08);
+  /* Same surface and hairline border as the app's own cards; depth comes from a soft shadow, with no light ring. */
+  box-shadow: 0 20px 56px -14px oklch(0.2 0.02 262 / 0.3);
+}
+.dark .cmd-popup {
+  box-shadow: 0 24px 64px -16px oklch(0 0 0 / 0.7);
 }
 .cmd-item {
   position: relative;
@@ -426,7 +426,7 @@ time,
   height: 1.25rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-bottom-width: 2px;
   border-radius: 5px;
   background: var(--surface);
