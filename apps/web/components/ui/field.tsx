@@ -48,4 +48,4 @@ export function Field({ label, required, hint, error, className, children }: Fie
 }
 
 export const controlClass =
-  'w-full rounded-control border border-border-strong bg-surface text-[13px] text-fg placeholder:text-fg-subtle transition-[border-color,box-shadow] duration-150 hover:border-fg-subtle focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-surface-2 disabled:opacity-60 aria-invalid:border-danger';
+  'deboss w-full rounded-control border border-border-strong bg-surface text-[13px] text-fg placeholder:text-fg-subtle transition-[border-color,box-shadow] duration-150 hover:border-fg-subtle focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-surface-2 disabled:opacity-60 aria-invalid:border-danger';

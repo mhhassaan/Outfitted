@@ -120,6 +120,37 @@ describe('requests: draft, submit, approve, fulfil, complete (integration)', () 
     expect(detail.body).toMatchObject({ status: 'REJECTED', rejectionReason: 'Not in this quarter budget' });
   });
 
+  it('checks the answers to the questions of the request type: a draft may be partial, a submit may not (formSchema)', async () => {
+    const type = await w.sa.c.post('/request-types', {
+      code: 'FORM-ASK',
+      name: 'Form ask',
+      kind: 'NEW_ITEM',
+      requiresApproval: false,
+      allowUrgent: false,
+      formSchema: [
+        { key: 'purpose', label: 'Purpose', type: 'text', required: true },
+        { key: 'size', label: 'Size', type: 'select', options: ['S', 'M'], required: true },
+        { key: 'seats', label: 'Seats', type: 'number' },
+      ],
+    });
+    expect(type.status).toBe(201);
+    const base = { requestTypeId: type.body.id, reason: 'Needed for the new project team', lines: [line(w.cat.monitor.id)] };
+    const bad = await w.emp.c.post('/requests', { ...base, formData: { size: 'XL' } });
+    expect(bad.status).toBe(400);
+    expect(JSON.stringify(bad.body)).toContain('formData.size');
+    const draft = await w.emp.c.post('/requests', { ...base, formData: { seats: '3', stray: 'dropped' } });
+    expect(draft.status).toBe(201);
+    expect(draft.body.formData).toEqual({ seats: 3 });
+    expect(draft.body.requestType.formSchema).toHaveLength(3);
+    const early = await w.emp.c.post(`/requests/${draft.body.id}/submit`);
+    expect(early.status).toBe(400);
+    expect(JSON.stringify(early.body)).toContain('formData.purpose');
+    expect((await w.emp.c.patch(`/requests/${draft.body.id}`, { formData: { purpose: 'Design review', size: 'M', seats: 3 } })).status).toBe(200);
+    const done = await w.emp.c.post(`/requests/${draft.body.id}/submit`);
+    expect(done.status).toBe(200);
+    expect(done.body.formData).toEqual({ purpose: 'Design review', size: 'M', seats: 3 });
+  });
+
   it('keeps the clock honest', () => {
     expect(app.get(ClockService).now().getTime()).toBeGreaterThan(0);
   });

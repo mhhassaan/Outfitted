@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
 import { ReportLostDialog } from '@/components/disposals/report-lost-dialog';
-import { ExtendDialog } from '@/components/loans/loan-dialogs';
+import { AcknowledgeLoanDialog, ExtendDialog } from '@/components/loans/loan-dialogs';
 import { Badge, Button, Card, CardBody, DateText, EmptyState, ErrorState, PageHeader, Skeleton, StatusBadge, Tabs, notify } from '@/components/ui';
 import type { Loan } from '@/lib/api/loans';
 import { assetsApi, type Asset, type Assignment, type MyItems } from '@/lib/api/assets';
@@ -30,6 +30,7 @@ export function MyItemsScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [lost, setLost] = useState<Hw | null>(null);
   const [extend, setExtend] = useState<Loan | null>(null);
+  const [ackLoan, setAckLoan] = useState<{ id: string; tag: string } | null>(null);
 
   const startReturn = async (h: Hw) => {
     setBusy(h.assetId);
@@ -195,6 +196,11 @@ export function MyItemsScreen() {
                 )}
                 {['ACTIVE', 'EXTENDED', 'OVERDUE'].includes(l.status) && !l.lossReviewPending && !l.disposalPending && (
                   <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                    {l.needsAcknowledgement && (
+                      <Button size="lg" variant="primary" onClick={() => setAckLoan({ id: l.loanId, tag: l.tag })}>
+                        Acknowledge receipt
+                      </Button>
+                    )}
                     {!l.overdue && l.extensionCount === 0 && (
                       <Button size="lg" onClick={() => setExtend({ id: l.loanId, assetTag: l.tag } as Loan)}>
                         Ask for an extension
@@ -247,6 +253,7 @@ export function MyItemsScreen() {
       />
       {lost && <ReportLostDialog asset={{ id: lost.assetId, tag: lost.tag }} onClose={() => setLost(null)} />}
       <ExtendDialog loan={extend} onClose={() => setExtend(null)} />
+      {ackLoan && <AcknowledgeLoanDialog loanId={ackLoan.id} tag={ackLoan.tag} onClose={() => setAckLoan(null)} />}
       {ack && <AcknowledgeDialog open onOpenChange={(o) => !o && setAck(null)} assetId={ack.assetId} tag={ack.tag} condition={ack.condition} />}
       {ret && <ReturnDialog asset={ret.asset} open onOpenChange={(o) => !o && setRet(null)} onDone={(assignment) => setReceipt({ asset: ret.asset, assignment })} />}
       {receipt && <ReturnReceiptDialog asset={receipt.asset} assignment={receipt.assignment} onOpenChange={() => setReceipt(null)} />}

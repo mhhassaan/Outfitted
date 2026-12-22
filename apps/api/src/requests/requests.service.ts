@@ -1,3 +1,4 @@
+import { assertFormComplete, cleanFormData } from './request-form';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma, RequestKind, RequestStatus } from '@prisma/client';
 import { ApprovalEngine } from '../approvals/approval-engine.service';
@@ -304,7 +305,7 @@ export class RequestsService {
           reason: body.reason.trim(),
           urgent: body.urgent ?? false,
           urgentReason: body.urgent ? body.urgentReason!.trim() : null,
-          formData: (body.formData ?? {}) as Prisma.InputJsonValue,
+          formData: cleanFormData(type.formSchema, body.formData, false) as Prisma.InputJsonValue,
           estimatedValue: requestValue(lines.map((l) => ({ quantity: l.quantity, unitCost: l.estimatedUnitCost }))),
           requestLinesByRequest: { create: lines },
         },
@@ -340,7 +341,7 @@ export class RequestsService {
         data.urgent = urgent;
         data.urgentReason = urgent ? (urgentReason ?? null) : null;
       }
-      if (body.formData !== undefined) data.formData = body.formData as Prisma.InputJsonValue;
+      if (body.formData !== undefined) data.formData = cleanFormData(row.requestType.formSchema, body.formData, false) as Prisma.InputJsonValue;
       if (body.beneficiaryId !== undefined) {
         const b = body.beneficiaryId ?? row.requesterId;
         const u = await this.db.user.findUnique({ where: { id: b }, select: { status: true } });
@@ -383,6 +384,7 @@ export class RequestsService {
     }
     if (row.status !== 'DRAFT') throw new ApiError('INVALID_TRANSITION', `Only a DRAFT request can be submitted (it is ${row.status})`, { from: row.status, to: 'SUBMITTED', allowed: ['DRAFT'] });
     if (row.requestLinesByRequest.length === 0) throw ApiError.validation([{ field: 'lines', message: 'a request needs at least one line' }]);
+    assertFormComplete(row.requestType.formSchema, row.formData);
     const value = requestValue(row.requestLinesByRequest.map((l) => ({ quantity: Number(l.quantity), unitCost: l.estimatedUnitCost.toFixed(2) })));
     const moved = await this.db.request.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'SUBMITTED', submittedAt: now, estimatedValue: value, version: { increment: 1 } } });
     if (moved.count !== 1) throw ApiError.conflict('The request changed while it was being submitted');

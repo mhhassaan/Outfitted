@@ -11,7 +11,7 @@ const line = (id: string, kind: 'm' | 's', quantity = 1): KitLine => ({
 const kit = (...lines: KitLine[]): ResolvedKit => ({ kitId: 'k', kitName: 'K', preApproved: true, lines });
 
 describe('KitResolver.diff (BR-066, BR-069)', () => {
-  const r = new KitResolver(null as never);
+  const r = new KitResolver(null as never, null as never);
 
   it('lists new items to add and old items to drop', () => {
     const d = r.diff(kit(line('laptop', 'm'), line('claude', 's')), kit(line('laptop', 'm'), line('headset', 'm')));

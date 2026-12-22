@@ -453,6 +453,48 @@ describe('pool loans and reservations (integration)', () => {
     });
   });
 
+  describe('borrower acknowledgement and reminder (BR-044)', () => {
+    it('only the borrower acknowledges, once, and the reminder goes after two working days to an unacknowledged loan only', async () => {
+      const [late, early] = [fresh(), fresh()];
+      const day = new Date('2026-12-01T05:00:00Z'); // Tuesday
+      const issue = async (borrower: Person) => {
+        const a = await poolAsset(modelA);
+        return asIt(() => clock().runAt(day, () => app.get(LoansService).checkout({ assetId: a.id, borrowerId: borrower.user.id, conditionOut: 'GOOD' }, itPrincipal() as never)));
+      };
+      const lateLoan = await issue(late);
+      const earlyLoan = await issue(early);
+      expect(lateLoan.needsAcknowledgement).toBe(true);
+
+      // nobody but the borrower can acknowledge; IT gets the same answer as for a missing loan
+      expect((await itm.c.post(`/loans/${lateLoan.id}/acknowledge`, { condition: 'GOOD' })).status).toBe(404);
+      const ok = await early.c.post(`/loans/${earlyLoan.id}/acknowledge`, { condition: 'FAIR', note: 'Small scratch on the lid' });
+      expect(ok.status).toBe(200);
+      expect(ok.body).toMatchObject({ needsAcknowledgement: false, conditionSeen: 'FAIR' });
+      expect(ok.body.acknowledgedAt).toBeTruthy();
+      const stamp = (await early.c.post(`/loans/${earlyLoan.id}/acknowledge`, { condition: 'GOOD' })).body.acknowledgedAt;
+      expect(stamp).toBe(ok.body.acknowledgedAt);
+      expect(await owner.auditLog.count({ where: { entityType: 'loan', entityId: earlyLoan.id, action: 'asset.update' } })).toBe(1);
+      expect((await notes(early.user.id, 'ASSET_ASSIGNED'))[0].dismissedAt).not.toBeNull();
+
+      const runOn = (d: string) => asIt(() => app.get(LoanJobsService).runLadder({ trigger: 'SCHEDULE', asOf: d }));
+      await runOn('2026-12-02'); // one working day: too early
+      expect((await notes(late.user.id, 'ASSET_ASSIGNED')).length).toBe(1);
+      await runOn('2026-12-03'); // two working days
+      const lateNotes = await notes(late.user.id, 'ASSET_ASSIGNED');
+      expect(lateNotes.map((n) => n.dedupeKey)).toContain(`LOAN_ACK_REMINDER:${lateLoan.id}`);
+      expect((await owner.loan.findUniqueOrThrow({ where: { id: lateLoan.id } })).ackRemindedAt).not.toBeNull();
+      await runOn('2026-12-04'); // a second run sends nothing more
+      expect((await notes(late.user.id, 'ASSET_ASSIGNED')).length).toBe(lateNotes.length);
+      expect((await notes(early.user.id, 'ASSET_ASSIGNED')).map((n) => n.dedupeKey)).not.toContain(`LOAN_ACK_REMINDER:${earlyLoan.id}`);
+
+      // the waiting block lists it until acknowledged
+      const waiting = await late.c.get('/me/waiting');
+      expect(waiting.body.acknowledgements.some((i: Json) => i.id === lateLoan.id)).toBe(true);
+      expect((await late.c.post(`/loans/${lateLoan.id}/acknowledge`, {})).status).toBe(200);
+      expect((await late.c.get('/me/waiting')).body.acknowledgements.some((i: Json) => i.id === lateLoan.id)).toBe(false);
+    });
+  });
+
   // ---- jobs, scope and permissions ------------------------------------------------------------------------------
 
   describe('job routes, scope and permissions', () => {

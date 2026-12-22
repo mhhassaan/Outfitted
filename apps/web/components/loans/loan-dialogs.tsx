@@ -159,6 +159,31 @@ export function ExtendDialog({ loan, onClose }: { loan: Loan | null; onClose: ()
   );
 }
 
+/** BR-044: the borrower confirms receipt and the condition seen (a reminder follows after two working days). */
+export function AcknowledgeLoanDialog({ loanId, tag, onClose }: { loanId: string; tag: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  return (
+    <DialogForm
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Acknowledge ${tag}`}
+      description="Confirm you received the device and tell us the condition you saw."
+      schema={z.object({ condition: z.enum(CONDITIONS), note: z.string().max(1000).optional() })}
+      defaultValues={{ condition: 'GOOD' as (typeof CONDITIONS)[number], note: '' }}
+      submitLabel="Acknowledge"
+      successMessage={`${tag} acknowledged`}
+      onSubmit={async (v) => {
+        await loansApi.acknowledge(loanId, { condition: v.condition, ...(v.note ? { note: v.note } : {}) });
+        await Promise.all([refresh(qc), qc.invalidateQueries({ queryKey: ['waiting'] })]);
+        onClose();
+      }}
+    >
+      <SelectField name="condition" label="Condition on receipt" options={optionsOf(CONDITIONS)} required />
+      <TextareaField name="note" label="Note" rows={2} maxLength={1000} hint="Optional. For example a scratch or a missing charger." />
+    </DialogForm>
+  );
+}
+
 export function MarkLostDialog({ loan, onClose }: { loan: Loan | null; onClose: () => void }) {
   const qc = useQueryClient();
   return (
