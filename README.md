@@ -208,7 +208,7 @@ To use the Phase 5 modules on an existing database:
 
 1. Run `npm run db:setup` to apply migrations.
 2. Run `npm run db:generate` to make the Prisma client again.
-3. Run `SEED_MODE=small npm run db:seed`. Use the same seed mode as the first setup.
+3. Run `SEED_MODE=small npm run db:seed`. Use the same seed mode as the first setup. If you do not set `SEED_MODE`, the seed uses the mode of the earlier run.
 
 The integration tests reset their target database. Use an isolated local database for them.
 

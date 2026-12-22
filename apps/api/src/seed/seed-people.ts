@@ -159,3 +159,25 @@ export function headKeyOf(dept: string): string {
   const demo = DEMO_USERS.find((u) => u.dept === dept && u.head);
   return demo ? demo.key : `head.${dept}`;
 }
+
+export interface ExistingUser {
+  email: string;
+  employeeCode: string;
+}
+
+/**
+ * True when no user in the database clashes with the plan: a user either does not exist, or has the same
+ * e-mail and the same employee code as in the plan. Different seed modes plan different people, so a clash
+ * means the database was seeded with another SEED_MODE.
+ */
+export function planFits(plan: PlannedUser[], existing: ExistingUser[]): boolean {
+  const byEmail = new Map(plan.map((p) => [p.email, p.employeeCode]));
+  const byCode = new Map(plan.map((p) => [p.employeeCode, p.email]));
+  return existing.every((u) => {
+    const email = u.email.toLowerCase();
+    const codeForEmail = byEmail.get(email);
+    const emailForCode = byCode.get(u.employeeCode);
+    if (codeForEmail !== undefined) return codeForEmail === u.employeeCode;
+    return emailForCode === undefined;
+  });
+}
