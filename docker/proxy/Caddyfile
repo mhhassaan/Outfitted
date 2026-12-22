@@ -1,0 +1,18 @@
+# Example reverse proxy (Caddy 2) for one office server. Replace ims.example.com with the real name.
+# It terminates HTTPS (automatic certificates) and sends /api to the API and everything else to the web app.
+# Set PUBLIC_WEB_URL=https://ims.example.com on the API so QR labels point here, and WEB_ORIGIN to the same value.
+# Build the web image with NEXT_PUBLIC_API_URL=https://ims.example.com so the browser calls the same host.
+ims.example.com {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+	}
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	# Keep /api/docs off the internet: it is disabled when NODE_ENV=production anyway.
+}

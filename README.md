@@ -198,6 +198,13 @@ Apply migrations with `npm run db:migrate` and regenerate the client with `npm r
 - Before enabling retention, configure `DATABASE_RETENTION_URL` for `ims_retention` and persist `AUDIT_ANCHOR_PATH` and `AUDIT_ARCHIVE_DIR` outside the database volume. Review retention settings before first startup.
 - **Disposable demo only.** A System Admin with `jobs.run` can reset the seed in Settings when `NODE_ENV=demo`, `DEMO_MODE=true`, `ENABLE_DB_RESET=true` and `SEED_MODE=small` or `full`. Check that owner and application URLs point to the same disposable database. Confirm with `RESET DEMO`. The optional re-date control moves seed scenarios to today. Reset clears existing data and sessions, reseeds and verifies the audit chain. Sign in again afterward.
 
+## Operations and guides
+
+- [Admin runbook](docs/ops/runbook.md): start and restart order, backup, restore drill, keys, audit checks, routine.
+- [Deployment guide](docs/ops/deployment-guide.md) and the reverse proxy example `docker/proxy/Caddyfile`.
+- Backup and restore scripts: `scripts/ops/backup.sh`, `scripts/ops/restore.sh`.
+- [Entity relationship diagram](docs/ops/erd.md), [user guides per role](docs/guides/README.md), [UAT script](docs/ops/uat-script.md).
+
 ## Production
 
 ```bash
