@@ -1,12 +1,36 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { CircleAlert } from 'lucide-react';
+import {
+  Activity,
+  ArrowLeftRight,
+  Banknote,
+  Boxes,
+  CalendarClock,
+  CircleAlert,
+  ClipboardCheck,
+  Coffee,
+  DoorOpen,
+  Gavel,
+  History,
+  Landmark,
+  ListTodo,
+  ShieldCheck,
+  TriangleAlert,
+  User,
+  Users,
+  Wrench,
+  KeyRound,
+  PackageOpen,
+  Package,
+  ShieldAlert,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DashboardMetric, DashboardPanel, DashboardRow } from '@outfitted/shared';
 import { ApproveDialog, OverrideDialog } from '@/components/approvals/dialogs';
-import { Button, Card, CardHeader, CardTitle, DateText, Dialog, ErrorState, LinkButton, Money, Skeleton, StatusBadge } from '@/components/ui';
+import { Button, Card, CardHeader, CardTitle, DateText, Dialog, ErrorState, LinkButton, Money, Skeleton, StatusBadge, Tabs } from '@/components/ui';
 import { api } from '@/lib/api/client';
 import { formatNumber } from '@/lib/format';
 import { cn, sentenceCase } from '@/lib/utils';
@@ -175,6 +199,44 @@ const ORDER = [
   'audit-activity',
 ];
 const WIDE = new Set(['personal', 'approvals']);
+
+/** One icon per card, so a card is known at a glance. */
+const PANEL_ICON: Record<string, LucideIcon> = {
+  personal: User,
+  'my-loans': ArrowLeftRight,
+  approvals: ClipboardCheck,
+  'finance-approvals': ClipboardCheck,
+  'request-queue': ListTodo,
+  tickets: Wrench,
+  loans: ArrowLeftRight,
+  clearances: DoorOpen,
+  people: Users,
+  team: Users,
+  warranties: CalendarClock,
+  software: KeyRound,
+  stock: Boxes,
+  pantry: Coffee,
+  'bulk-issues': PackageOpen,
+  assets: Package,
+  portfolio: Landmark,
+  'purchase-exceptions': TriangleAlert,
+  'executive-overrides': Gavel,
+  'audit-chain': ShieldCheck,
+  system: Activity,
+  'audit-activity': History,
+};
+
+/** Tabs of a long dashboard: cards that belong together share a tab. */
+const GROUPS: { id: string; label: string; icon: LucideIcon; panels: string[] }[] = [
+  { id: 'work', label: 'My work', icon: ClipboardCheck, panels: ['personal', 'my-loans', 'approvals', 'finance-approvals'] },
+  { id: 'operations', label: 'Operations', icon: Wrench, panels: ['request-queue', 'tickets', 'loans'] },
+  { id: 'inventory', label: 'Inventory', icon: Package, panels: ['assets', 'warranties', 'software', 'stock', 'pantry', 'bulk-issues'] },
+  { id: 'people', label: 'People', icon: Users, panels: ['people', 'clearances', 'team'] },
+  { id: 'finance', label: 'Finance', icon: Banknote, panels: ['portfolio', 'purchase-exceptions', 'executive-overrides'] },
+  { id: 'system', label: 'System and audit', icon: ShieldAlert, panels: ['system', 'audit-chain', 'audit-activity'] },
+];
+/** From this many cards on, a dashboard uses tabs. */
+const TAB_FROM = 5;
 const ROW_SLOTS = 5;
 
 /** Panels each role sees, from the SRS dashboard table (section 4, "Dashboard widgets per role"). A user with several roles sees the union. */
@@ -215,12 +277,23 @@ function OpenButton({ panel }: { panel: DashboardPanel }) {
 function OverviewPanel({ panel, onAction, span }: { panel: DashboardPanel; onAction: (action: Action) => void; span: boolean }) {
   const wide = WIDE.has(panel.id) || span;
   const count = panel.metrics?.length ?? 0;
-  const cols = wide ? 4 : 2;
-  const filler = panel.id === 'assets' ? 0 : (cols - (count % cols)) % cols;
+  const cols = wide ? Math.min(count, 4) || 4 : Math.min(count, 2) || 2;
+  const filler = panel.id === 'assets' || count === 0 ? 0 : (cols - (count % cols)) % cols;
+  const gridCols = cols === 1 ? 'grid-cols-1' : cols === 3 ? 'grid-cols-2 lg:grid-cols-3' : cols === 4 ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-2';
   return (
     <Card className={cn('flex h-full min-w-0 flex-col overflow-hidden', wide && 'md:col-span-2')} data-widget={panel.id}>
       <CardHeader className="h-14 shrink-0">
-        <CardTitle className="truncate">{panel.title}</CardTitle>
+        <div className="flex min-w-0 items-center gap-2.5">
+          {(() => {
+            const Icon = PANEL_ICON[panel.id] ?? Package;
+            return (
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
+                <Icon className="size-4" aria-hidden />
+              </span>
+            );
+          })()}
+          <CardTitle className="truncate">{panel.title}</CardTitle>
+        </div>
         <OpenButton panel={panel} />
       </CardHeader>
       {panel.metrics &&
@@ -228,7 +301,7 @@ function OverviewPanel({ panel, onAction, span }: { panel: DashboardPanel; onAct
         (panel.id === 'assets' ? (
           <StatusDistribution metrics={panel.metrics} />
         ) : (
-          <dl className={cn('grid grid-cols-2 gap-px bg-border', wide && 'lg:grid-cols-4')}>
+          <dl className={cn('grid gap-px bg-border', gridCols)}>
             {panel.metrics.map((metric) => (
               <MetricTile key={metric.label} metric={metric} />
             ))}
@@ -319,11 +392,37 @@ export function DecisionDialog({ action, onClose, onDone }: { action: Action; on
   return <OverrideDialog {...common} requester={row.approval?.requester} skipped={skipped} />;
 }
 
+function PanelGrid({ panels, onAction }: { panels: DashboardPanel[]; onAction: (action: Action) => void }) {
+  // A last panel on its own would leave a hole beside it, so it takes the full width.
+  const oddLast = panels.filter((p) => !WIDE.has(p.id)).length % 2 === 1;
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {panels.map((panel, i) => (
+        <OverviewPanel key={panel.id} panel={panel} onAction={onAction} span={oddLast && i === panels.length - 1} />
+      ))}
+    </div>
+  );
+}
+
 export function DashboardPanels({ panels, roleCodes = [], onDecision }: { panels: DashboardPanel[]; roleCodes?: string[]; onDecision: () => void }) {
   const [action, setAction] = useState<Action | null>(null);
   const ordered = orderPanels(panelsForRoles(panels, roleCodes));
-  // A last panel on its own would leave a hole beside it, so it takes the full width.
-  const oddLast = ordered.filter((p) => !WIDE.has(p.id)).length % 2 === 1;
+  const groups = GROUPS.map((g) => ({ ...g, items: ordered.filter((p) => g.panels.includes(p.id)) })).filter((g) => g.items.length > 0);
+  const grouped = new Set(groups.flatMap((g) => g.items.map((p) => p.id)));
+  const rest = ordered.filter((p) => !grouped.has(p.id));
+  const tabbed = ordered.length >= TAB_FROM && groups.length >= 2;
+  const [tab, setTab] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('tab');
+    if (wanted) setTab(wanted);
+  }, []);
+  const active = groups.some((g) => g.id === tab) ? (tab as string) : groups[0]?.id;
+  const choose = (value: string) => {
+    setTab(value);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', value);
+    window.history.replaceState(null, '', url);
+  };
   return (
     <>
       {action && (
@@ -337,11 +436,24 @@ export function DashboardPanels({ panels, roleCodes = [], onDecision }: { panels
           }}
         />
       )}
-      <div className="grid gap-4 md:grid-cols-2">
-        {ordered.map((panel, i) => (
-          <OverviewPanel key={panel.id} panel={panel} onAction={setAction} span={oddLast && i === ordered.length - 1} />
-        ))}
-      </div>
+      {tabbed ? (
+        <Tabs
+          value={active}
+          onValueChange={choose}
+          items={groups.map((g, i) => ({
+            value: g.id,
+            label: (
+              <span className="flex items-center gap-1.5">
+                <g.icon className="size-4" aria-hidden />
+                {g.label}
+              </span>
+            ),
+            content: <PanelGrid panels={i === groups.length - 1 ? [...g.items, ...rest] : g.items} onAction={setAction} />,
+          }))}
+        />
+      ) : (
+        <PanelGrid panels={ordered} onAction={setAction} />
+      )}
     </>
   );
 }
