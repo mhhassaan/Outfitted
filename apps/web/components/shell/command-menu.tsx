@@ -139,7 +139,9 @@ export function CommandMenu({ me, menu, open, onOpenChange }: { me: Me; menu: Me
     const Icon = NAV_ICONS[m.key] ?? FALLBACK_ICON;
     return (
       <Command.Item key={prefix + m.key} value={`${prefix}${m.label}`} keywords={KEYWORDS[m.key]} onSelect={() => go(m.path, m.key)} className="cmd-item">
-        <Icon className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+        <span className="cmd-icon">
+          <Icon className="size-4" aria-hidden />
+        </span>
         <span className="truncate">{m.label}</span>
       </Command.Item>
     );
@@ -150,21 +152,21 @@ export function CommandMenu({ me, menu, open, onOpenChange }: { me: Me; menu: Me
         <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-[var(--overlay)]" />
         <BaseDialog.Popup
           aria-label="Command menu"
-          className="fixed top-[12vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-card border border-border bg-surface shadow-[var(--shadow-float)] outline-none"
+          className="cmd-popup fixed top-[11vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-[44rem] -translate-x-1/2 overflow-hidden rounded-xl border border-border-strong bg-surface outline-none"
         >
           <BaseDialog.Title className="sr-only">Command menu</BaseDialog.Title>
           <Command label="Command menu" loop>
-            <div className="flex items-center gap-2 border-b border-border px-3">
-              <Search className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+            <div className="flex items-center gap-3 border-b border-border px-4">
+              <Search className="size-5 shrink-0 text-accent" aria-hidden />
               <Command.Input
                 value={query}
                 onValueChange={setQuery}
                 placeholder="Search screens and actions, or type an asset tag…"
-                className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-fg-subtle"
+                className="h-14 w-full bg-transparent text-base outline-none placeholder:text-fg-subtle"
               />
-              <kbd className="rounded border border-border px-1.5 text-[11px] text-fg-subtle">Esc</kbd>
+              <kbd className="cmd-kbd">Esc</kbd>
             </div>
-            <Command.List className="max-h-[min(24rem,60vh)] overflow-y-auto p-1">
+            <Command.List className="max-h-[min(30rem,62vh)] overflow-y-auto p-2">
               <Command.Empty className="px-3 py-6 text-center text-[13px] text-fg-muted">
                 Nothing found for “{q}”.
                 {can(me, 'assets.read') && <span className="mt-1 block text-fg-subtle">Press Enter on an asset tag to search assets.</span>}
@@ -172,7 +174,9 @@ export function CommandMenu({ me, menu, open, onOpenChange }: { me: Me; menu: Me
               {q && (
                 <Command.Group heading="Search">
                   <Command.Item forceMount value={`search-assets ${q}`} onSelect={() => go(`/assets?q=${encodeURIComponent(q)}`)} className="cmd-item">
-                    <Search className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+                    <span className="cmd-icon">
+                      <Search className="size-4" aria-hidden />
+                    </span>
                     <span className="truncate">
                       {TAG.test(q) ? 'Find asset ' : 'Search assets for '}
                       <span className="font-mono">{TAG.test(q) ? q.toUpperCase() : `“${q}”`}</span>
@@ -184,7 +188,9 @@ export function CommandMenu({ me, menu, open, onOpenChange }: { me: Me; menu: Me
                 <Command.Group heading="Recent">
                   {recentEntries.map((m) => (
                     <Command.Item key={`recent-${m.key}`} value={`recent ${m.label}`} onSelect={() => go(m.path, m.key)} className="cmd-item">
-                      <History className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+                      <span className="cmd-icon">
+                        <History className="size-4" aria-hidden />
+                      </span>
                       <span className="truncate">{m.label}</span>
                     </Command.Item>
                   ))}
@@ -193,7 +199,9 @@ export function CommandMenu({ me, menu, open, onOpenChange }: { me: Me; menu: Me
               <Command.Group heading="Quick actions">
                 {actions.map((a) => (
                   <Command.Item key={a.id} value={a.label} keywords={[...a.keywords, a.hint]} onSelect={a.run} className="cmd-item">
-                    <a.icon className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+                    <span className="cmd-icon">
+                      <a.icon className="size-4" aria-hidden />
+                    </span>
                     <span className="truncate">{a.label}</span>
                     <span className="ml-auto hidden truncate text-xs text-fg-subtle sm:inline">{a.hint}</span>
                   </Command.Item>
@@ -206,13 +214,13 @@ export function CommandMenu({ me, menu, open, onOpenChange }: { me: Me; menu: Me
                 </Command.Group>
               ))}
             </Command.List>
-            <div className="flex items-center gap-3 border-t border-border px-3 py-1.5 text-[11px] text-fg-subtle" aria-hidden>
+            <div className="flex items-center gap-4 border-t border-border bg-surface-2 px-4 py-2.5 text-xs text-fg-muted" aria-hidden>
               <span className="flex items-center gap-1">
-                <kbd className="rounded border border-border px-1">↑</kbd>
-                <kbd className="rounded border border-border px-1">↓</kbd> move
+                <kbd className="cmd-kbd">↑</kbd>
+                <kbd className="cmd-kbd">↓</kbd> move
               </span>
               <span className="flex items-center gap-1">
-                <kbd className="rounded border border-border px-1">
+                <kbd className="cmd-kbd">
                   <CornerDownLeft className="size-3" />
                 </kbd>{' '}
                 open
