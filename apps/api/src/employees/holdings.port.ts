@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AssetCondition } from '@prisma/client';
+import { AssignmentsService } from '../assets/assignments.service';
+import { DisposalsService } from '../disposals/disposals.service';
 import { LicenseSeatsService } from '../licenses/license-seats.service';
 import { LoanReservationsService } from '../loans/loan-reservations.service';
 import { LoansService } from '../loans/loans.service';
@@ -78,6 +80,8 @@ export class HoldingsPort {
     private readonly seats: LicenseSeatsService,
     private readonly loans: LoansService,
     private readonly reservations: LoanReservationsService,
+    private readonly assignments: AssignmentsService,
+    private readonly disposals: DisposalsService,
   ) {}
 
   /** The clearance already checked who may act; the loan services only need an acting user and the category limit lifted. */
@@ -198,6 +202,29 @@ export class HoldingsPort {
       },
     });
     return { assetId: a.assetId, fromStatus: a.asset.status, toStatus, closed: true };
+  }
+
+  /**
+   * A clearance return goes through the normal asset return, so the rules are the same as at the IT desk: the data wipe
+   * gate (BR-216), the corrective ticket for damage (FR-ASG-024), the return receipt and the audit row (FR-ASG-022).
+   */
+  async returnAssetViaAssignments(
+    assetId: string,
+    o: { damaged: boolean; note: string; dataWipeMethod?: 'CLEAR' | 'PURGE' | 'DESTROY' | 'NOT_APPLICABLE'; wipedById?: string; wipedAt?: string },
+    principal: Principal,
+  ): Promise<void> {
+    const asset = await this.db.asset.findUniqueOrThrow({ where: { id: assetId }, select: { condition: true } });
+    const conditionIn: AssetCondition = o.damaged ? 'DAMAGED' : RETURN_OK.includes(asset.condition) ? asset.condition : 'GOOD';
+    await this.assignments.returnAsset(
+      assetId,
+      { conditionIn, lineStatus: o.damaged ? 'RETURNED_DAMAGED' : 'RETURNED', note: o.note, dataWipeMethod: o.dataWipeMethod, wipedById: o.wipedById, wipedAt: o.wipedAt },
+      principal,
+    );
+  }
+
+  /** A MISSING line opens the write-off approval at once (FR-ASG-025): line manager, then the Finance head. A repeat call keeps the open one. */
+  async openLossForMissingLine(assetId: string, reason: string, principal: Principal): Promise<void> {
+    await this.disposals.openLossForClearance(principal, assetId, reason);
   }
 
   /** The person no longer has the item and it is not coming back: assignment closes as LOST, asset is flagged for loss review. */
