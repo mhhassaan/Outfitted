@@ -235,6 +235,7 @@ export class SeedRunner {
     log('seed: preparing the asset register and stock ledger');
     await this.master.seedStockLocations(loc, ids.store);
     await this.assetSeed.run({ mode: options.mode, models: cat.models, vendors: cat.vendors, loc, users: ids }, log);
+    log('seed: preparing the stock history (90 days of receipts and issues)');
     await this.stockSeed.run({ models: cat.models, users: ids }, log);
     // A joiner, a leaver in notice and a mover, through the people services.
     log('seed: preparing people events and employee requests');
@@ -248,6 +249,7 @@ export class SeedRunner {
     await this.maintenanceSeed.run({ models: cat.models, users: ids }, log);
     // Pool loans, a reservation queue, an overdue loan and one flagged for loss review (Phase 4).
     await this.loanSeed.run({ mode: options.mode, users: ids }, log);
+    log('seed: preparing purchases and disposals');
     await this.purchaseSeed.run(
       {
         mode: options.mode,

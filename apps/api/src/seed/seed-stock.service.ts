@@ -238,11 +238,18 @@ export class SeedStockService {
 
     events.sort((a, b) => b.day - a.day || a.order - b.order);
     let n = 0;
+    const started = Date.now();
+    log(`seed: stock history has ${events.length} operations (each one writes the ledger and an audit row; this is the longest step on a far database)`);
     for (const e of events) {
       await this.clock.runAt(at(Math.max(0, e.day)), async () => {
         await e.run();
         n += 1;
       });
+      if (n % 25 === 0 || n === events.length) {
+        const seconds = (Date.now() - started) / 1000;
+        const left = Math.round(((events.length - n) * seconds) / n / 60);
+        log(`seed: stock operations ${n} of ${events.length}, about ${left} min left`);
+      }
     }
 
     // The history raised many LOW_STOCK alerts as levels crossed their points; only the alerts of levels that are low now stay, one per person.
