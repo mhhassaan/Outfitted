@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { CheckboxField, ComboboxField, Form, TextField } from '@/components/forms/form';
 import { ClearFilters, DataTable, SearchFilter, type Column } from '@/components/data-table';
 import { CustomFieldsBlock, useEffectiveFields, validateCustomFields, type CustomFieldValues } from '@/components/domain';
-import { Badge, Button, DateText, Money, PageHeader, Select } from '@/components/ui';
+import { Badge, Button, DateText, Money, PageHeader, Select, notify } from '@/components/ui';
 import { listOptions } from '@/lib/api';
 import { isApiError } from '@/lib/api/errors';
 import { itemModelsApi, type ItemModel } from '@/lib/api/master';
@@ -109,8 +109,9 @@ function ModelDrawer({ editing, onClose }: { editing: ItemModel | null; onClose:
             customFields: cf,
           };
           try {
-            if (editing) await itemModelsApi.update(editing.id, body);
-            else await itemModelsApi.create(body);
+            const saved = editing ? await itemModelsApi.update(editing.id, body) : await itemModelsApi.create(body);
+            // FR-AST-005: the server says when the category kind does not fit a serial number or the asset threshold.
+            if (saved.kindSuggestion) notify.info(`${saved.name}: ${saved.kindSuggestion.message}`);
           } catch (e) {
             if (isApiError(e)) {
               const mine = e.fields.filter((f) => f.field.startsWith('customFields'));
