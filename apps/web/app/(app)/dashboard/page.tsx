@@ -58,7 +58,7 @@ export default function DashboardPage() {
       ) : query.isError && !query.data ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : query.data ? (
-        <DashboardPanels panels={query.data.panels} onDecision={() => void query.refetch()} />
+        <DashboardPanels panels={query.data.panels} roleCodes={me?.roles.map((r) => r.code) ?? []} onDecision={() => void query.refetch()} />
       ) : null}
     </div>
   );

@@ -177,6 +177,23 @@ const ORDER = [
 const WIDE = new Set(['personal', 'approvals']);
 const ROW_SLOTS = 5;
 
+/** Panels each role sees, from the SRS dashboard table (section 4, "Dashboard widgets per role"). A user with several roles sees the union. */
+const ROLE_PANELS: Record<string, string[]> = {
+  EMPLOYEE: ['personal', 'my-loans'],
+  MANAGER: ['team', 'approvals'],
+  HR: ['people', 'clearances'],
+  IT_ASSET_MANAGER: ['assets', 'request-queue', 'tickets', 'loans', 'warranties', 'software'],
+  ADMIN_STORE: ['assets', 'request-queue', 'stock', 'pantry', 'bulk-issues'],
+  FINANCE: ['portfolio', 'finance-approvals', 'purchase-exceptions', 'approvals'],
+};
+
+/** Keeps only the panels the SRS lists for the user's roles. Unknown roles and System Admin keep everything the API sent. */
+export function panelsForRoles(panels: DashboardPanel[], roleCodes: string[]): DashboardPanel[] {
+  if (roleCodes.length === 0 || roleCodes.includes('SYSTEM_ADMIN') || roleCodes.some((c) => !(c in ROLE_PANELS))) return panels;
+  const allowed = new Set(roleCodes.flatMap((c) => ROLE_PANELS[c] ?? []));
+  return panels.filter((p) => allowed.has(p.id));
+}
+
 export function orderPanels(panels: DashboardPanel[]): DashboardPanel[] {
   const rank = (id: string) => {
     const i = ORDER.indexOf(id);
@@ -302,9 +319,9 @@ export function DecisionDialog({ action, onClose, onDone }: { action: Action; on
   return <OverrideDialog {...common} requester={row.approval?.requester} skipped={skipped} />;
 }
 
-export function DashboardPanels({ panels, onDecision }: { panels: DashboardPanel[]; onDecision: () => void }) {
+export function DashboardPanels({ panels, roleCodes = [], onDecision }: { panels: DashboardPanel[]; roleCodes?: string[]; onDecision: () => void }) {
   const [action, setAction] = useState<Action | null>(null);
-  const ordered = orderPanels(panels);
+  const ordered = orderPanels(panelsForRoles(panels, roleCodes));
   // A last panel on its own would leave a hole beside it, so it takes the full width.
   const oddLast = ordered.filter((p) => !WIDE.has(p.id)).length % 2 === 1;
   return (
