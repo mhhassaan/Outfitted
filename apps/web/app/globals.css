@@ -174,7 +174,6 @@ table,
   transform: scale(0.97);
 }
 
-
 /* Embossed controls: a lit top edge, a darker bottom edge and a small drop shadow make a control look raised;
    pressing flattens it into the surface. Inputs are the opposite (debossed). Shadows only, so no layout change. */
 .emboss {
