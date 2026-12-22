@@ -130,12 +130,12 @@ function DecisionsCard({ panel, loading, onAction }: { panel?: DashboardPanel; l
                   {(row.approval?.canApprove || row.approval?.canOverride) && (
                     <div className="flex shrink-0 items-center gap-1">
                       {row.approval.canApprove && (
-                        <Button size="sm" aria-label={`Approve ${row.label}`} onClick={() => onAction({ row, kind: 'approve' })}>
+                        <Button size="sm" variant="success" aria-label={`Approve ${row.label}`} onClick={() => onAction({ row, kind: 'approve' })}>
                           Approve
                         </Button>
                       )}
                       {row.approval.canOverride && (
-                        <Button size="sm" aria-label={`Override ${row.label}`} onClick={() => onAction({ row, kind: 'override' })}>
+                        <Button size="sm" variant="caution" aria-label={`Override ${row.label}`} onClick={() => onAction({ row, kind: 'override' })}>
                           Override
                         </Button>
                       )}

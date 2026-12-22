@@ -88,7 +88,7 @@ function Row({ row, meId, tab, onAction }: { row: ApprovalRow; meId?: string; ta
           <span className="text-xs text-fg-muted">
             <AgeText iso={row.activatedAt} />
           </span>
-          <Button size="sm" variant="primary" onClick={() => onAction('approve', row)} disabled={own} aria-label={`Approve ${row.subjectLabel}`}>
+          <Button size="sm" variant="success" onClick={() => onAction('approve', row)} disabled={own} aria-label={`Approve ${row.subjectLabel}`}>
             Approve
           </Button>
           <Button size="sm" onClick={() => onAction('reject', row)} disabled={own} aria-label={`Reject ${row.subjectLabel}`}>
