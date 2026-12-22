@@ -11,7 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { LoanNotifier } from './loan-notifier';
 import { LoanRulesService } from './loan-rules.service';
-import { LADDER_ACTIONS, companyDay, isDueTomorrow, nextLadderRung, overdueWorkingDays } from './loan-math';
+import { LADDER_ACTIONS, companyDay, isDueTomorrow, nextLadderRung, overdueWorkingDays, workingDaysAfter } from './loan-math';
 import { LoanReservationsService } from './loan-reservations.service';
 import { LoansService } from './loans.service';
 import { dateOnly } from '../assets/asset-view';
@@ -163,6 +163,28 @@ export class LoanJobsService {
         });
         created += n;
         dueReminders += n;
+      }
+
+      // 1b. BR-044: no acknowledgement after loan.ackReminderDays working days, one reminder to the borrower
+      const ackDays = await this.settings.get<number>('loan.ackReminderDays');
+      const unacknowledged = await this.db.loan.findMany({
+        where: { status: { in: ['ACTIVE', 'EXTENDED', 'OVERDUE'] }, acknowledgedAt: null, ackRemindedAt: null },
+        select: { id: true, borrowerId: true, loanedAt: true, asset: { select: { tag: true, itemModel: { select: { name: true } } } } },
+        orderBy: { loanedAt: 'asc' },
+      });
+      for (const l of unacknowledged) {
+        if (workingDaysAfter(companyDay(l.loanedAt), today, cal) < ackDays) continue;
+        const n = await this.notifier.send([l.borrowerId], {
+          type: 'ASSET_ASSIGNED',
+          title: 'Please confirm you received your loan',
+          message: `Confirm in the app that you received ${l.asset.tag} (${l.asset.itemModel.name}) and its condition.`,
+          link: '/my-items',
+          entityType: 'loan',
+          entityId: l.id,
+          dedupeKey: `LOAN_ACK_REMINDER:${l.id}`,
+        });
+        await this.db.loan.update({ where: { id: l.id }, data: { ackRemindedAt: this.clock.now() } });
+        created += n;
       }
 
       // 2. past due: mark OVERDUE, then the highest rung reached
