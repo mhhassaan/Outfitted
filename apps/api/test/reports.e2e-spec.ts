@@ -26,11 +26,13 @@ describe('reports catalogue, preview and downloads', () => {
   let directReportTag: string;
   let outsideName: string;
   let categoryId: string;
+  let freshRoleIds: () => Promise<Record<string, string>>;
 
   beforeAll(async () => {
     ({ app } = await createRbacApp());
     owner = ownerClient();
     const roleIds = await freshRbacWorld(app);
+    freshRoleIds = async () => roleIds;
     manager = await person(app, owner, roleIds, ['MANAGER'], 'Report Manager');
     operator = await person(app, owner, roleIds, ['IT_ASSET_MANAGER'], 'Report Asset Operator');
     hr = await person(app, owner, roleIds, ['HR'], 'Report HR Operator');
@@ -68,6 +70,24 @@ describe('reports catalogue, preview and downloads', () => {
     await owner?.$disconnect();
   });
 
+  it('opens R23, R24 and R36 to the roles the SRS report table names (owner decision 2026-12-22)', async () => {
+    const admin = await person(app, owner, await freshRoleIds(), ['ADMIN_STORE'], 'Report Admin Store');
+    const ids = async (p: Person) => ((await p.c.get(REPORTS).expect(200)).body.data as ReportDefinition[]).map(({ id }) => id);
+    const watched = ['purchase-spend', 'disposals', 'purchase-exceptions'];
+    const only = (all: string[]) => all.filter((id) => watched.includes(id)).sort();
+    expect(only(await ids(finance))).toEqual(['disposals', 'purchase-exceptions', 'purchase-spend']);
+    expect(only(await ids(executive))).toEqual(['disposals', 'purchase-exceptions', 'purchase-spend']);
+    expect(only(await ids(operator))).toEqual(['disposals', 'purchase-spend']);
+    expect(only(await ids(admin))).toEqual(['purchase-exceptions', 'purchase-spend']);
+    expect(only(await ids(hr))).toEqual([]);
+    await operator.c.get(`${REPORTS}/purchase-spend/rows`).expect(200);
+    await operator.c.get(`${REPORTS}/disposals/rows`).expect(200);
+    await operator.c.get(`${REPORTS}/purchase-exceptions/rows`).expect(403);
+    await admin.c.get(`${REPORTS}/purchase-exceptions/rows`).expect(200);
+    await admin.c.get(`${REPORTS}/disposals/rows`).expect(403);
+    await hr.c.get(`${REPORTS}/purchase-spend/rows`).expect(403);
+  });
+
   it('catalogues only reports viewers are allowed to open', async () => {
     await request(app.getHttpServer()).get(`/api/v1${REPORTS}`).expect(401);
     await employee.c.get(REPORTS).expect(403);
@@ -76,7 +96,7 @@ describe('reports catalogue, preview and downloads', () => {
     const financeCatalogue = (await finance.c.get(REPORTS).expect(200)).body.data as ReportDefinition[];
     expect(financeCatalogue.map(({ id }) => id)).toEqual(expect.arrayContaining(['book-value', 'disposals', 'purchase-spend', 'year-end-snapshot']));
     await manager.c.get(`${REPORTS}/book-value/rows`).expect(403);
-    await operator.c.post(`${REPORTS}/purchase-spend/export`, {}).expect(403);
+    await operator.c.post(`${REPORTS}/book-value/export`, {}).expect(403);
     await operator.c.get(`${REPORTS}/unknown/rows`).expect(404);
   });
 
