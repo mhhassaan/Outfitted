@@ -34,7 +34,7 @@ export class PurchaseSpendController {
     private readonly audit: AuditService,
   ) {}
   @Get()
-  @RequirePermission('reports.finance')
+  @RequirePermission('reports.view')
   @ApiOperation({ summary: 'Posted purchases by vendor, category and July–June financial year, using invoice date or receipt date' })
   @ApiQuery({ name: 'year', required: false, description: 'Starting calendar year of the financial year' })
   @ApiQuery({ name: 'vendorId', required: false })

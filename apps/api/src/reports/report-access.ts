@@ -53,8 +53,9 @@ const ACCESS = new Map<string, ReportAccess>(
     'repeat-faults': { roles: [IT, SUPER], domains: ['tickets.read'] },
     'approvals-turnaround': operations(FINANCE, SYSTEM, IT, SUPER),
     'urgent-requests': { roles: [FINANCE, SYSTEM, IT, SUPER], domains: ['requests.read'] },
-    'purchase-spend': finance(FINANCE, IT, ADMIN, SUPER, SYSTEM),
-    disposals: finance(FINANCE, IT, SUPER, SYSTEM),
+    // R23, R24 and R36 follow the report table of the SRS (owner decision 2026-12-22): IT and Admin raise these purchases and disposals.
+    'purchase-spend': operations(FINANCE, IT, ADMIN, SUPER),
+    disposals: operations(FINANCE, IT, SUPER),
     'register-accuracy': { roles: [IT, ADMIN, FINANCE, SUPER], domains: ['assets.audit', 'assets.read'], all: true },
     'team-equipment': asset([MANAGER, SUPER]),
     'executive-overrides': operations(SUPER, SYSTEM, FINANCE),
@@ -66,7 +67,7 @@ const ACCESS = new Map<string, ReportAccess>(
     'year-end-snapshot': { ...finance(FINANCE, SUPER, SYSTEM), all: true },
     'seat-reclaim-candidates': license([IT, FINANCE, SYSTEM, SUPER]),
     'contracts-ending': { roles: [HR, IT, SUPER], domains: ['employees.manage'] },
-    'purchase-exceptions': finance(FINANCE, ADMIN, SUPER, SYSTEM),
+    'purchase-exceptions': operations(FINANCE, ADMIN, SUPER),
   }),
 );
 
