@@ -475,7 +475,14 @@ export const WAITING_TITLES: Record<string, string> = {
   contractsEnding: 'Contracts ending',
 };
 
+export interface WaitingBanner {
+  showBanner: boolean;
+  escalationDays: number;
+  overdueApprovals: number;
+}
+
 export const waitingApi = {
+  banner: () => api.get<WaitingBanner>('/me/waiting/banner'),
   get: async (): Promise<Waiting> => {
     const raw = rec(await api.get<unknown>('/me/waiting'));
     const counts = rec(raw.counts);

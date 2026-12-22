@@ -23,4 +23,16 @@ export class MeController {
   get(@CurrentPrincipal() principal: Principal) {
     return this.waiting.forCaller(principal);
   }
+
+  @Get('waiting/banner')
+  @Authenticated()
+  @ApiOperation({
+    summary: 'The page banner for approvers: overdue approval steps only (FR-NTF-022)',
+    description: 'A light version of GET /me/waiting for the banner on every page. It reads only the approval steps of the caller.',
+  })
+  @ApiOkResponse({ description: '`showBanner`, `escalationDays` and `overdueApprovals`' })
+  @ApiErrorResponses(401)
+  banner(@CurrentPrincipal() principal: Principal) {
+    return this.waiting.bannerForCaller(principal);
+  }
 }

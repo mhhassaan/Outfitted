@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { mapLimit } from '../common/map-limit';
 import type { ApprovalStatus, ApprovalSubject } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import { ApiError } from '../common/api-error';
@@ -12,6 +13,9 @@ import { ApprovalSubjectRegistry } from './approval-subject';
 import { approvalForCaller, hideApprovalCost, APPROVAL_INCLUDE, ApprovalRow, toApprovalView } from './approval-view';
 import { bool, oneOf, parseListQuery } from './list-query';
 import { workingDaysBetween } from './working-days';
+
+/** Rows decorated at the same time. Each needs 2 reads, so a serial loop is slow on a far database. */
+const ROW_CONCURRENCY = 6;
 
 export const APPROVE_PERM = 'requests.approve';
 const SUBJECTS: readonly ApprovalSubject[] = ['REQUEST', 'PURCHASE', 'DISPOSAL', 'STOCK_ADJUSTMENT', 'WRITE_OFF', 'LICENSE_RENEWAL', 'PO_SHORT_CLOSE'];
@@ -94,8 +98,7 @@ export class ApprovalQueries {
         this.db.approval.count({ where }),
       ]);
       const cal = await this.calendar();
-      const done = [];
-      for (const r of rows) done.push(await this.decorate(r, principal, now, cal));
+      const done = await mapLimit(rows, ROW_CONCURRENCY, (r) => this.decorate(r, principal, now, cal));
       return toPage(done, total, q.page);
     }
     const own = Prisma.sql`a.approver_id = ${me}::uuid`;
@@ -120,12 +123,8 @@ export class ApprovalQueries {
     const rows = await this.db.approval.findMany({ where: { id: { in: ids.map((r) => r.id) } }, include: APPROVAL_INCLUDE });
     const byId = new Map(rows.map((r) => [r.id, r]));
     const cal = await this.calendar();
-    const items = [];
-    for (const { id } of ids) {
-      const r = byId.get(id);
-      if (!r) continue;
-      items.push(await this.decorate(r, principal, now, cal));
-    }
+    const ordered = ids.map(({ id }) => byId.get(id)).filter((r): r is ApprovalRow => !!r);
+    const items = await mapLimit(ordered, ROW_CONCURRENCY, (r) => this.decorate(r, principal, now, cal));
     return toPage(items, Number(n), q.page);
   }
 

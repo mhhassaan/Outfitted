@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
+import { ClsService } from 'nestjs-cls';
 import { AuditAction } from '../audit/audit-actions';
 import { AuditService } from '../audit/audit.service';
 import { ApiError } from '../common/api-error';
@@ -42,6 +43,8 @@ interface Row {
   description: string | null;
 }
 
+const MEMO_KEY = 'settings.memo';
+
 /**
  * Typed settings with category override resolution (SRS 3.2 FR-MDS-010 to 014, 4.3 Setting).
  * Reads: category override first, then the company default row, then the code default of the registry.
@@ -55,6 +58,7 @@ export class SettingsService {
     private readonly audit: AuditService,
     private readonly ctx: RequestContext,
     private readonly moduleRef: ModuleRef,
+    private readonly cls: ClsService,
   ) {}
 
   /** Registry of keys and defaults (for the seed and the settings screen). */
@@ -66,7 +70,29 @@ export class SettingsService {
     return (await this.resolve(key, opts.categoryId)).value as T;
   }
 
+  /**
+   * One lookup per key and request. A screen or job reads the same setting many times (calendar, escalation days, ...), and
+   * each read is a database round trip. The memo lives in the request context, so a change is seen by the next request, and
+   * `set()` clears it for the rest of its own request.
+   */
   async resolve(key: string, categoryId?: string | null): Promise<ResolvedSetting> {
+    if (!this.cls.isActive()) return this.load(key, categoryId);
+    let memo = this.cls.get<Map<string, Promise<ResolvedSetting>> | undefined>(MEMO_KEY);
+    if (!memo) {
+      memo = new Map();
+      this.cls.set(MEMO_KEY, memo);
+    }
+    const id = `${key}|${categoryId ?? ''}`;
+    let hit = memo.get(id);
+    if (!hit) {
+      hit = this.load(key, categoryId);
+      memo.set(id, hit);
+      hit.catch(() => memo.delete(id));
+    }
+    return { ...(await hit) };
+  }
+
+  private async load(key: string, categoryId?: string | null): Promise<ResolvedSetting> {
     const def = this.definition(key);
     const rows = await this.prisma.client.$queryRaw<Row[]>`
       SELECT id::text AS id, key, category_id::text AS category_id, value, value_type, "group", description
@@ -159,6 +185,7 @@ export class SettingsService {
             DO UPDATE SET value = EXCLUDED.value, value_type = EXCLUDED.value_type, updated_by_id = EXCLUDED.updated_by_id, updated_at = now()
             RETURNING id::text AS id, (SELECT value FROM old) AS old_value, (xmax = 0) AS inserted`;
       const row = rows[0];
+      if (this.cls.isActive()) this.cls.set(MEMO_KEY, undefined);
       await this.audit.record({
         action: AuditAction.SETTING_UPDATE,
         entityType: 'setting',

@@ -68,16 +68,21 @@ export class EmployeesService {
     return scopeWhere(scope, principal.userId, { ownerIdField: 'id' }) as Prisma.UserWhereInput;
   }
 
-  private async view(r: EmpRow): Promise<EmployeeView> {
-    let deskOnOtherFloor = false;
-    if (r.deskLocationId) {
-      const desk = await this.db.$queryRaw<{ floor_id: string | null }[]>`
-        WITH RECURSIVE up AS (
-          SELECT id, parent_id, type FROM locations WHERE id = ${r.deskLocationId}::uuid
-          UNION ALL SELECT l.id, l.parent_id, l.type FROM locations l JOIN up ON l.id = up.parent_id
-        ) SELECT id::text AS floor_id FROM up WHERE type = 'FLOOR' LIMIT 1`;
-      deskOnOtherFloor = !!desk[0]?.floor_id && desk[0].floor_id !== r.floorLocationId;
-    }
+  /** The floor above each desk, for a whole page in one query (a list must not run one query per row). */
+  private async deskFloors(rows: EmpRow[]): Promise<Map<string, string>> {
+    const ids = [...new Set(rows.map((r) => r.deskLocationId).filter((id): id is string => !!id))];
+    if (ids.length === 0) return new Map();
+    const found = await this.db.$queryRaw<{ origin: string; floor_id: string }[]>`
+      WITH RECURSIVE up AS (
+        SELECT id AS origin, id, parent_id, type FROM locations WHERE id = ANY(${ids}::uuid[])
+        UNION ALL SELECT up.origin, l.id, l.parent_id, l.type FROM locations l JOIN up ON l.id = up.parent_id
+      ) SELECT origin::text AS origin, id::text AS floor_id FROM up WHERE type = 'FLOOR'`;
+    return new Map(found.map((f) => [f.origin, f.floor_id]));
+  }
+
+  private async view(r: EmpRow, floors?: Map<string, string>): Promise<EmployeeView> {
+    const floorOfDesk = (floors ?? (await this.deskFloors([r]))).get(r.deskLocationId ?? '');
+    const deskOnOtherFloor = !!floorOfDesk && floorOfDesk !== r.floorLocationId;
     return {
       id: r.id,
       employeeCode: r.employeeCode,
@@ -118,7 +123,8 @@ export class EmployeesService {
         take: paging.take,
       }),
     ]);
-    const items = await Promise.all(rows.map(async (r) => ({ ...(await this.view(r)), flagged: r.employmentType !== 'EMPLOYEE' })));
+    const floors = await this.deskFloors(rows);
+    const items = await Promise.all(rows.map(async (r) => ({ ...(await this.view(r, floors)), flagged: r.employmentType !== 'EMPLOYEE' })));
     return toPage(items, total, paging);
   }
 
@@ -244,11 +250,12 @@ export class EmployeesService {
       this.db.user.count({ where }),
       this.db.user.findMany({ where, include: EMP_INCLUDE, orderBy: [{ contractEndsAt: 'asc' }, { name: 'asc' }], skip: paging.skip, take: paging.take }),
     ]);
+    const floors = await this.deskFloors(rows);
     const items = await Promise.all(
       rows.map(async (r) => {
         const event = await this.db.employeeEvent.findFirst({ where: { userId: r.id, type: 'LEAVER', status: { in: ['PLANNED', 'IN_PROGRESS'] } }, select: { id: true, status: true } });
         return {
-          ...(await this.view(r)),
+          ...(await this.view(r, floors)),
           daysLeft: Math.round(((r.contractEndsAt as Date).getTime() - today.getTime()) / 86_400_000),
           holdingsCount: await this.holdings.countOpenHoldings(r.id),
           leaverEvent: event,

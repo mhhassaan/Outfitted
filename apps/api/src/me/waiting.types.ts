@@ -53,3 +53,10 @@ export interface WaitingResponse extends Record<WaitingKey, WaitingItem[]> {
   /** Setting ntf.showBanner. */
   showBanner: boolean;
 }
+
+/** GET /me/waiting/banner: the three values the page banner needs (FR-NTF-022). */
+export interface WaitingBanner {
+  showBanner: boolean;
+  escalationDays: number;
+  overdueApprovals: number;
+}
