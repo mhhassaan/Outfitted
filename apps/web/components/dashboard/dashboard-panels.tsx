@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { DashboardMetric, DashboardPanel, DashboardRow } from '@outfitted/shared';
 import { ApproveDialog, OverrideDialog } from '@/components/approvals/dialogs';
-import { Button, Card, CardBody, CardHeader, CardTitle, DateText, ErrorState, Money, StatusBadge } from '@/components/ui';
+import { Button, Card, CardHeader, CardTitle, DateText, Dialog, ErrorState, Money, Skeleton, StatusBadge } from '@/components/ui';
 import { api } from '@/lib/api/client';
 import { formatNumber } from '@/lib/format';
 import { cn, sentenceCase } from '@/lib/utils';
@@ -26,7 +26,7 @@ function MetricValue({ metric }: { metric: DashboardMetric }) {
 
 function MetricTile({ metric }: { metric: DashboardMetric }) {
   return (
-    <div className="min-w-0 bg-surface">
+    <div className="relative min-w-0 bg-surface">
       <div className="flex h-full flex-col gap-1.5 p-4">
         <dt className="flex min-h-5 items-start gap-1.5 text-xs text-fg-muted">
           {metric.attention && <CircleAlert className="mt-px size-3.5 shrink-0 text-warning-fg" aria-label="Needs attention" />}
@@ -34,7 +34,8 @@ function MetricTile({ metric }: { metric: DashboardMetric }) {
         </dt>
         <dd className="break-words text-xl font-semibold tracking-tight tnum sm:text-2xl">
           {metric.href ? (
-            <Link href={metric.href} className="block rounded-control hover:text-accent" aria-label={sentenceCase(metric.label)}>
+            <Link href={metric.href} className="block rounded-control after:absolute after:inset-0 hover:text-accent">
+              <span className="sr-only">{sentenceCase(metric.label)}: </span>
               <MetricValue metric={metric} />
             </Link>
           ) : (
@@ -169,14 +170,20 @@ function DecisionDialog({ action, onClose, onDone }: { action: Action; onClose: 
   if (action.kind === 'approve') return <ApproveDialog {...common} writeOff={row.approval?.subjectType === 'WRITE_OFF'} />;
   if (detail.isPending || detail.isError) {
     return (
-      <Card role="status">
-        <CardBody>
-          {detail.isPending ? 'Loading approval chain…' : <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />}
-          <Button size="sm" variant="ghost" className="mt-2" onClick={onClose}>
-            Cancel
-          </Button>
-        </CardBody>
-      </Card>
+      <Dialog open onOpenChange={(open) => !open && onClose()} title="Override approval" description={row.label} footer={<Button onClick={onClose}>Cancel</Button>}>
+        <div className="min-h-24" role="status">
+          {detail.isPending ? (
+            <div className="space-y-2" aria-label="Loading approval chain">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-4 w-3/5" />
+              <span className="sr-only">Loading approval chain…</span>
+            </div>
+          ) : (
+            <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+          )}
+        </div>
+      </Dialog>
     );
   }
   const skipped = detail.data.steps
