@@ -52,7 +52,7 @@ export interface DemoUser {
 const d = (email: string) => `${email}@${DEMO_DOMAIN}`;
 
 /** Creation order matters: managers come before the people they manage. */
-export const DEMO_USERS: readonly DemoUser[] = [
+const DEMO_USER_ROWS: readonly DemoUser[] = [
   { key: 'ceo', email: d('ceo'), name: 'Chief Executive', roles: ['SUPER_ADMIN', 'MANAGER'], dept: 'MGT', jobTitle: 'Chief Executive Officer', manager: null, head: true, joinedAt: '2022-01-03' },
   { key: 'cto', email: d('cto'), name: 'Chief Technology Officer', roles: ['MANAGER'], dept: 'ENG', jobTitle: 'Chief Technology Officer', manager: 'ceo', head: true, joinedAt: '2022-01-03' },
   { key: 'financeHead', email: d('finance.head'), name: 'Finance Head', roles: ['FINANCE', 'MANAGER'], dept: 'FIN', jobTitle: 'Head of Finance', manager: 'ceo', head: true, joinedAt: '2022-02-01' },
@@ -69,6 +69,9 @@ export const DEMO_USERS: readonly DemoUser[] = [
   { key: 'sales', email: d('sales'), name: 'Sales Executive', roles: ['EMPLOYEE'], dept: 'SAL', jobTitle: 'Sales Executive', manager: 'head:SAL', joinedAt: '2023-04-03' },
   { key: 'mover', email: d('mover'), name: 'Moving Employee', roles: ['EMPLOYEE'], dept: 'SAL', jobTitle: 'Sales Executive', manager: 'head:SAL', joinedAt: '2023-05-02' },
 ];
+
+/** Every person holds EMPLOYEE besides their own roles: the SRS gives requests.create, My items and the like "through EMPLOYEE" (5.5). A new user gets it too. */
+export const DEMO_USERS: readonly DemoUser[] = DEMO_USER_ROWS.map((u) => (u.roles.includes('EMPLOYEE') ? u : { ...u, roles: ['EMPLOYEE', ...u.roles] }));
 
 /** Departments whose head is a generated user (no demo login in the roster). */
 export const GENERATED_HEAD_DEPTS = ['PRD', 'DSN', 'QA', 'SAL'] as const;
