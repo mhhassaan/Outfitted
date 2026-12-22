@@ -9,7 +9,7 @@ import { parseIfMatch } from '../assets/assets.controller';
 import { CreateRequestTypeBody, RequestTypeResponse, UpdateRequestTypeBody } from './request-types.dto';
 import { RequestTypesService } from './request-types.service';
 import { RequestFulfilment } from './request-fulfilment.service';
-import { CancelRequestBody, CommentBody, CreateRequestBody, FulfilBody, LineCostBody, ReserveLineBody, UpdateRequestBody } from './requests.dto';
+import { CancelLineBody, CancelRequestBody, CommentBody, CreateRequestBody, FulfilBody, LineCostBody, ReserveLineBody, UpdateRequestBody } from './requests.dto';
 import { REPORTS_FINANCE, REQ_CREATE, REQ_FULFIL, REQ_ONBEHALF, REQ_READ, RequestsService } from './requests.service';
 
 @ApiTags('requests')
@@ -170,6 +170,19 @@ export class RequestsController {
   @ApiErrorResponses(401, 403, 404, 409)
   release(@Param('id', ParseUUIDPipe) id: string, @Param('lineId', ParseUUIDPipe) lineId: string, @CurrentPrincipal() principal: Principal) {
     return this.fulfilment.release(id, lineId, principal);
+  }
+
+  @Post(':id/lines/:lineId/cancel')
+  @HttpCode(200)
+  @RequirePermission(REQ_FULFIL)
+  @Audited(AuditAction.REQUEST_LINE_CANCEL)
+  @ApiOperation({
+    summary: 'Cancel one line of an approved request, with a note of 10 to 1,000 characters. A held asset is released. The request completes when every line is fulfilled or cancelled.',
+  })
+  @ApiOkResponse({ description: 'Request IN_FULFILMENT or COMPLETED' })
+  @ApiErrorResponses(400, 401, 403, 404, 409)
+  cancelLine(@Param('id', ParseUUIDPipe) id: string, @Param('lineId', ParseUUIDPipe) lineId: string, @Body() body: CancelLineBody, @CurrentPrincipal() principal: Principal) {
+    return this.fulfilment.cancelLine(id, lineId, body.note, principal);
   }
 
   @Get(':id/comments')

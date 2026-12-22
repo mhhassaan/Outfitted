@@ -255,6 +255,7 @@ export function RequestDetailScreen({ id }: { id: string }) {
   const [fulfilLine, setFulfilLine] = useState<RequestLine | null>(null);
   const [costLine, setCostLine] = useState<RequestLine | null>(null);
   const [holdLine, setHoldLine] = useState<RequestLine | null>(null);
+  const [cancelLine, setCancelLine] = useState<RequestLine | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (q.isLoading)
@@ -418,7 +419,7 @@ export function RequestDetailScreen({ id }: { id: string }) {
               ) : (
                 <ul className="divide-y divide-border">
                   {r.lines.map((l) => {
-                    const done = l.fulfilledQuantity >= l.quantity;
+                    const done = l.fulfilledQuantity >= l.quantity || l.cancelled;
                     return (
                       <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-[13px]">
                         <div className="min-w-0 flex-1">
@@ -433,6 +434,7 @@ export function RequestDetailScreen({ id }: { id: string }) {
                             )}
                           </p>
                           {l.reserved && <p className="text-xs text-fg-muted">Held: {l.assetTag}</p>}
+                          {l.cancelled && <p className="text-xs text-fg-muted">Line cancelled: {l.cancelNote}</p>}
                           {l.note && <p className="text-xs text-fg-muted">{l.note}</p>}
                         </div>
                         {open && !done && (l.itemModelId || l.softwareLicenseId) && (r.status === 'APPROVED' || r.status === 'IN_FULFILMENT') && (
@@ -440,7 +442,7 @@ export function RequestDetailScreen({ id }: { id: string }) {
                             <LinkButton href={`/purchases/requests/new?sourceRequestLineId=${l.id}`}>Purchase</LinkButton>
                           </Can>
                         )}
-                        {done && <StatusBadge value="COMPLETED" label="Handed over" />}
+                        {l.cancelled ? <StatusBadge value="CANCELLED" label="Line cancelled" /> : done && <StatusBadge value="COMPLETED" label="Handed over" />}
                         {lineCols && open && (
                           <div className="flex gap-2">
                             <Can perm={['requests.fulfil', 'reports.finance']}>
@@ -448,6 +450,11 @@ export function RequestDetailScreen({ id }: { id: string }) {
                                 Edit cost
                               </Button>
                             </Can>
+                            {fulfillable && !done && !l.cancelled && r.status !== 'PENDING_APPROVAL' && (
+                              <Button size="sm" onClick={() => setCancelLine(l)}>
+                                Cancel line
+                              </Button>
+                            )}
                             {fulfillable && !done && l.reserved && (
                               <Button size="sm" onClick={() => void run(() => requestsApi.release(r.id, l.id), 'Asset released')}>
                                 Release
@@ -543,6 +550,21 @@ export function RequestDetailScreen({ id }: { id: string }) {
       )}
       <FulfilDialog request={r} line={fulfilLine} open={!!fulfilLine} onOpenChange={(o) => !o && setFulfilLine(null)} />
       <HoldDialog request={r} line={holdLine} open={!!holdLine} onOpenChange={(o) => !o && setHoldLine(null)} />
+      <ReasonDialog
+        open={!!cancelLine}
+        onOpenChange={(o) => !o && setCancelLine(null)}
+        title={`Cancel the line: ${cancelLine?.label ?? ''}?`}
+        description="The line is not fulfilled. A held asset is released. The request is complete when every other line is done. Give a note."
+        confirmLabel="Cancel line"
+        cancelLabel="Keep line"
+        loading={busy}
+        onConfirm={async (note) => {
+          const target = cancelLine;
+          if (!target) return;
+          await run(() => requestsApi.cancelLine(r.id, target.id, note), 'Line cancelled');
+          setCancelLine(null);
+        }}
+      />
       <CostDialog request={r} line={costLine} open={!!costLine} onOpenChange={(o) => !o && setCostLine(null)} />
     </>
   );

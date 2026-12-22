@@ -106,7 +106,10 @@ export function toRequestDetailView(r: RequestDetailRow, approvals: ApprovalView
     returnStatus: l.returnStatus,
     note: l.note,
     /** An asset is held for this line (FR-REQ-028): it names an asset and the line is not fulfilled yet. */
-    reserved: l.assetId !== null && qty(l.fulfilledQuantity) < qty(l.quantity),
+    reserved: l.assetId !== null && l.cancelledAt === null && qty(l.fulfilledQuantity) < qty(l.quantity),
+    cancelled: l.cancelledAt !== null,
+    cancelNote: l.cancelNote,
+    cancelledAt: iso(l.cancelledAt),
   }));
   const timeline: TimelineEvent[] = [
     { at: r.createdAt.toISOString(), type: 'CREATED', actor: r.createdBy.name, text: `Request ${r.number} created${r.createdById !== r.requesterId ? ` for ${r.requester.name}` : ''}` },

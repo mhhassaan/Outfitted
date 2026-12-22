@@ -91,6 +91,10 @@ export class ReserveLineBody {
   @ApiProperty({ description: 'The IN_STOCK asset to hold for the line.' }) @IsUUID() assetId!: string;
 }
 
+export class CancelLineBody {
+  @ApiProperty({ minLength: 10, maxLength: 1000, description: 'Why the line is not fulfilled.' }) @IsString() @Length(10, 1000) note!: string;
+}
+
 export class CommentBody {
   @ApiProperty({ minLength: 1, maxLength: 2000 }) @IsString() @Length(1, 2000) body!: string;
 }

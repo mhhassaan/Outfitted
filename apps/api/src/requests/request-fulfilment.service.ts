@@ -85,6 +85,7 @@ export class RequestFulfilment {
         seen.add(input.lineId);
         const line = req.requestLinesByRequest.find((l) => l.id === input.lineId);
         if (!line) throw ApiError.validation([{ field: 'lines', message: `line ${input.lineId} does not belong to this request` }]);
+        if (line.cancelledAt) throw denied(ApiError.conflict('The line was cancelled', { lineId: line.id }));
         const open = Number(line.quantity) - Number(line.fulfilledQuantity);
         if (open <= 0) throw denied(ApiError.conflict('The line is already fulfilled', { lineId: line.id }));
         const quantity = input.quantity ?? open;
@@ -111,28 +112,74 @@ export class RequestFulfilment {
         });
       }
 
-      // FR-REQ-029: complete when every line is done. An urgent request still waiting for its approval stays IN_FULFILMENT.
-      const lines = await this.db.requestLine.findMany({ where: { requestId: id }, select: { quantity: true, fulfilledQuantity: true } });
-      const all = lines.every((l) => Number(l.fulfilledQuantity) >= Number(l.quantity));
-      const cur = await this.db.request.findUniqueOrThrow({ where: { id }, select: { fulfilledBeforeApproval: true, decidedAt: true } });
-      const approvalPending = cur.fulfilledBeforeApproval && cur.decidedAt === null;
-      if (all && !approvalPending) {
-        await this.db.request.update({ where: { id }, data: { status: 'COMPLETED', completedAt: now, completedById: principal.userId, version: { increment: 1 } } });
-        const names = await this.db.requestLine.findMany({
-          where: { requestId: id },
-          select: { itemModel: { select: { name: true } }, softwareLicense: { select: { name: true } }, asset: { select: { tag: true } } },
-        });
-        await this.notifier.notify({
-          userId: req.requesterId,
-          type: 'REQUEST_FULFILLED',
-          title: `Request ${req.number} is ready`,
-          message: `Your request ${req.number} is ready: ${names.map((n) => n.itemModel?.name ?? n.softwareLicense?.name ?? n.asset?.tag).join(', ')}. Please acknowledge receipt.`,
-          key: id,
-          link: `/requests/${id}`,
-          entityType: 'request',
-          entityId: id,
-        });
+      await this.completeIfDone(id, req, principal, now);
+    });
+    return this.requests.detailById(id);
+  }
+
+  /** FR-REQ-029: complete when every line is fulfilled or cancelled, and record who did it. An urgent request still waiting for its approval stays IN_FULFILMENT. */
+  private async completeIfDone(id: string, req: { number: number; requesterId: string }, principal: Principal, now: Date): Promise<void> {
+    const lines = await this.db.requestLine.findMany({ where: { requestId: id }, select: { quantity: true, fulfilledQuantity: true, cancelledAt: true } });
+    const all = lines.every((l) => l.cancelledAt !== null || Number(l.fulfilledQuantity) >= Number(l.quantity));
+    const cur = await this.db.request.findUniqueOrThrow({ where: { id }, select: { fulfilledBeforeApproval: true, decidedAt: true } });
+    const approvalPending = cur.fulfilledBeforeApproval && cur.decidedAt === null;
+    if (!all || approvalPending) return;
+    await this.db.request.update({ where: { id }, data: { status: 'COMPLETED', completedAt: now, completedById: principal.userId, version: { increment: 1 } } });
+    const names = await this.db.requestLine.findMany({
+      where: { requestId: id, cancelledAt: null },
+      select: { itemModel: { select: { name: true } }, softwareLicense: { select: { name: true } }, asset: { select: { tag: true } } },
+    });
+    await this.notifier.notify({
+      userId: req.requesterId,
+      type: 'REQUEST_FULFILLED',
+      title: `Request ${req.number} is ready`,
+      message: `Your request ${req.number} is ready: ${names.map((n) => n.itemModel?.name ?? n.softwareLicense?.name ?? n.asset?.tag).join(', ')}. Please acknowledge receipt.`,
+      key: id,
+      link: `/requests/${id}`,
+      entityType: 'request',
+      entityId: id,
+    });
+  }
+
+  /**
+   * Cancel one line of an approved request and give a note (FR-ASG-030, FR-REQ-029). A held asset is released. The line counts as done.
+   * The fulfiller cancels the whole request instead when no line would be left to fulfil.
+   */
+  async cancelLine(id: string, lineId: string, note: string, principal: Principal): Promise<RequestDetailView> {
+    const denied = (e: ApiError) => e.withDenied({ action: 'request.line.cancel', entityType: 'request', entityId: id, input: { lineId } });
+    await this.prisma.runInTx(async () => {
+      const now = this.clock.now();
+      await this.db.$queryRaw`SELECT id FROM requests WHERE id = ${id}::uuid FOR UPDATE`;
+      const req = await this.db.request.findUnique({ where: { id }, select: { id: true, number: true, status: true, requesterId: true, kind: true } });
+      if (!req) throw ApiError.notFound('Request');
+      if (req.status !== 'APPROVED' && req.status !== 'IN_FULFILMENT') {
+        throw denied(new ApiError('INVALID_TRANSITION', `The request is ${req.status}; only an approved request can lose a line`, { from: req.status }));
       }
+      const lines = await this.db.requestLine.findMany({ where: { requestId: id }, orderBy: { createdAt: 'asc' } });
+      const line = lines.find((l) => l.id === lineId);
+      if (!line) throw ApiError.notFound('Request line');
+      if (line.cancelledAt) throw denied(ApiError.conflict('The line is already cancelled', { lineId }));
+      if (Number(line.fulfilledQuantity) >= Number(line.quantity)) throw denied(ApiError.conflict('The line is already fulfilled', { lineId }));
+      const stillOpen = lines.filter((l) => l.id !== lineId && !l.cancelledAt);
+      const anyFulfilled = lines.some((l) => Number(l.fulfilledQuantity) > 0);
+      if (stillOpen.length === 0 && !anyFulfilled) {
+        throw denied(ApiError.businessRule('LAST_LINE', 'This is the last line and nothing is fulfilled. Cancel the whole request instead.'));
+      }
+      const released = line.assetId && (req.kind === 'NEW_ITEM' || req.kind === 'REPLACEMENT') && Number(line.fulfilledQuantity) === 0 ? line.assetId : null;
+      await this.db.requestLine.update({
+        where: { id: lineId },
+        data: { cancelledAt: now, cancelledById: principal.userId, cancelNote: note.trim(), ...(released ? { assetId: null } : {}) },
+      });
+      if (req.status === 'APPROVED') await this.db.request.update({ where: { id }, data: { status: 'IN_FULFILMENT', version: { increment: 1 } } });
+      await this.audit.record({
+        action: AuditAction.REQUEST_LINE_CANCEL,
+        entityType: 'request',
+        entityId: id,
+        reason: note.trim(),
+        before: { lineId, quantity: Number(line.quantity), fulfilledQuantity: Number(line.fulfilledQuantity), heldAssetId: released },
+        after: { lineId, cancelled: true, number: req.number, by: principal.userId, heldAssetReleased: released !== null },
+      });
+      await this.completeIfDone(id, req, principal, now);
     });
     return this.requests.detailById(id);
   }
@@ -154,6 +201,7 @@ export class RequestFulfilment {
       }
       if (req.kind !== 'NEW_ITEM' && req.kind !== 'REPLACEMENT') throw ApiError.validation([{ field: 'lineId', message: 'only a new item or replacement line can hold an asset' }]);
       if (!line.itemModelId || Number(line.quantity) !== 1) throw ApiError.validation([{ field: 'lineId', message: 'only a line for one item of a model can hold an asset' }]);
+      if (line.cancelledAt) throw denied(ApiError.conflict('The line was cancelled', { lineId }));
       if (Number(line.fulfilledQuantity) > 0) throw denied(ApiError.conflict('The line is already fulfilled', { lineId }));
       if (line.assetId) throw denied(ApiError.conflict('The line already holds an asset; release it first', { assetId: line.assetId }));
       const asset = await this.db.asset.findUnique({ where: { id: assetId }, select: { id: true, tag: true, status: true, itemModelId: true, disposalPending: true, isLoanPool: true } });
