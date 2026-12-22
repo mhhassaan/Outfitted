@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiCookieAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { NotificationType } from '@prisma/client';
 import { AuditAction } from '../audit/audit-actions';
@@ -6,6 +6,7 @@ import { Audited } from '../audit/audited.decorator';
 import { CurrentPrincipal } from '../auth/current-principal.decorator';
 import { ApiErrorResponses } from '../common/api-docs';
 import { Authenticated, Principal } from '../common/permissions';
+import { UpdateNotificationPreferencesBody } from './notification-preferences.dto';
 import { NotificationsService } from './notifications.service';
 
 @ApiTags('notifications')
@@ -35,6 +36,23 @@ export class NotificationsController {
   @ApiErrorResponses(401)
   unreadCount(@CurrentPrincipal() principal: Principal) {
     return this.notifications.unreadCount(principal.userId);
+  }
+
+  @Get('preferences')
+  @ApiOperation({ summary: 'My notification choices: every optional type with enabled true or false (FR-NTF-017)' })
+  @ApiOkResponse({ description: '{items[{type, enabled}], criticalTypes[]}. Critical types always arrive.' })
+  @ApiErrorResponses(401)
+  preferences(@CurrentPrincipal() principal: Principal) {
+    return this.notifications.preferences(principal.userId);
+  }
+
+  @Put('preferences')
+  @Audited(AuditAction.NOTIFICATION_PREFERENCES_UPDATE)
+  @ApiOperation({ summary: 'Set the optional types I do not want to receive (FR-NTF-017)', description: 'The body lists all types that are off. Types not listed are on.' })
+  @ApiOkResponse({ description: 'The same shape as GET /notifications/preferences' })
+  @ApiErrorResponses(400, 401)
+  updatePreferences(@CurrentPrincipal() principal: Principal, @Body() body: UpdateNotificationPreferencesBody) {
+    return this.notifications.updatePreferences(principal.userId, body.disabled);
   }
 
   @Post('read-all')

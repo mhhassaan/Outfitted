@@ -20,6 +20,7 @@ export default function ProfilePage() {
         title="My account"
         actions={
           <>
+            <LinkButton href="/profile/notifications">Notification choices</LinkButton>
             <LinkButton href="/profile/sessions">My sessions</LinkButton>
             <LinkButton href="/profile/password">Change password</LinkButton>
           </>

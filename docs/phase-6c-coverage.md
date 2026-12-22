@@ -52,7 +52,7 @@ Functional:
 - Usage-based licenses reuse `costPerSeat` with no per-month history (FR-LIC-020).
 - Spend reports (the purchase-spend controller, R23, the finance dashboard, the year-end snapshot) all attribute spend to the same purchase date that goods receipts give the assets they create: the invoice date, or the receipt day when the invoice has no date (`receipts.service.ts`). Checked on 2026-12-22; no code change needed for FR-PUR-015 and FR-RPT-014.
 - (HR review after two losses was built in PR 19.) Partial: location transfer requests, reservation start time, per-line cancel with a note.
-- Notification preferences have no API or screen (FR-NTF-017). `APPROVAL_NEEDED` is never auto-resolved (FR-NTF-019). One bad record aborts several jobs, and `approval-reminders` failures are forced to SUCCESS (`dispatcher.ts:154`).
+- `APPROVAL_NEEDED` is never auto-resolved (FR-NTF-019). One bad record aborts several jobs, and `approval-reminders` failures are forced to SUCCESS (`dispatcher.ts:154`).
 - Report viewer rules disagree between FR-RPT-007 and the SRS table (IT and Admin cannot open R23, R24, R36). **Needs an owner decision.**
 - Single-session revocation and login rate limits live in process memory, so they reset on restart and do not work across two API instances (FR-AUTH-004, FR-AUTH-012).
 - Anonymisation keeps the employee code (FR-AUTH-019). Reading asset cost is never audited (FR-AUD-018). Custom fields are missing from the asset CSV export (FR-CFG-009).

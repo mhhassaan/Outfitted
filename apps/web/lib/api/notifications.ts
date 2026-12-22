@@ -52,3 +52,15 @@ export async function updateNotifications(change: NotificationAction) {
   }
   return api.post<{ updated: number }>(`/notifications/${change.action}`);
 }
+
+export interface NotificationPreferences {
+  items: { type: string; enabled: boolean }[];
+  criticalTypes: string[];
+}
+
+export const notificationPreferencesKey = ['notifications', 'preferences'] as const;
+
+export const notificationPreferencesApi = {
+  get: () => api.get<NotificationPreferences>('/notifications/preferences'),
+  save: (disabled: string[]) => api.put<NotificationPreferences>('/notifications/preferences', { disabled }),
+};
