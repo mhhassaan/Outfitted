@@ -48,7 +48,6 @@ Confirmed by reading the code unless noted.
 
 Functional:
 - Approvals menu entry needs `requests.approve`, so a fallback approver, escalation target or delegate without it has no way in (FR-REQ-047, `menu.ts:20`).
-- Fulfilment differs from the SRS: no reserve step, no completer recorded, APPROVED stays until the first fulfil call (FR-REQ-027 to 029).
 - BR-225 sends a notification only, the loaner is issued by hand. (Borrower acknowledgement with the reminder was built in PR 24.)
 - Usage-based licenses reuse `costPerSeat` with no per-month history (FR-LIC-020).
 - Spend reports (the purchase-spend controller, R23, the finance dashboard, the year-end snapshot) all attribute spend to the same purchase date that goods receipts give the assets they create: the invoice date, or the receipt day when the invoice has no date (`receipts.service.ts`). Checked on 2026-12-22; no code change needed for FR-PUR-015 and FR-RPT-014.

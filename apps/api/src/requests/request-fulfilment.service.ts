@@ -117,7 +117,7 @@ export class RequestFulfilment {
       const cur = await this.db.request.findUniqueOrThrow({ where: { id }, select: { fulfilledBeforeApproval: true, decidedAt: true } });
       const approvalPending = cur.fulfilledBeforeApproval && cur.decidedAt === null;
       if (all && !approvalPending) {
-        await this.db.request.update({ where: { id }, data: { status: 'COMPLETED', completedAt: now, version: { increment: 1 } } });
+        await this.db.request.update({ where: { id }, data: { status: 'COMPLETED', completedAt: now, completedById: principal.userId, version: { increment: 1 } } });
         const names = await this.db.requestLine.findMany({
           where: { requestId: id },
           select: { itemModel: { select: { name: true } }, softwareLicense: { select: { name: true } }, asset: { select: { tag: true } } },
@@ -137,6 +137,71 @@ export class RequestFulfilment {
     return this.requests.detailById(id);
   }
 
+  /**
+   * Hold an IN_STOCK asset for one line (FR-REQ-028). The first hold starts fulfilment: APPROVED moves to IN_FULFILMENT, so the
+   * requester can no longer cancel (BR-015). Only a line for one piece of a NEW_ITEM or REPLACEMENT request can hold an asset.
+   */
+  async reserve(id: string, lineId: string, assetId: string, principal: Principal): Promise<RequestDetailView> {
+    const denied = (e: ApiError) => e.withDenied({ action: 'request.reserve', entityType: 'request', entityId: id, input: { lineId, assetId } });
+    await this.prisma.runInTx(async () => {
+      await this.db.$queryRaw`SELECT id FROM requests WHERE id = ${id}::uuid FOR UPDATE`;
+      const req = await this.db.request.findUnique({ where: { id }, select: { id: true, number: true, status: true, kind: true } });
+      if (!req) throw ApiError.notFound('Request');
+      const line = await this.db.requestLine.findFirst({ where: { id: lineId, requestId: id } });
+      if (!line) throw ApiError.notFound('Request line');
+      if (req.status !== 'APPROVED' && req.status !== 'IN_FULFILMENT') {
+        throw denied(new ApiError('INVALID_TRANSITION', `The request is ${req.status}; only an approved request can hold assets`, { from: req.status }));
+      }
+      if (req.kind !== 'NEW_ITEM' && req.kind !== 'REPLACEMENT') throw ApiError.validation([{ field: 'lineId', message: 'only a new item or replacement line can hold an asset' }]);
+      if (!line.itemModelId || Number(line.quantity) !== 1) throw ApiError.validation([{ field: 'lineId', message: 'only a line for one item of a model can hold an asset' }]);
+      if (Number(line.fulfilledQuantity) > 0) throw denied(ApiError.conflict('The line is already fulfilled', { lineId }));
+      if (line.assetId) throw denied(ApiError.conflict('The line already holds an asset; release it first', { assetId: line.assetId }));
+      const asset = await this.db.asset.findUnique({ where: { id: assetId }, select: { id: true, tag: true, status: true, itemModelId: true, disposalPending: true, isLoanPool: true } });
+      if (!asset) throw ApiError.validation([{ field: 'assetId', message: 'asset not found' }]);
+      if (asset.itemModelId !== line.itemModelId) throw ApiError.validation([{ field: 'assetId', message: `${asset.tag} is not the requested model` }]);
+      if (asset.status !== 'IN_STOCK' || asset.disposalPending || asset.isLoanPool) {
+        throw denied(ApiError.conflict(`${asset.tag} is not free to hold`, { status: asset.status, disposalPending: asset.disposalPending, loanPool: asset.isLoanPool }));
+      }
+      const other = await this.db.requestLine.findFirst({
+        where: { assetId, fulfilledQuantity: 0, request: { status: { in: ['APPROVED', 'IN_FULFILMENT'] } } },
+        select: { request: { select: { number: true } } },
+      });
+      if (other) throw denied(ApiError.conflict(`${asset.tag} is already held for request ${other.request.number}`, { requestNumber: other.request.number }));
+      await this.db.requestLine.update({ where: { id: lineId }, data: { assetId } });
+      if (req.status === 'APPROVED') await this.db.request.update({ where: { id }, data: { status: 'IN_FULFILMENT', version: { increment: 1 } } });
+      await this.audit.record({
+        action: AuditAction.REQUEST_RESERVE,
+        entityType: 'request',
+        entityId: id,
+        before: { status: req.status, lineId, assetId: null },
+        after: { status: 'IN_FULFILMENT', lineId, assetId, assetTag: asset.tag, number: req.number, by: principal.userId },
+      });
+    });
+    return this.requests.detailById(id);
+  }
+
+  /** Release the asset a line holds. The request stays IN_FULFILMENT: fulfilment has started (BR-015). */
+  async release(id: string, lineId: string, principal: Principal): Promise<RequestDetailView> {
+    await this.prisma.runInTx(async () => {
+      await this.db.$queryRaw`SELECT id FROM requests WHERE id = ${id}::uuid FOR UPDATE`;
+      const req = await this.db.request.findUnique({ where: { id }, select: { id: true, number: true, status: true } });
+      if (!req) throw ApiError.notFound('Request');
+      const line = await this.db.requestLine.findFirst({ where: { id: lineId, requestId: id }, include: { asset: { select: { tag: true } } } });
+      if (!line) throw ApiError.notFound('Request line');
+      if (!line.assetId || Number(line.fulfilledQuantity) > 0) throw ApiError.conflict('The line holds no asset to release', { lineId });
+      if (req.status !== 'APPROVED' && req.status !== 'IN_FULFILMENT') throw new ApiError('INVALID_TRANSITION', `The request is ${req.status}`, { from: req.status });
+      await this.db.requestLine.update({ where: { id: lineId }, data: { assetId: null } });
+      await this.audit.record({
+        action: AuditAction.REQUEST_RESERVE_RELEASE,
+        entityType: 'request',
+        entityId: id,
+        before: { lineId, assetId: line.assetId, assetTag: line.asset?.tag ?? null },
+        after: { lineId, assetId: null, number: req.number, by: principal.userId },
+      });
+    });
+    return this.requests.detailById(id);
+  }
+
   private async fulfilLine(
     req: { id: string; number: number; kind: string; reason: string; requesterId: string },
     line: { id: string; itemModelId: string | null; softwareLicenseId: string | null; assetId: string | null; quantity: unknown },
@@ -148,7 +213,10 @@ export class RequestFulfilment {
     switch (req.kind) {
       case 'NEW_ITEM':
       case 'REPLACEMENT': {
-        const assetId = input.assetId;
+        if (line.assetId && input.assetId && input.assetId !== line.assetId) {
+          throw ApiError.validation([{ field: 'lines', message: 'the line holds another asset; release it first' }]);
+        }
+        const assetId = input.assetId ?? line.assetId;
         if (!assetId) throw ApiError.validation([{ field: 'lines', message: 'give the assetId to hand over' }]);
         const asset = await this.db.asset.findUnique({ where: { id: assetId }, select: { id: true, itemModelId: true, condition: true, tag: true } });
         if (!asset) throw ApiError.validation([{ field: 'lines', message: 'asset not found' }]);

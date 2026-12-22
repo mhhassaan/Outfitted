@@ -84,6 +84,8 @@ const CATALOGUE = [
   ['request.comment', 'N'],
   ['request.cancel', 'C'], // Y when cancelled by a fulfiller from IN_FULFILMENT
   ['request.fulfil', 'N'],
+  ['request.reserve', 'N'],
+  ['request.reserve.release', 'N'],
   ['request.estimate.update', 'Y'],
   ['approval.approve', 'N'],
   ['approval.approve.executive', 'N'],

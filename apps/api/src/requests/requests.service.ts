@@ -461,6 +461,12 @@ export class RequestsService {
       const cancelledSteps = await this.engine.cancelOpen('REQUEST', id);
       await this.db.loanReservation.updateMany({ where: { requestId: id, status: { in: ['WAITING', 'OFFERED'] } }, data: { status: 'CANCELLED' } });
 
+      // FR-REQ-005: a cancel releases every asset the lines hold.
+      const held = await this.db.requestLine.findMany({ where: { requestId: id, assetId: { not: null }, fulfilledQuantity: 0 }, select: { id: true, asset: { select: { tag: true } } } });
+      if (held.length && (row.kind === 'NEW_ITEM' || row.kind === 'REPLACEMENT')) {
+        await this.db.requestLine.updateMany({ where: { id: { in: held.map((l) => l.id) } }, data: { assetId: null } });
+      }
+      const released = row.kind === 'NEW_ITEM' || row.kind === 'REPLACEMENT' ? held.map((l) => l.asset?.tag).filter(Boolean) : [];
       let reversed: string[] = [];
       let items: { assetId: string; assetTag: string; assignmentId: string }[] = [];
       if (row.status === 'IN_FULFILMENT') {
@@ -487,7 +493,14 @@ export class RequestsService {
         entityId: id,
         reason: decision.byFulfiller ? reason : (reason ?? undefined),
         before: { status: row.status },
-        after: { status: 'CANCELLED', byFulfiller: decision.byFulfiller, cancelledApprovals: cancelledSteps, stockMovementsReversed: reversed, itemsToReturn: items.map((i) => i.assetTag) },
+        after: {
+          status: 'CANCELLED',
+          byFulfiller: decision.byFulfiller,
+          cancelledApprovals: cancelledSteps,
+          stockMovementsReversed: reversed,
+          heldAssetsReleased: released,
+          itemsToReturn: items.map((i) => i.assetTag),
+        },
       });
       return items;
     });
