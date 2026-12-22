@@ -296,7 +296,7 @@ The API checks these variables at start (`apps/api/src/config/env.schema.ts`, zo
 | `LOG_LEVEL`                                                                                       | `log`                                           | `error`, `warn`, `log`, `debug` or `verbose`                                                         |
 | `SCHEDULER_ENABLED`                                                                               | `true`                                          | `false` stops the job timers                                                                         |
 | `BACKUP_DIR`                                                                                      | `/backups`                                      | Folder where the status check looks for database dumps                                               |
-| `NEXT_PUBLIC_API_URL`                                                                             | `http://localhost:3001`                         | API URL for the web app                                                                              |
+| `NEXT_PUBLIC_API_URL`                                                                             | `http://localhost:3001/api/v1`                  | API URL for the web app                                                                              |
 
 ## Tests
 
