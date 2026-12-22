@@ -32,6 +32,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me}
       AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:-change-me}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
     depends_on: { db: { condition: service_healthy } }
     ports: ['3001:3001']
   web:

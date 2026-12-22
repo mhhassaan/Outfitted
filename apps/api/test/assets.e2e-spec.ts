@@ -700,7 +700,7 @@ describe('assets and assignments (integration, SRS 3.4 and 3.5)', () => {
       const a = await newAsset(itm.c, { serial: 'SN-LB-X' });
       const json = await itm.c.get(`/assets/${a.id}/label?format=json`);
       expect(json.status).toBe(200);
-      expect(json.body).toMatchObject({ tag: a.tag, url: `/scan?tag=${a.tag}`, modelName: 'ThinkPad T14', labelPrintCount: 0 });
+      expect(json.body).toMatchObject({ tag: a.tag, url: `http://localhost:3000/scan?tag=${a.tag}`, modelName: 'ThinkPad T14', labelPrintCount: 0 });
       expect(json.body.qrDataUrl).toMatch(/^data:image\/png;base64,/);
       const png = await itm.c
         .get(`/assets/${a.id}/label?format=png`)

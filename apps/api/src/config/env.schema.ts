@@ -65,6 +65,8 @@ export const envSchema = z
     // Origin allowlist (FR-AUTH-007, NFR-SEC-05, NFR-SEC-18). CORS_ORIGIN wins over WEB_ORIGIN.
     CORS_ORIGIN: csv,
     WEB_ORIGIN: csv,
+    // The address people open the web app at, written into printed QR labels (FR-AST-015). Defaults to the first allowed origin.
+    PUBLIC_WEB_URL: optionalString,
 
     // Swagger in production is off unless basic auth credentials are set (NFR-SEC-05, 9.1.6).
     DOCS_BASIC_AUTH_USER: optionalString,
@@ -135,6 +137,8 @@ export interface AppConfig {
   cookie: { secret: string | undefined; domain: string | undefined; secure: boolean; sameSite: 'lax' | 'strict' };
   /** Configured Origin allowlist (CORS and the state-changing Origin check). */
   allowedOrigins: string[];
+  /** Public address of the web app without a trailing slash, used in QR label links. */
+  publicWebUrl: string;
   /** Absolute directory of the attachment volume (ATTACHMENT_DIR; default `<cwd>/storage/attachments`). */
   attachmentDir: string;
   attachScan: { enabled: boolean; host: string; port: number };
@@ -173,6 +177,7 @@ export function buildConfig(env: Env): AppConfig {
       sameSite: env.COOKIE_SAMESITE,
     },
     allowedOrigins: origins.length ? origins : ['http://localhost:3000'],
+    publicWebUrl: (env.PUBLIC_WEB_URL ?? (origins.length ? origins[0] : 'http://localhost:3000')).replace(/\/+$/, ''),
     attachmentDir: resolve(env.ATTACHMENT_DIR ?? join(process.cwd(), 'storage', 'attachments')),
     attachScan: { enabled: env.ATTACH_SCAN, host: env.CLAMAV_HOST ?? 'localhost', port: env.CLAMAV_PORT },
     docs: {

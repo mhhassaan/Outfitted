@@ -33,6 +33,12 @@ describe('env validation', () => {
     expect(envSchema.safeParse({ ...base, NODE_ENV: 'staging' }).success).toBe(false);
   });
 
+  it('uses PUBLIC_WEB_URL for QR links, else the first allowed origin, without a trailing slash', () => {
+    expect(loadConfig({ ...base, PUBLIC_WEB_URL: 'https://ims.example.com/' }).publicWebUrl).toBe('https://ims.example.com');
+    expect(loadConfig({ ...base, WEB_ORIGIN: 'https://web.example.com/' }).publicWebUrl).toBe('https://web.example.com');
+    expect(loadConfig({ ...base, PUBLIC_WEB_URL: '', WEB_ORIGIN: 'https://a.test' }).publicWebUrl).toBe('https://a.test');
+  });
+
   it('splits and trims the origin allowlist, CORS_ORIGIN winning over WEB_ORIGIN', () => {
     const a = loadConfig({ ...base, WEB_ORIGIN: 'http://a.test/' });
     expect(a.allowedOrigins).toEqual(['http://a.test']);
