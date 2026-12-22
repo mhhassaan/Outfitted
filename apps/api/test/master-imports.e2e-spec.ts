@@ -73,7 +73,8 @@ describe('CSV imports (FR-MDS-020 to 025)', () => {
       expect((await text(emp, 'imports/vendors/template')).status).toBe(403);
       expect((await text(itm, 'imports/users/template')).status).toBe(403);
       expect((await text(hr, 'imports/users/template')).status).toBe(200);
-      expect((await text(itm, 'imports/assets/template')).status).toBe(404); // no asset importer registered yet
+      expect((await text(itm, 'imports/assets/template')).status).toBe(200); // registered by the assets module
+      expect((await text(emp, 'imports/assets/template')).status).toBe(403);
     });
 
     it('answers 403 without the entity permission, 404 for an unknown entity, 400/413/415 for bad files', async () => {

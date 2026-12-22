@@ -2,6 +2,7 @@ import { Module, forwardRef } from '@nestjs/common';
 import { AssetAuditsController } from './asset-audits.controller';
 import { AssetAuditsService } from './asset-audits.service';
 import { AssetCsvImporter } from './asset-csv-importer';
+import { AssetImportAdapter } from './asset-import.adapter';
 import { AssetLifecycle } from './asset-lifecycle.service';
 import { AssetsController, AssignmentsController } from './assets.controller';
 import { AssetsService } from './assets.service';
@@ -30,6 +31,7 @@ import { CUSTOM_FIELDS_VALIDATOR, TAG_ALLOCATOR } from './ports';
     CsvExportService,
     AssetAttachmentOwner,
     AssetCsvImporter,
+    AssetImportAdapter,
     { provide: TAG_ALLOCATOR, useClass: PrismaTagAllocator },
     { provide: CUSTOM_FIELDS_VALIDATOR, useClass: PrismaCustomFieldsValidator },
   ],
