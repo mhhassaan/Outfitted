@@ -65,7 +65,8 @@ export class PurchaseSources {
         where: {
           id: body.requestId ?? undefined,
           ...(body.sourceRequestLineId ? { requestLinesByRequest: { some: { id: body.sourceRequestLineId } } } : {}),
-          OR: allowed,
+          // An ALL scope gives an empty fragment, and Prisma matches nothing for OR: [{}], so skip the OR then.
+          ...(allowed.some((where) => Object.keys(where).length === 0) ? {} : { OR: allowed }),
         },
         include: { requestLinesByRequest: { include: { itemModel: true, softwareLicense: true, asset: { include: { itemModel: true } } } } },
       });
