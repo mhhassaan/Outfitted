@@ -6,7 +6,7 @@ import { Lock } from 'lucide-react';
 export function Money({ value, currency = 'PKR', restricted, className }: { value?: string | number | null; currency?: string; restricted?: boolean; className?: string }) {
   if (restricted || value === undefined) {
     return (
-      <span className={cn('inline-flex items-center gap-1 text-fg-subtle', className)} title="You do not have access to this value">
+      <span className={cn('inline-flex items-center gap-1 text-fg-subtle', className)} title="Hidden. Ask your admin for access.">
         <Lock className="size-3" aria-hidden />
         {RESTRICTED_LABEL}
       </span>

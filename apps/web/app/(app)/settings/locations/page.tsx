@@ -2,12 +2,11 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, FolderInput, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Upload } from 'lucide-react';
-import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { z } from 'zod';
 import { Combobox } from '@/components/ui/combobox';
 import { ComboboxField, Form, SelectField, TextField } from '@/components/forms/form';
-import { Badge, Button, Card, CardBody, Dialog, DropdownMenu, EmptyState, ErrorState, IconButton, PageHeader, Skeleton, notify } from '@/components/ui';
+import { Badge, Button, Card, CardBody, Dialog, DropdownMenu, EmptyState, ErrorState, IconButton, PageHeader, Skeleton, notify, LinkButton } from '@/components/ui';
 import { LOCATION_TYPES, locationsApi, type LocationNode, type LocationType } from '@/lib/api/master';
 import { errorMessage } from '@/lib/api/errors';
 import { useApiForm } from '@/lib/forms';
@@ -211,9 +210,9 @@ export default function LocationsPage() {
         actions={
           manage && (
             <>
-              <Link href="/imports/new?entity=locations">
-                <Button leftIcon={<Upload className="size-3.5" aria-hidden />}>Import CSV</Button>
-              </Link>
+              <LinkButton href="/imports/new?entity=locations" leftIcon={<Upload className="size-3.5" aria-hidden />}>
+                Import CSV
+              </LinkButton>
               <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null, parent: null })}>
                 Add location
               </Button>

@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { LocationField } from '@/components/assets/pickers';
 import { LinkButton } from '@/components/domain/people/shared';
 import { CheckboxField, Form, SelectField, TextareaField, TextField } from '@/components/forms/form';
-import { Button, Card, CardBody, ErrorState, Field, Input, PageHeader } from '@/components/ui';
+import { Button, Card, CardBody, ErrorState, Field, Input, PageHeader, NoAccess } from '@/components/ui';
 import { notify } from '@/components/ui/toaster';
 import { ScreenSkeleton, useStockLocations } from '@/components/workflow/shared';
 import { attachmentsApi } from '@/lib/api/master';
@@ -246,7 +246,7 @@ export function RecordReceiptScreen({ id }: { id: string }) {
   const allowed = useCan('purchases.receive');
   const order = useQuery({ queryKey: [PURCHASE_PATHS.orders, id], queryFn: () => purchaseOrdersApi.get(id), enabled: allowed });
   if (isLoading || order.isLoading) return <ScreenSkeleton />;
-  if (!allowed) return <PurchaseWarning>You need permission to receive purchases.</PurchaseWarning>;
+  if (!allowed) return <NoAccess />;
   if (!order.data) return <ErrorState error={order.error} onRetry={() => void order.refetch()} />;
   if (!['ISSUED', 'PARTIALLY_RECEIVED'].includes(order.data.status) || order.data.shortClosePending || !order.data.lines.some((line) => outstanding(line) > 0)) {
     return (

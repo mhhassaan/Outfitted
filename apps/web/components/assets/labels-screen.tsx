@@ -4,7 +4,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Printer, Tag, X } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { Button, Card, CardBody, CardHeader, CardTitle, DateText, EmptyState, ErrorState, IconButton, PageHeader, Skeleton, notify } from '@/components/ui';
+import { Button, Card, CardBody, CardHeader, CardTitle, DateText, EmptyState, ErrorState, IconButton, PageHeader, Skeleton, notify, NoAccess } from '@/components/ui';
 import { Textarea } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
 import { MAX_BULK, assetsApi, saveBlob, type Asset, type LabelLayout } from '@/lib/api/assets';
@@ -66,7 +66,7 @@ export function LabelsScreen() {
     }
   };
 
-  if (!canLabel) return <EmptyState title="No access" description="You do not have permission to print labels." />;
+  if (!canLabel) return <NoAccess />;
   const cols = LAYOUTS.find((l) => l.value === layout)?.cols ?? 3;
 
   return (

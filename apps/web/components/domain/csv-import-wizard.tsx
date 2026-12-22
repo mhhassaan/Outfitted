@@ -1,9 +1,8 @@
 'use client';
 
 import { CheckCircle2, Download, FileUp, ShieldAlert } from 'lucide-react';
-import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, DateText, Select, notify } from '@/components/ui';
+import { Badge, Button, Card, CardBody, CardHeader, CardTitle, DateText, Select, notify, LinkButton } from '@/components/ui';
 import { importsApi, type ImportBatch, type ImportEntity } from '@/lib/api/master';
 import { isApiError } from '@/lib/api/errors';
 import { formatBytes, saveBlob } from '@/lib/save-blob';
@@ -313,9 +312,9 @@ export function CsvImportWizard({ entity: fixed, entities, onDone }: { entity?: 
             )}
             <div className="flex flex-wrap gap-2">
               {info && (
-                <Link href={info.after}>
-                  <Button variant="primary">View {info.label.toLowerCase()}</Button>
-                </Link>
+                <LinkButton href={info.after} variant="primary">
+                  View {info.label.toLowerCase()}
+                </LinkButton>
               )}
               <Button onClick={reset}>Import another file</Button>
             </div>

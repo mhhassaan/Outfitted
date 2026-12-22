@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { CsvImportWizard, IMPORT_ENTITY_INFO } from '@/components/domain';
-import { EmptyState, PageHeader, Skeleton } from '@/components/ui';
+import { PageHeader, Skeleton, NoAccess } from '@/components/ui';
 import { IMPORT_ENTITIES, type ImportEntity } from '@/lib/api/master';
 import { can, useSession } from '@/lib/session';
 
@@ -23,9 +23,9 @@ function Inner() {
       {isLoading ? (
         <Skeleton className="h-64 w-full max-w-3xl" />
       ) : fixed && !allowed.includes(fixed) ? (
-        <EmptyState title="You cannot import this" description="Your role does not include the permission for this record type." />
+        <NoAccess />
       ) : allowed.length === 0 ? (
-        <EmptyState title="No imports available" description="Your role does not include an import permission." />
+        <NoAccess />
       ) : (
         <CsvImportWizard key={fixed ?? 'any'} entity={fixed} entities={allowed} />
       )}

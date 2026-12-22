@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { ModelField, useLookup, VendorField } from '@/components/assets/pickers';
 import { LinkButton, useDepartments } from '@/components/domain/people/shared';
 import { ComboboxField, Form, SelectField, TextareaField, TextField } from '@/components/forms/form';
-import { Button, Card, CardBody, ErrorState, IconButton, PageHeader } from '@/components/ui';
+import { Button, Card, CardBody, ErrorState, IconButton, PageHeader, NoAccess } from '@/components/ui';
 import { ScreenSkeleton } from '@/components/workflow/shared';
 import { licensesApi } from '@/lib/api/licenses';
 import { PURCHASE_PATHS, purchaseRequestsApi, type PurchaseRequest, type RequestBody } from '@/lib/api/purchases';
@@ -238,7 +238,7 @@ export function PurchaseRequestFormScreen({ id }: { id?: string }) {
   const allowed = useCan('purchases.create');
   const row = useQuery({ queryKey: [PURCHASE_PATHS.requests, lookupId], queryFn: () => purchaseRequestsApi.get(lookupId!), enabled: !!lookupId && allowed });
   if (isLoading || (lookupId && row.isLoading)) return <ScreenSkeleton />;
-  if (!allowed) return <PurchaseWarning>You need permission to create purchases.</PurchaseWarning>;
+  if (!allowed) return <NoAccess />;
   if (row.isError) return <ErrorState error={row.error} onRetry={() => void row.refetch()} />;
   if (id && row.data?.status !== 'DRAFT')
     return (

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { z } from 'zod';
 import { DataTable, MultiFilter, type Column } from '@/components/data-table';
 import { TextareaField } from '@/components/forms/form';
-import { Button, Card, CardBody, CardHeader, CardTitle, ConfirmDialog, DateText, EmptyState, ErrorState, Input, PageHeader, Skeleton, StatusBadge, notify } from '@/components/ui';
+import { Button, Card, CardBody, CardHeader, CardTitle, ConfirmDialog, DateText, ErrorState, Input, PageHeader, Skeleton, StatusBadge, notify, NoAccess } from '@/components/ui';
 import { api } from '@/lib/api/client';
 import { auditsApi, type AssetAudit } from '@/lib/api/assets';
 import { listOptions } from '@/lib/api/lists';
@@ -33,7 +33,7 @@ export function AuditsScreen() {
   const query = useQuery(listOptions<AssetAudit>(['assets', 'audits'], '/asset-audits', list.params));
   const canAudit = useCan('assets.audit');
   const [creating, setCreating] = useState(false);
-  if (!canAudit) return <EmptyState title="No access" description="You do not have permission to run physical audits." />;
+  if (!canAudit) return <NoAccess />;
 
   const columns: Column<AssetAudit>[] = [
     { key: 'location', header: 'Floor or room', primary: true, cell: (a) => <LocationName id={a.locationId} /> },
@@ -172,7 +172,7 @@ export function AuditDetailScreen({ id }: { id: string }) {
     },
     onError: (e) => notify.error(e, 'Could not close the audit'),
   });
-  if (!canAudit) return <EmptyState title="No access" description="You do not have permission to run physical audits." />;
+  if (!canAudit) return <NoAccess />;
   if (q.isPending) return <Skeleton className="h-64 w-full" />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const a = q.data;

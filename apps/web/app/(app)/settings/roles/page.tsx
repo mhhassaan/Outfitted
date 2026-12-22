@@ -2,12 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Lock, Plus, Power, Search, Trash2, Users } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
 import { Form, TextField, TextareaField } from '@/components/forms/form';
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Dialog, EmptyState, ErrorState, Field, PageHeader, ReasonDialog, Select, Skeleton, Textarea, notify } from '@/components/ui';
+import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Dialog, EmptyState, ErrorState, Field, PageHeader, ReasonDialog, Select, Skeleton, Textarea, notify, LinkButton } from '@/components/ui';
 import { Checkbox } from '@/components/ui/checkbox';
 import { rolesApi, type Grant, type PermissionDef, type Role } from '@/lib/api/admin';
 import type { Scope } from '@/lib/api/types';
@@ -156,11 +155,9 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
           </CardTitle>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={`/settings/users?role=${encodeURIComponent(role.code)}`}>
-            <Button size="sm" leftIcon={<Users className="size-3.5" aria-hidden />}>
-              {plural(role.userCount, 'person', 'people')}
-            </Button>
-          </Link>
+          <LinkButton href={`/settings/users?role=${encodeURIComponent(role.code)}`} size="sm" leftIcon={<Users className="size-3.5" aria-hidden />}>
+            {plural(role.userCount, 'person', 'people')}
+          </LinkButton>
           {canEdit && (
             <Button size="sm" leftIcon={<Copy className="size-3.5" aria-hidden />} onClick={() => setDialog('clone')}>
               Clone

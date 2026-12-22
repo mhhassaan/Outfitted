@@ -42,7 +42,7 @@ export function ReportsHub() {
         </Card>
       ) : !reports.length ? (
         <Card>
-          <EmptyState title="No reports available" description="Your current permissions don’t grant access to any reports." />
+          <EmptyState title="No reports available" description="Ask your admin if you need one." />
         </Card>
       ) : (
         <div className="space-y-6">
