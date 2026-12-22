@@ -22,7 +22,7 @@ export const MENU: readonly MenuDefinition[] = [
   { key: 'approvals', label: 'Approvals', path: '/approvals', needs: ['requests.approve'], dynamic: true },
   { key: 'fulfilment', label: 'Request queue', path: '/fulfilment', needs: ['requests.fulfil'] },
   { key: 'assets', label: 'Assets', path: '/assets', needs: ['assets.read'], hideForOwn: true },
-  { key: 'loans', label: 'Loans', path: '/loans', needs: ['loans.manage'] },
+  { key: 'loans', label: 'Loans', path: '/loans', needs: ['loans.manage', 'approvals.decide.any'] },
   { key: 'employees', label: 'Employees', path: '/employees', needs: ['employees.read'] },
   { key: 'contracts', label: 'Contracts ending', path: '/employees/contracts', needs: ['employees.manage'] },
   { key: 'clearances', label: 'Clearances', path: '/clearances', needs: ['clearance.signoff', 'employees.manage'] },

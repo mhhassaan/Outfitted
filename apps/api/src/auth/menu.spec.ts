@@ -42,3 +42,13 @@ describe('menuFor with scopes', () => {
     expect(keys({ 'assets.read': 'TEAM', 'licenses.read': 'ALL' })).toEqual(expect.arrayContaining(['assets', 'licenses']));
   });
 });
+
+describe('menuFor loans (SRS 5.1.3)', () => {
+  const keys = (codes: string[]) => menuFor(new Set(codes)).map((m) => m.key);
+  it('shows Loans to the Super Admin as a view-only entry', () => {
+    expect(keys(['approvals.decide.any', 'assets.read'])).toContain('loans');
+  });
+  it('does not show Loans to a user without loans.manage', () => {
+    expect(keys(['assets.read'])).not.toContain('loans');
+  });
+});

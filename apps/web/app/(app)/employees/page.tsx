@@ -93,9 +93,11 @@ function EmployeesScreen() {
 
         actions={
           <>
-            <LinkButton href="/employees/tree" leftIcon={<GitFork className="size-3.5" aria-hidden />}>
-              Org tree
-            </LinkButton>
+            <Can perm="employees.read" scope="ALL">
+              <LinkButton href="/employees/tree" leftIcon={<GitFork className="size-3.5" aria-hidden />}>
+                Org tree
+              </LinkButton>
+            </Can>
             <Can perm="employees.manage">
               <LinkButton href="/employees/contracts">Contracts ending</LinkButton>
               <LinkButton href="/settings/imports?kind=users" leftIcon={<Upload className="size-3.5" aria-hidden />}>
