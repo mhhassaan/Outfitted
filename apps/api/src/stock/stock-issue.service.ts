@@ -63,7 +63,8 @@ export class StockIssueService implements StockIssuePort {
           unitCost,
           reference: body.reference,
           performedById: principal.userId,
-          note: [body.vendorId ? `vendor ${body.vendorId}` : null, body.note].filter(Boolean).join('; ') || null,
+          vendorId: body.vendorId ?? null,
+          note: body.note ?? null,
         });
         ids.push(m.id);
         summary.push({
@@ -98,8 +99,20 @@ export class StockIssueService implements StockIssuePort {
         if (!u) throw ApiError.validation([{ field: 'recipientUserId', message: 'user not found' }]);
         recipientName = u.name;
       }
-      if (body.requestId && !(await this.db.request.findUnique({ where: { id: body.requestId }, select: { id: true } }))) {
-        throw ApiError.validation([{ field: 'requestId', message: 'request not found' }]);
+      let recipientUserId = body.recipientUserId ?? null;
+      if (body.requestId) {
+        // FR-STK-007: stock is issued against an approved request that asks for this item; the requester is the recipient.
+        const req = await this.db.request.findUnique({
+          where: { id: body.requestId },
+          select: { id: true, status: true, requesterId: true, requester: { select: { name: true } }, requestLinesByRequest: { where: { itemModelId: item.id }, select: { id: true } } },
+        });
+        if (!req) throw ApiError.validation([{ field: 'requestId', message: 'request not found' }]);
+        if (req.status !== 'APPROVED' && req.status !== 'IN_FULFILMENT') throw ApiError.validation([{ field: 'requestId', message: 'request is not approved or in fulfilment' }]);
+        if (!req.requestLinesByRequest.length) throw ApiError.validation([{ field: 'requestId', message: 'request has no line for this item' }]);
+        if (!recipientUserId && !body.recipientName) {
+          recipientUserId = req.requesterId;
+          recipientName = req.requester.name;
+        }
       }
       const m = await this.ledger.move({
         itemModelId: item.id,
@@ -108,7 +121,7 @@ export class StockIssueService implements StockIssuePort {
         quantity: D(body.quantity).neg(),
         reference: body.reference ?? null,
         requestId: body.requestId ?? null,
-        recipientUserId: body.recipientUserId ?? null,
+        recipientUserId,
         recipientName,
         performedById: principal.userId,
         note: body.note ?? null,

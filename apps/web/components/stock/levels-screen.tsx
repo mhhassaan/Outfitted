@@ -69,10 +69,12 @@ function Screen() {
         description="Consumables on hand by store and pantry."
         actions={
           <>
-            <Can perm="stock.issue">
+            <Can perm="purchases.receive">
               <LinkButton href="/stock/receive" leftIcon={<ArrowDownToLine className="size-3.5" aria-hidden />}>
                 Receive
               </LinkButton>
+            </Can>
+            <Can perm="stock.issue">
               <LinkButton href="/stock/issue" leftIcon={<PackageMinus className="size-3.5" aria-hidden />}>
                 Issue
               </LinkButton>

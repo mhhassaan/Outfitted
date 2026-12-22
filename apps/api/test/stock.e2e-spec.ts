@@ -80,6 +80,7 @@ describe('consumable stock (integration, SRS 3.8)', () => {
     item.tea = await model('Tea bags', 'pack', 'pack_size, reorder_point, default_unit_cost|12, 20, 50');
     item.sugar = await model('Sugar', 'kg', 'default_unit_cost|170');
     item.pens = await model('Pens', 'box', 'default_unit_cost|500');
+    item.staples = await model('Staples', 'box', 'default_unit_cost|20');
     item.stir = await model('Stirrers', 'pcs', 'default_unit_cost|10');
     item.cups = await model('Paper cups', 'sleeve', 'reorder_point, default_unit_cost|10, 100');
     item.laptop = await ins(`INSERT INTO item_models (category_id, name, is_serialised) VALUES ('${assetCat}','ThinkPad',true) RETURNING id::text AS id`);
@@ -233,6 +234,48 @@ describe('consumable stock (integration, SRS 3.8)', () => {
       );
       expect(r.balanceAfter).toBe('8.5');
       expect(await level(item.sugar, sl.store)).toBe('8.5');
+    });
+
+    it('POST /stock/issue with a requestId needs an approved request that has a line for the item, and defaults the recipient to the requester (FR-STK-007)', async () => {
+      await receive(store.c, sl.store, item.staples, '20');
+      const t = await owner.requestType.create({ data: { code: 'ADHOC-ISSUE', name: 'Ad hoc issue', kind: 'CONSUMABLE', requiresApproval: false } });
+      const mk = async (status: 'SUBMITTED' | 'IN_FULFILMENT', itemModelId: string) => {
+        const r = await owner.request.create({ data: { requestTypeId: t.id, kind: 'CONSUMABLE', status, requesterId: emp.user.id, createdById: emp.user.id, reason: 'Pens for the desk' } });
+        await owner.requestLine.create({ data: { requestId: r.id, itemModelId, quantity: '2' } });
+        return r.id;
+      };
+      const body = (requestId: string, itemModelId: string) => ({ stockLocationId: sl.store, itemModelId, quantity: '2', requestId });
+      const notApproved = await store.c.post('/stock/issue', body(await mk('SUBMITTED', item.staples), item.staples));
+      expect(notApproved.status).toBe(400);
+      expect(notApproved.body.details.fields[0].field).toBe('requestId');
+      const wrongItem = await store.c.post('/stock/issue', body(await mk('IN_FULFILMENT', item.sugar), item.staples));
+      expect(wrongItem.status).toBe(400);
+      expect(wrongItem.body.details.fields[0].field).toBe('requestId');
+      const ok = await store.c.post('/stock/issue', body(await mk('IN_FULFILMENT', item.staples), item.staples));
+      expect(ok.status).toBe(201);
+      const mv = await owner.stockMovement.findUniqueOrThrow({ where: { id: ok.body.id } });
+      expect(mv.recipientUserId).toBe(emp.user.id);
+      expect(mv.recipientName).toBe('Eli Employee');
+    });
+
+    it('a manual receipt keeps the vendor on the movement, and an unknown vendor is refused (FR-STK-006)', async () => {
+      const v = await owner.vendor.create({ data: { name: 'Receipt Test Vendor' } });
+      const r = await store.c.post('/stock/receive', {
+        stockLocationId: sl.store,
+        reference: 'INV-V',
+        vendorId: v.id,
+        lines: [{ itemModelId: item.staples, quantity: '3', unit: 'PIECE', unitCost: '10' }],
+      });
+      expect(r.status).toBe(201);
+      const mv = await owner.stockMovement.findUniqueOrThrow({ where: { id: r.body[0].id } });
+      expect(mv.vendorId).toBe(v.id);
+      const bad = await store.c.post('/stock/receive', {
+        stockLocationId: sl.store,
+        reference: 'INV-V',
+        vendorId: '00000000-0000-4000-8000-000000000001',
+        lines: [{ itemModelId: item.staples, quantity: '1', unit: 'PIECE', unitCost: '10' }],
+      });
+      expect(bad.status).toBe(400);
     });
   });
 
