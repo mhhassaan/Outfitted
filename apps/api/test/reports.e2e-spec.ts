@@ -166,7 +166,7 @@ describe('reports catalogue, preview and downloads', () => {
 
   it('records sensitive report reads', async () => {
     await operator.c.get(`${REPORTS}/asset-register/rows?categoryId=${categoryId}`).expect(200);
-    expect(await owner.auditLog.findFirst({ where: { action: 'report.view.sensitive', actorId: operator.user.id }, select: { after: true } })).toMatchObject({
+    expect(await owner.auditLog.findFirst({ where: { action: 'report.view.sensitive', actorId: operator.user.id }, orderBy: { sequence: 'desc' }, select: { after: true } })).toMatchObject({
       after: { report: 'asset-register', filters: { categoryId } },
     });
   });
