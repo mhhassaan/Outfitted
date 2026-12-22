@@ -108,6 +108,8 @@ export interface ItemModel {
   defaultUnitCost?: string | null;
   lastUnitPrice?: string | null;
   lastUnitPriceAt?: string | null;
+  /** FR-AST-005: set on a single item model when the category kind does not fit it. */
+  kindSuggestion?: { suggestedKind: 'ASSET' | 'CONSUMABLE'; message: string } | null;
   costMasked: boolean;
   packSize: number;
   purchaseUnit: string | null;

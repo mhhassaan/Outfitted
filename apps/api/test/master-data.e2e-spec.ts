@@ -340,6 +340,19 @@ describe('master data (FR-MDS-001 to 017, FR-CFG-001 to 010)', () => {
       laptopCat = (await owner.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM categories WHERE name = 'Test Laptop'`)[0].id;
     });
 
+    it('suggests an asset category for a serial or a high cost, and a consumable one for a cheap asset (FR-AST-005)', async () => {
+      const cheap = await itm.c.post('/item-models', { categoryId: consumable, name: 'Suggest Stapler', defaultUnitCost: '400.00' });
+      expect(cheap.status).toBe(201);
+      expect(cheap.body.kindSuggestion).toBeNull();
+      const serial = await itm.c.post('/item-models', { categoryId: consumable, name: 'Suggest Serial Scanner', isSerialised: true, defaultUnitCost: '400.00' });
+      expect(serial.body.kindSuggestion).toMatchObject({ suggestedKind: 'ASSET' });
+      expect(serial.body.kindSuggestion.message).toMatch(/serial number/);
+      const costly = await itm.c.post('/item-models', { categoryId: consumable, name: 'Suggest Plotter', defaultUnitCost: '10001.00' });
+      expect(costly.body.kindSuggestion).toMatchObject({ suggestedKind: 'ASSET' });
+      const asset = await itm.c.post('/item-models', { categoryId: laptopCat, name: 'Suggest Cable Tester', defaultUnitCost: '300.00' });
+      expect(asset.body.kindSuggestion).toMatchObject({ suggestedKind: 'CONSUMABLE' });
+    });
+
     it('creates models: reorder point on consumables only, vendor and custom fields validated', async () => {
       vendorId = (await itm.c.post('/vendors', { name: 'Paper Mart', contactName: 'Zed', phone: '+92 300 1234567', email: 'Sales@PaperMart.test', taxNumber: '1234567-8', paymentTerms: 'Net 30' }))
         .body.id;

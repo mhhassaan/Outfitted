@@ -83,6 +83,13 @@ export class ItemModelResponse {
   @ApiPropertyOptional({ nullable: true }) lastUnitPrice?: string | null;
   @ApiPropertyOptional({ nullable: true }) lastUnitPriceAt?: string | null;
   @ApiPropertyOptional({ type: [Object] }) previousUnitPrices?: ItemModelPrice[];
+  @ApiPropertyOptional({
+    nullable: true,
+    type: 'object',
+    additionalProperties: true,
+    description: 'FR-AST-005: set on a single item model when its category kind does not fit a serial number or the asset threshold.',
+  })
+  kindSuggestion?: { suggestedKind: 'ASSET' | 'CONSUMABLE'; message: string } | null;
   @ApiProperty() costMasked!: boolean;
   @ApiProperty() packSize!: number;
   @ApiProperty({ nullable: true }) purchaseUnit!: string | null;

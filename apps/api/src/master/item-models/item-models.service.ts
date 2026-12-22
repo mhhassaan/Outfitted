@@ -1,3 +1,5 @@
+import { SettingsService } from '../../settings/settings.service';
+import { suggestKind } from './kind-suggestion';
 import { previousItemModelPrices } from './item-model-price-history';
 import { Injectable } from '@nestjs/common';
 import type { ItemModel, Prisma } from '@prisma/client';
@@ -51,6 +53,7 @@ export class ItemModelsService {
     private readonly csv: CsvExportService,
     private readonly tree: CategoryTreeService,
     private readonly fields: CustomFieldValidatorService,
+    private readonly settings: SettingsService,
   ) {}
 
   private view(r: Row, p: Principal): ItemModelResponse {
@@ -155,6 +158,11 @@ export class ItemModelsService {
     const r = await this.prisma.client.itemModel.findUnique({ where: { id }, include: { category: { select: { name: true, kind: true } } } });
     if (!r) throw ApiError.notFound('Item model');
     const view = this.view(r, p);
+    const threshold = Number(await this.settings.get<number>('asset.threshold', { categoryId: r.categoryId }));
+    // The suggestion compares the cost with the threshold, so a user without cost access does not get it.
+    view.kindSuggestion = view.costMasked
+      ? null
+      : suggestKind({ categoryKind: r.category?.kind ?? null, isSerialised: r.isSerialised, unitCost: r.defaultUnitCost === null ? null : Number(r.defaultUnitCost), threshold });
     if (!view.costMasked) view.previousUnitPrices = (await previousItemModelPrices(this.prisma.client, [id])).get(id) ?? [];
     return view;
   }
