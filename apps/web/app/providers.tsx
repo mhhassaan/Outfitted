@@ -4,6 +4,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { ThemeProvider } from 'next-themes';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api/errors';
+import { AuthTransition } from '@/components/shell/auth-transition';
 import { Toaster, TooltipProvider } from '@/components/ui';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -27,6 +28,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <TooltipProvider>
           {children}
           <Toaster />
+          <AuthTransition />
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
