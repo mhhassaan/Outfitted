@@ -23,6 +23,11 @@ export class ExtendBody {
   @ApiProperty({ minLength: 10, maxLength: 500 }) @IsString() @Length(10, 500) reason!: string;
 }
 
+export class AcknowledgeLoanBody {
+  @ApiPropertyOptional({ enum: CONDITIONS, description: 'The condition the borrower sees on receipt (BR-044).' }) @IsOptional() @IsIn(CONDITIONS) condition?: (typeof CONDITIONS)[number];
+  @ApiPropertyOptional({ maxLength: 1000 }) @IsOptional() @IsString() @MaxLength(1000) note?: string;
+}
+
 export class ReturnLoanBody {
   @ApiProperty({ enum: CONDITIONS }) @IsIn(CONDITIONS) conditionIn!: (typeof CONDITIONS)[number];
   @ApiPropertyOptional({ enum: ['RETURNED', 'RETURNED_DAMAGED'], default: 'RETURNED' }) @IsOptional() @IsIn(['RETURNED', 'RETURNED_DAMAGED']) lineStatus?: 'RETURNED' | 'RETURNED_DAMAGED';

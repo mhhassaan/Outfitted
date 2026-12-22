@@ -9,7 +9,18 @@ import { ApiError } from '../common/api-error';
 import { Principal, RequirePermission } from '../common/permissions';
 import { LoanReservationsService } from './loan-reservations.service';
 import { LoanPerm } from './loans-permissions';
-import { CancelReservationBody, CheckoutBody, CreateReservationBody, ExtendBody, FulfilReservationBody, MarkLostBody, RecordLoanWipeBody, ResolveLostBody, ReturnLoanBody } from './loans.dto';
+import {
+  AcknowledgeLoanBody,
+  CancelReservationBody,
+  CheckoutBody,
+  CreateReservationBody,
+  ExtendBody,
+  FulfilReservationBody,
+  MarkLostBody,
+  RecordLoanWipeBody,
+  ResolveLostBody,
+  ReturnLoanBody,
+} from './loans.dto';
 import { LoansService } from './loans.service';
 
 const filters =
@@ -72,6 +83,17 @@ export class LoansController {
   @ApiErrorResponses(400, 401, 403, 404, 409, 422)
   extend(@Param('id', ParseUUIDPipe) id: string, @Body() body: ExtendBody, @CurrentPrincipal() p: Principal) {
     return this.loans.extend(id, body, p);
+  }
+
+  @Post(':id/acknowledge')
+  @HttpCode(200)
+  @RequirePermission(LoanPerm.MANAGE, LoanPerm.READ)
+  @Audited(AuditAction.ASSET_UPDATE)
+  @ApiOperation({ summary: 'The borrower confirms receipt and the condition seen (BR-044). Repeating it returns the same loan.' })
+  @ApiOkResponse({ description: 'The loan with acknowledgedAt set' })
+  @ApiErrorResponses(400, 401, 403, 404, 409)
+  acknowledge(@Param('id', ParseUUIDPipe) id: string, @Body() body: AcknowledgeLoanBody, @CurrentPrincipal() p: Principal) {
+    return this.loans.acknowledge(id, body, p);
   }
 
   @Post(':id/return')

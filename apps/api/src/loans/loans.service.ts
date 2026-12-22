@@ -16,7 +16,7 @@ import { LoanNotifier } from './loan-notifier';
 import { HELD_LOAN_STATUSES, LIVE_LOAN_STATUSES, addWorkingDays, companyDay, maxDueDate } from './loan-math';
 import { LOAN_INCLUDE, LoanRow, toLoanView } from './loan-view';
 import { DAMAGED_CONDITIONS, LoanPerm } from './loans-permissions';
-import type { CheckoutBody, ExtendBody, FulfilReservationBody, RecordLoanWipeBody, ResolveLostBody, ReturnLoanBody } from './loans.dto';
+import type { AcknowledgeLoanBody, CheckoutBody, ExtendBody, FulfilReservationBody, RecordLoanWipeBody, ResolveLostBody, ReturnLoanBody } from './loans.dto';
 import { LoanReservationsService } from './loan-reservations.service';
 import { LoanRulesService } from './loan-rules.service';
 
@@ -410,6 +410,28 @@ export class LoansService {
         reason: dto.reason,
         before: { status: l.status, dueAt: due, extensionCount: l.extensionCount },
         after: { status: 'EXTENDED', dueAt: next, extensionCount: l.extensionCount + 1, tag: l.asset.tag },
+      });
+    });
+    return this.view(await this.load(id));
+  }
+
+  // ---- acknowledge ---------------------------------------------------------------------------------------------
+
+  /** `POST /loans/{id}/acknowledge` (BR-044): only the borrower, only while the loan is out. Repeating it changes nothing. */
+  async acknowledge(id: string, dto: AcknowledgeLoanBody, principal: Principal) {
+    const now = this.clock.now();
+    await this.prisma.runInTx(async () => {
+      const l = await this.load(id);
+      if (l.borrowerId !== principal.userId) throw ApiError.notFound('Loan');
+      if (!(HELD_LOAN_STATUSES as readonly string[]).includes(l.status)) throw ApiError.conflict(`A ${l.status} loan cannot be acknowledged`, { status: l.status });
+      if (l.acknowledgedAt) return;
+      await this.db.loan.update({ where: { id }, data: { acknowledgedAt: now, conditionSeen: dto.condition ?? null } });
+      await this.db.notification.updateMany({ where: { type: 'ASSET_ASSIGNED', entityId: id, userId: principal.userId, dismissedAt: null }, data: { readAt: now, dismissedAt: now } });
+      await this.life.audit.record({
+        action: AuditAction.ASSET_UPDATE,
+        entityType: 'loan',
+        entityId: id,
+        after: { acknowledgedAt: now.toISOString(), conditionSeen: dto.condition ?? null, conditionOut: l.conditionOut, tag: l.asset.tag, note: dto.note ?? null },
       });
     });
     return this.view(await this.load(id));

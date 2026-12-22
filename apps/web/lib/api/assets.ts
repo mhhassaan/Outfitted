@@ -150,6 +150,8 @@ export interface MyItems {
     status: string;
     loanedAt: string;
     dueAt: string | null;
+    acknowledgedAt?: string | null;
+    needsAcknowledgement?: boolean;
     extensionCount: number;
     overdue: boolean;
     holdExpiresAt: string | null;

@@ -633,6 +633,8 @@ export class AssignmentsService {
       pendingDisposalId: l.asset.pendingDisposalId,
       loanedAt: l.loanedAt.toISOString(),
       dueAt: dateOnly(l.dueAt),
+      acknowledgedAt: l.acknowledgedAt?.toISOString() ?? null,
+      needsAcknowledgement: ['ACTIVE', 'EXTENDED', 'OVERDUE'].includes(l.status) && !l.acknowledgedAt,
       extensionCount: l.extensionCount,
       overdue: l.status === 'OVERDUE' || (!!l.dueAt && ['ACTIVE', 'EXTENDED'].includes(l.status) && dateOnly(l.dueAt)! < todayYmd),
       holdExpiresAt: l.status === 'RESERVED' ? (l.reservation?.expiresAt?.toISOString() ?? null) : null,

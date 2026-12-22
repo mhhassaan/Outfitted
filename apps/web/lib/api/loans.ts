@@ -91,6 +91,7 @@ export const loansApi = {
   list: (query: QueryParams) => api.get<Page<Loan>>('/loans', query),
   pool: () => api.get<{ models: PoolModel[] }>('/loans/pool'),
   checkout: (body: { assetId: string; borrowerId: string; conditionOut: string; dueAt?: string; note?: string }) => api.post<Loan>('/loans/checkout', body),
+  acknowledge: (id: string, body: { condition?: string; note?: string }) => api.post<Loan>(`/loans/${id}/acknowledge`, body),
   extend: (id: string, reason: string) => api.post<Loan>(`/loans/${id}/extend`, { reason }),
   returnLoan: (id: string, body: { conditionIn: string; lineStatus?: string; note?: string; dataWipeMethod?: string }) => api.post<ReturnLoanResult>(`/loans/${id}/return`, body),
   recordWipe: (id: string, body: { dataWipeMethod: string }) => api.post<Loan>(`/loans/${id}/wipe`, body),
