@@ -8,6 +8,7 @@ import { useTheme } from 'next-themes';
 import { useEffect, useMemo, useState } from 'react';
 import type { Me, MenuEntry } from '@/lib/api/types';
 import { can, useSignOut } from '@/lib/session';
+import { changeTheme } from '@/lib/theme-transition';
 import { groupMenu } from './nav-groups';
 import { FALLBACK_ICON, NAV_ICONS } from './nav-icons';
 
@@ -117,7 +118,7 @@ export function CommandMenu({ me, menu, open, onOpenChange }: { me: Me; menu: Me
       icon: resolvedTheme === 'dark' ? Sun : Moon,
       keywords: ['dark mode', 'light mode', 'appearance'],
       run: () => {
-        setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+        changeTheme(() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark'));
         onOpenChange(false);
       },
     },

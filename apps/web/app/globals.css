@@ -507,3 +507,10 @@ time,
     background-color: var(--scroll-thumb-hover);
   }
 }
+
+/* Theme change: a short crossfade of the whole page (see lib/theme-transition.ts). Ease-out, under 300 ms. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease-out);
+}
