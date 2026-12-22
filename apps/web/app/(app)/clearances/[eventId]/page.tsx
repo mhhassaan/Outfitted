@@ -15,12 +15,14 @@ import {
   CardTitle,
   ConfirmDialog,
   DateText,
+  Dialog,
   DropdownMenu,
   EmptyState,
   ErrorState,
   IconButton,
   PageHeader,
   ReasonDialog,
+  Select,
   Skeleton,
   StatusBadge,
 } from '@/components/ui';
@@ -48,12 +50,13 @@ export default function ClearancePage() {
   const canManage = useCan('employees.manage');
   const canSign = useCan('clearance.signoff');
   const [line, setLine] = useState<{ l: ClearanceLineRef; status: string } | null>(null);
+  const [wipe, setWipe] = useState<{ l: ClearanceLineRef; method: string } | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const refresh = () => qc.invalidateQueries({ predicate: (x) => ['clearance', 'clearances', 'employees'].includes(String(x.queryKey[0])) });
 
   const patch = useMutation({
-    mutationFn: (v: { id: string; status: string; note?: string }) => eventsApi.patchLine(v.id, { status: v.status, note: v.note }),
+    mutationFn: (v: { id: string; status: string; note?: string; dataWipeMethod?: string }) => eventsApi.patchLine(v.id, { status: v.status, note: v.note, dataWipeMethod: v.dataWipeMethod }),
     onSuccess: () => {
       notify.success('Line updated');
       setLine(null);
@@ -204,7 +207,12 @@ export default function ClearancePage() {
                           key: s,
                           label: l.kind === 'LICENSE_SEAT' ? 'Revoke seat' : LABEL[s],
                           danger: s === 'MISSING',
-                          onSelect: () => (NOTE_REQUIRED.includes(s) ? setLine({ l, status: s }) : patch.mutate({ id: l.id, status: s })),
+                          onSelect: () => {
+                            if (NOTE_REQUIRED.includes(s)) setLine({ l, status: s });
+                            // A returned asset may hold data: IT records how it was wiped before it can go back to stock (BR-216).
+                            else if (l.kind === 'ASSET' && s === 'RETURNED') setWipe({ l, method: 'CLEAR' });
+                            else patch.mutate({ id: l.id, status: s });
+                          },
                         }))}
                       />
                     )}
@@ -293,11 +301,41 @@ export default function ClearancePage() {
           )}
         </div>
       </div>
+      <Dialog
+        open={wipe !== null}
+        onOpenChange={(o) => !o && setWipe(null)}
+        title={wipe ? `Mark returned: ${wipe.l.label}` : ''}
+        description="Laptops, Macs, PCs, phones and drives must be wiped before they go back to stock. Pick how it was wiped, or Not applicable for an item that holds no data."
+        footer={
+          <>
+            <Button onClick={() => setWipe(null)}>Cancel</Button>
+            <Button variant="primary" loading={patch.isPending} onClick={() => wipe && patch.mutate({ id: wipe.l.id, status: 'RETURNED', dataWipeMethod: wipe.method })}>
+              Mark returned
+            </Button>
+          </>
+        }
+      >
+        <Select
+          aria-label="Data wipe"
+          value={wipe?.method ?? 'CLEAR'}
+          onValueChange={(v) => wipe && setWipe({ ...wipe, method: v ?? 'CLEAR' })}
+          options={[
+            { value: 'CLEAR', label: 'Cleared and re-imaged' },
+            { value: 'PURGE', label: 'Purged' },
+            { value: 'DESTROY', label: 'Destroyed' },
+            { value: 'NOT_APPLICABLE', label: 'Not applicable' },
+          ]}
+        />
+      </Dialog>
       <ReasonDialog
         open={line !== null}
         onOpenChange={(o) => !o && setLine(null)}
         title={line ? `${LABEL[line.status]}: ${line.l.label}` : ''}
-        description={line?.status === 'MISSING' ? 'The line stays open until HR has reviewed the loss. The asset is flagged for loss review.' : 'Your note is saved on the line and the audit row.'}
+        description={
+          line?.status === 'MISSING'
+            ? 'The line stays open until HR has reviewed the loss. The asset is flagged for loss review and a write-off is sent for approval to the line manager and then the Finance head.'
+            : 'Your note is saved on the line and the audit row.'
+        }
         confirmLabel={line ? LABEL[line.status] : 'Confirm'}
         reasonLabel="Note"
         loading={patch.isPending}

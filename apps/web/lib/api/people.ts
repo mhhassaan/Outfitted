@@ -340,7 +340,7 @@ export const eventsApi = {
   clearance: (id: string) => api.get<ClearanceDetail>(`/employee-events/${id}/clearance`),
   signoff: (id: string, body: { side: 'IT' | 'ADMIN'; note?: string }) => api.post<EmployeeEvent>(`/employee-events/${id}/signoff`, body),
   clear: (id: string) => api.post<EmployeeEvent>(`/employee-events/${id}/clear`),
-  patchLine: (lineId: string, body: { status: string; note?: string }) => api.patch<unknown>(`/clearance-lines/${lineId}`, body),
+  patchLine: (lineId: string, body: { status: string; note?: string; dataWipeMethod?: string }) => api.patch<unknown>(`/clearance-lines/${lineId}`, body),
   clearances: (query: QueryParams) => api.get<Page<ClearanceRow>>('/clearances', query),
 };
 
