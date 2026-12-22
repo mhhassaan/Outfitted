@@ -277,6 +277,18 @@ export class RequestsService {
     return { requesterId, beneficiaryId: body.beneficiaryId ?? requesterId };
   }
 
+  /**
+   * FR-ASG-043: a TRANSFER request names a receiving person or a receiving location, not both. Other kinds name no location.
+   * A person target is `beneficiaryId` (it defaults to the requester, which is no real target).
+   */
+  private async assertTransferTarget(kind: string, requesterId: string, o: { beneficiaryId?: string | null; toLocationId?: string | null }): Promise<void> {
+    if (!o.toLocationId) return;
+    if (kind !== 'TRANSFER') throw ApiError.validation([{ field: 'toLocationId', message: 'only a transfer request names a receiving location' }]);
+    if (o.beneficiaryId && o.beneficiaryId !== requesterId) throw ApiError.validation([{ field: 'toLocationId', message: 'name a receiving person or a receiving location, not both' }]);
+    const loc = await this.db.location.findUnique({ where: { id: o.toLocationId }, select: { archivedAt: true } });
+    if (!loc || loc.archivedAt) throw ApiError.validation([{ field: 'toLocationId', message: 'location not found or archived' }]);
+  }
+
   private async assertUrgent(urgent: boolean | undefined, urgentReason: string | null | undefined, allowUrgent: boolean): Promise<void> {
     if (!urgent) return;
     if (!allowUrgent) throw ApiError.businessRule('URGENT_NOT_ALLOWED', 'This request type cannot be raised as urgent');
@@ -292,6 +304,7 @@ export class RequestsService {
     if (type.approvalSubject !== 'REQUEST') throw ApiError.validation([{ field: 'requestTypeId', message: 'this type is not a request type' }]);
     await this.assertUrgent(body.urgent, body.urgentReason, type.allowUrgent);
     const who = await this.resolveRequester(body, principal);
+    await this.assertTransferTarget(type.kind, who.requesterId, { beneficiaryId: body.beneficiaryId, toLocationId: body.toLocationId });
     const lines = await this.prepareLines(type.kind, body.lines, who.requesterId);
     const id = await this.prisma.runInTx(async () => {
       const created = await this.db.request.create({
@@ -301,6 +314,7 @@ export class RequestsService {
           status: 'DRAFT',
           requesterId: who.requesterId,
           beneficiaryId: who.beneficiaryId,
+          toLocationId: body.toLocationId ?? null,
           createdById: principal.userId,
           reason: body.reason.trim(),
           urgent: body.urgent ?? false,
@@ -348,6 +362,12 @@ export class RequestsService {
         if (!u || u.status === 'INACTIVE') throw ApiError.validation([{ field: 'beneficiaryId', message: 'the user was not found or is inactive' }]);
         data.beneficiaryId = b;
       }
+      if (body.toLocationId !== undefined || body.beneficiaryId !== undefined) {
+        const toLocationId = body.toLocationId === undefined ? row.toLocationId : body.toLocationId;
+        const beneficiaryId = body.beneficiaryId === undefined ? row.beneficiaryId : body.beneficiaryId;
+        await this.assertTransferTarget(row.kind, row.requesterId, { beneficiaryId, toLocationId });
+        if (body.toLocationId !== undefined) data.toLocationId = body.toLocationId;
+      }
       if (body.lines) {
         const lines = await this.prepareLines(row.kind, body.lines, row.requesterId);
         await this.db.requestLine.deleteMany({ where: { requestId: id } });
@@ -385,6 +405,9 @@ export class RequestsService {
     if (row.status !== 'DRAFT') throw new ApiError('INVALID_TRANSITION', `Only a DRAFT request can be submitted (it is ${row.status})`, { from: row.status, to: 'SUBMITTED', allowed: ['DRAFT'] });
     if (row.requestLinesByRequest.length === 0) throw ApiError.validation([{ field: 'lines', message: 'a request needs at least one line' }]);
     assertFormComplete(row.requestType.formSchema, row.formData);
+    if (row.kind === 'TRANSFER' && !row.toLocationId && (!row.beneficiaryId || row.beneficiaryId === row.requesterId)) {
+      throw ApiError.validation([{ field: 'beneficiaryId', message: 'a transfer request needs a receiving person or a receiving location' }]);
+    }
     const value = requestValue(row.requestLinesByRequest.map((l) => ({ quantity: Number(l.quantity), unitCost: l.estimatedUnitCost.toFixed(2) })));
     const moved = await this.db.request.updateMany({ where: { id, status: 'DRAFT' }, data: { status: 'SUBMITTED', submittedAt: now, estimatedValue: value, version: { increment: 1 } } });
     if (moved.count !== 1) throw ApiError.conflict('The request changed while it was being submitted');

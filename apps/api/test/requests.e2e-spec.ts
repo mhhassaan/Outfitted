@@ -138,6 +138,38 @@ describe('requests: draft, submit, approve, fulfil, complete (integration)', () 
     expect(cancelled.body.lines[0]).toMatchObject({ reserved: false, asset: null });
   });
 
+  it('a transfer request can name a receiving location, and fulfilment moves the asset there (FR-ASG-043)', async () => {
+    const room = await owner.location.create({ data: { type: 'ROOM', name: 'Transfer Room', path: `/transfer-room-${Date.now()}`, floorNumber: 1 } });
+    const asset = await newAsset(w.cat.monitor.id);
+    expect((await w.it.c.post(`/assets/${asset.id}/assign`, { userId: w.emp.user.id, conditionOut: 'GOOD' })).status).toBe(201);
+    const body = { requestTypeId: w.types.TRANSFER, reason: 'The monitor goes to the meeting room', lines: [{ assetId: asset.id, quantity: 1 }] };
+
+    // one target only, and a real location
+    const both = await w.emp.c.post('/requests', { ...body, toLocationId: room.id, beneficiaryId: w.lead.user.id });
+    expect(both.status).toBe(400);
+    expect(both.body.details.fields[0].field).toBe('toLocationId');
+    expect((await w.emp.c.post('/requests', { ...body, toLocationId: '00000000-0000-4000-8000-000000000001' })).status).toBe(400);
+    const wrongKind = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'A monitor for the new hire', lines: [line(w.cat.monitor.id)], toLocationId: room.id });
+    expect(wrongKind.status).toBe(400);
+    // a transfer with no target cannot be submitted
+    const noTarget = await w.emp.c.post('/requests', body);
+    expect(noTarget.status).toBe(201);
+    expect((await w.emp.c.post(`/requests/${noTarget.body.id}/submit`)).status).toBe(400);
+    expect((await w.emp.c.post(`/requests/${noTarget.body.id}/cancel`, {})).status).toBe(200);
+
+    const created = await w.emp.c.post('/requests', { ...body, toLocationId: room.id, submit: true });
+    expect(created.status).toBe(201);
+    expect(created.body.toLocation).toMatchObject({ id: room.id, name: 'Transfer Room' });
+    expect((await w.lead.c.post(`/approvals/${created.body.approvals[0].id}/approve`, { comment: 'Fine' })).status).toBe(200);
+    const done = await w.it.c.post(`/requests/${created.body.id}/fulfil`, { lines: [{ lineId: created.body.lines[0].id }] });
+    expect(done.status).toBe(200);
+    expect(done.body.status).toBe('COMPLETED');
+    const open = await owner.assignment.findMany({ where: { assetId: asset.id, returnedAt: null } });
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ locationId: room.id, userId: null });
+    expect((await owner.assignment.findFirstOrThrow({ where: { assetId: asset.id, userId: w.emp.user.id } })).returnedAt).not.toBeNull();
+  });
+
   it('refuses a double approve with 409 and keeps the first decision', async () => {
     const created = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'Headset for calls with the vendor', lines: [line(w.cat.headset.id)], submit: true });
     expect(created.status).toBe(201);
