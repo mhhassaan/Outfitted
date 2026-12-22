@@ -3,6 +3,8 @@ export type SeedMode = 'none' | 'small' | 'full';
 export interface SeedOptions {
   nodeEnv: 'development' | 'test' | 'production' | 'demo';
   mode: SeedMode;
+  /** True when SEED_MODE was set by the caller. When false, the runner may follow the mode of an earlier partial run. */
+  modeExplicit?: boolean;
   /** True when the shared demo password is set on the demo and generated users. */
   demoPasswords: boolean;
 }
@@ -28,7 +30,7 @@ export function resolveSeedOptions(env: NodeJS.ProcessEnv = process.env): SeedOp
   if (nodeEnv === 'production' && mode !== 'none') {
     throw new SeedConfigError(`Refusing SEED_MODE=${mode} in production: demo users and the shared demo password are never created there (use SEED_MODE=none)`);
   }
-  return { nodeEnv, mode, demoPasswords: mode !== 'none' && nodeEnv !== 'production' };
+  return { nodeEnv, mode, modeExplicit: !!raw, demoPasswords: mode !== 'none' && nodeEnv !== 'production' };
 }
 
 /** Last line of defence: no demo password is ever hashed into a production database. */

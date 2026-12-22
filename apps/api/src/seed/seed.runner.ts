@@ -13,7 +13,7 @@ import { SeedDisposalsService } from './seed-disposals.service';
 import { SeedMasterService, LocationRefs } from './seed-master.service';
 import { SeedPeopleEventsService } from './seed-people-events.service';
 import { SeedPurchasesService } from './seed-purchases.service';
-import { headKeyOf, planUsers } from './seed-people';
+import { headKeyOf, planFits, planUsers } from './seed-people';
 import { SeedLoansService } from './seed-loans.service';
 import { SeedRequestsService } from './seed-requests.service';
 import { SeedRecorder } from './seed-recorder.service';
@@ -22,7 +22,7 @@ import { SeedLicensesService } from './seed-licenses.service';
 import { SeedMaintenanceService } from './seed-maintenance.service';
 import { SeedUsersService } from './seed-users.service';
 import { DEMO_PASSWORD, DEPARTMENTS, KITS } from './seed.data';
-import { SeedOptions, resolveSeedOptions } from './seed.options';
+import { SeedConfigError, SeedMode, SeedOptions, resolveSeedOptions } from './seed.options';
 
 export interface SeedReport {
   runId: string;
@@ -68,13 +68,38 @@ export class SeedRunner {
     private readonly verifier: AuditVerifier,
   ) {}
 
-  async run(options: SeedOptions = resolveSeedOptions(process.env), log: (line: string) => void = console.log): Promise<SeedReport> {
+  /**
+   * A re-run must use the mode of the first run: the modes plan different people (employee code E0021 is another
+   * person in `small` and in `full`). When SEED_MODE is not set, follow the mode of the earlier run. When it is set
+   * and does not fit, stop before any write and say what to do.
+   */
+  private async settleMode(options: SeedOptions, log: (line: string) => void): Promise<SeedOptions> {
+    if (options.mode === 'none') return options;
+    const existing = await this.prisma.client.user.findMany({ select: { email: true, employeeCode: true } });
+    if (existing.length === 0) return options;
+    const fits = (mode: SeedMode) => planFits(planUsers(mode, this.clock.now()), existing);
+    if (fits(options.mode)) return options;
+    const other = (['small', 'full'] as const).find((m) => m !== options.mode && fits(m));
+    if (!other) {
+      throw new SeedConfigError('The users in this database do not match any seed plan. Run "npm run db:reset" (development only) and seed again.');
+    }
+    if (options.modeExplicit) {
+      throw new SeedConfigError(
+        `This database was seeded with SEED_MODE=${other}, but SEED_MODE=${options.mode} is set. Use SEED_MODE=${other} to continue, or run "npm run db:reset" (development only) to start again.`,
+      );
+    }
+    log(`seed: this database was seeded with SEED_MODE=${other}, so the re-run continues in that mode (set SEED_MODE to choose it yourself)`);
+    return { ...options, mode: other };
+  }
+
+  async run(requested: SeedOptions = resolveSeedOptions(process.env), log: (line: string) => void = console.log): Promise<SeedReport> {
     const runId = randomUUID().replace(/-/g, '').slice(0, 12);
     const requestId = `seed-${runId}`;
     this.rec.tally.clear();
     return this.cls.run(async () => {
       this.ctx.setActor({ type: 'IMPORT', id: null, name: 'seed', jobName: 'seed' });
       this.ctx.setMeta({ requestId });
+      const options = await this.settleMode(requested, log);
       const { mode } = options;
       log(`seed: run ${runId}, NODE_ENV=${options.nodeEnv}, SEED_MODE=${mode}`);
       if (options.demoPasswords) log(`seed: NOTICE demo accounts use the shared password "${DEMO_PASSWORD}" (development, test and demo only)`);
@@ -210,6 +235,7 @@ export class SeedRunner {
     log('seed: preparing the asset register and stock ledger');
     await this.master.seedStockLocations(loc, ids.store);
     await this.assetSeed.run({ mode: options.mode, models: cat.models, vendors: cat.vendors, loc, users: ids }, log);
+    log('seed: preparing the stock history (90 days of receipts and issues)');
     await this.stockSeed.run({ models: cat.models, users: ids }, log);
     // A joiner, a leaver in notice and a mover, through the people services.
     log('seed: preparing people events and employee requests');
@@ -223,6 +249,7 @@ export class SeedRunner {
     await this.maintenanceSeed.run({ models: cat.models, users: ids }, log);
     // Pool loans, a reservation queue, an overdue loan and one flagged for loss review (Phase 4).
     await this.loanSeed.run({ mode: options.mode, users: ids }, log);
+    log('seed: preparing purchases and disposals');
     await this.purchaseSeed.run(
       {
         mode: options.mode,
