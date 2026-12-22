@@ -11,7 +11,7 @@ import { ClockService } from '../common/clock.service';
 import { Perm, Principal } from '../common/permissions';
 import type { AuditActor } from '../common/request-context.service';
 import { APP_CONFIG, AppConfig } from '../config';
-import { Db, LOCK_TIMEOUT_MS, TX_KEY, txLimits } from '../prisma/prisma.service';
+import { Db, isTransientDbError, LOCK_TIMEOUT_MS, TX_KEY, txLimits } from '../prisma/prisma.service';
 import { resolveSeedOptions, SeedOptions } from '../seed/seed.options';
 import { SeedRunner } from '../seed/seed.runner';
 import { isDemoResetEnabled, sameResetDatabase } from './demo-reset.config';
@@ -40,14 +40,21 @@ export class DemoResetService {
 
   async resetFromCli(log: (line: string) => void) {
     if (this.config.isProduction || !this.config.enableDbReset) throw new ApiError('ENV_NOT_ALLOWED', 'Database reset is disabled in this environment');
-    return (await this.runReset(this.seedOptions(), true, undefined, log)).report;
+    return (await this.runReset(this.seedOptions(), true, undefined, log, false)).report;
   }
 
   private seedOptions(): SeedOptions {
     return resolveSeedOptions({ ...process.env, NODE_ENV: this.config.nodeEnv });
   }
 
-  private async runReset(options: SeedOptions, redate: boolean, principal?: Principal, log: (line: string) => void = () => undefined) {
+  /**
+   * `atomic` true (the web reset): the reset and the seed are one transaction, so a failure leaves the old data.
+   * `atomic` false (the command line reset): the reset and its audit row are one short transaction. The seed then
+   * runs after it in many small transactions, as `npm run db:seed` does. One transaction cannot hold a seed that
+   * runs for more than 10 minutes on a far database (Prisma P2028, "Transaction not found"). If the seed stops,
+   * run `npm run db:seed` to continue.
+   */
+  private async runReset(options: SeedOptions, redate: boolean, principal?: Principal, log: (line: string) => void = () => undefined, atomic = true) {
     const ownerUrl = this.config.databaseOwnerUrl;
     if (!ownerUrl || !sameResetDatabase(this.config.databaseUrl, ownerUrl)) {
       throw new ApiError('ENV_NOT_ALLOWED', 'The database owner connection must target the application database');
@@ -76,6 +83,7 @@ export class DemoResetService {
               actor,
               after: { requestedById: principal?.userId, seededAt: seededAt.toISOString(), redated: redate, mode: options.mode },
             });
+            if (!atomic) return { report: null, seededAt };
             const report = await this.clock.runAt(seededAt, () => this.seed.run(options, log));
             if (!report.ok) throw new ApiError('AUDIT_CHAIN_BROKEN', 'Reset rolled back because the seeded audit chain did not verify');
             return { report, seededAt };
@@ -83,10 +91,31 @@ export class DemoResetService {
         },
         { ...limits, timeout: Math.max(limits.timeout, RESET_TIMEOUT_MS) },
       );
+      if (!result.report) {
+        const report = await this.seedAfterReset(options, result.seededAt, log);
+        this.permissions.invalidate('all');
+        return { report, seededAt: result.seededAt };
+      }
       this.permissions.invalidate('all');
-      return result;
+      return { report: result.report, seededAt: result.seededAt };
     } finally {
       await owner.$disconnect();
+    }
+  }
+
+  /** The seed after a command line reset. A lost connection runs the seed again; it skips what exists. */
+  private async seedAfterReset(options: SeedOptions, seededAt: Date, log: (line: string) => void) {
+    const runs = 4;
+    for (let n = 1; ; n++) {
+      try {
+        const report = await this.clock.runAt(seededAt, () => this.seed.run(options, log));
+        if (!report.ok) throw new ApiError('AUDIT_CHAIN_BROKEN', 'The seeded audit chain did not verify');
+        return report;
+      } catch (e) {
+        if (n >= runs || !isTransientDbError(e)) throw e;
+        log(`seed: the database connection was lost; starting again in 5 s (run ${n + 1} of ${runs}), done work is skipped`);
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+      }
     }
   }
 
