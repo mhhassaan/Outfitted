@@ -1,6 +1,15 @@
 import { ApiError } from './errors';
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1').replace(/\/+$/, '');
+/** The API serves every route under this prefix. */
+export const API_PREFIX = '/api/v1';
+
+/** Removes trailing slashes. If the address has no path (only host and port), adds the API prefix. */
+export function normalizeApiUrl(raw: string | undefined): string {
+  const url = (raw?.trim() || `http://localhost:3001${API_PREFIX}`).replace(/\/+$/, '');
+  return /^https?:\/\/[^/]+$/i.test(url) ? `${url}${API_PREFIX}` : url;
+}
+
+export const API_URL = normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export type QueryValue = string | number | boolean | null | undefined | (string | number)[];
 export type QueryParams = Record<string, QueryValue>;
