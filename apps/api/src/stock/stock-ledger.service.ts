@@ -37,6 +37,7 @@ export interface MoveInput {
   stockCountLineId?: string | null;
   stockAdjustmentId?: string | null;
   requestId?: string | null;
+  vendorId?: string | null;
   approvalId?: string | null;
   performedById?: string;
   recipientUserId?: string | null;
@@ -214,6 +215,7 @@ export class StockLedgerService {
           stockCountLineId: input.stockCountLineId ?? null,
           stockAdjustmentId: input.stockAdjustmentId ?? null,
           requestId: input.requestId ?? null,
+          vendorId: input.vendorId ?? null,
           approvalId: input.approvalId ?? null,
           performedById: this.actorId(input.performedById),
           recipientUserId: input.recipientUserId ?? null,

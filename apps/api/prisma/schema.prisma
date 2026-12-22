@@ -1033,6 +1033,7 @@ model Vendor {
   purchaseQuotesByVendor       PurchaseQuote[]       @relation("PurchaseQuote_vendor")
   purchaseOrdersByVendor       PurchaseOrder[]       @relation("PurchaseOrder_vendor")
   vendorReturnsByVendor        VendorReturn[]        @relation("VendorReturn_vendor")
+  stockMovementsByVendor       StockMovement[]       @relation("StockMovement_vendor")
 
   @@map("vendors")
 }
@@ -1455,6 +1456,7 @@ model StockMovement {
   stockCountLineId                   String?           @db.Uuid @map("stock_count_line_id")
   stockAdjustmentId                  String?           @db.Uuid @map("stock_adjustment_id")
   requestId                          String?           @db.Uuid @map("request_id")
+  vendorId                           String?           @db.Uuid @map("vendor_id")
   approvalId                         String?           @db.Uuid @map("approval_id")
   performedById                      String            @db.Uuid @map("performed_by_id")
   recipientUserId                    String?           @db.Uuid @map("recipient_user_id")
@@ -1471,6 +1473,7 @@ model StockMovement {
   stockCountLine                     StockCountLine?   @relation("StockMovement_stockCountLine", fields: [stockCountLineId], references: [id], onDelete: Restrict)
   stockAdjustment                    StockAdjustment?  @relation("StockMovement_stockAdjustment", fields: [stockAdjustmentId], references: [id], onDelete: Restrict)
   request                            Request?          @relation("StockMovement_request", fields: [requestId], references: [id], onDelete: Restrict)
+  vendor                             Vendor?           @relation("StockMovement_vendor", fields: [vendorId], references: [id], onDelete: Restrict)
   approval                           Approval?         @relation("StockMovement_approval", fields: [approvalId], references: [id], onDelete: Restrict)
   performedBy                        User              @relation("StockMovement_performedBy", fields: [performedById], references: [id], onDelete: Restrict)
   recipientUser                      User?             @relation("StockMovement_recipientUser", fields: [recipientUserId], references: [id], onDelete: Restrict)
@@ -1489,6 +1492,7 @@ model StockMovement {
   @@index([stockAdjustmentId], map: "ix_stock_movements_stock_adjustment_id")
   @@index([stockCountLineId], map: "ix_stock_movements_stock_count_line_id")
   @@index([stockLocationId], map: "ix_stock_movements_stock_location_id")
+  @@index([vendorId], map: "ix_stock_movements_vendor_id")
   @@map("stock_movements")
 }
 

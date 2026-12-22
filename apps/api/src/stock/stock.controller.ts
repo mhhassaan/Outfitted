@@ -14,6 +14,7 @@ import { StockCountsService } from './stock-counts.service';
 import { StockIssueService } from './stock-issue.service';
 import { StockLocationsService } from './stock-locations.service';
 import { MOVEMENT_CSV_COLUMNS, StockQueryService } from './stock-query.service';
+import { PURCHASE_RECEIVE } from '../purchases/purchase-access.service';
 import { StockPerm } from './stock-permissions';
 import {
   BulkIssueBody,
@@ -125,7 +126,7 @@ export class StockController {
   // ---- ledger writes -------------------------------------------------------------------------------------------------
 
   @Post('receive')
-  @RequirePermission(StockPerm.ISSUE)
+  @RequirePermission(PURCHASE_RECEIVE)
   @Audited(AuditAction.STOCK_RECEIVE)
   @ApiOperation({ summary: 'Receive stock into a location; PACK quantities are multiplied by the pack size and the cost per piece is the pack cost divided by it' })
   @ApiCreatedResponse({ description: 'RECEIVE movements' })
