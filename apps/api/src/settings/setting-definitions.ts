@@ -82,6 +82,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   d('asset.threshold', 'money', 'assets', 10000, 'Value above which an item is an asset, or it has a serial (BR-109). PKR.', { public: true, categoryOverride: true }),
   d('approval.reminderDays', 'number', 'approvals', 2, 'Working days before the first approval reminder (BR-011).', { schema: nonNegInt }),
   d('approval.escalationDays', 'number', 'approvals', 4, 'Working days before escalation (BR-012).', { schema: posInt }),
+  d('ntf.showBanner', 'boolean', 'approvals', true, 'Show approvers a banner on every page while they hold an approval step older than the escalation threshold (FR-NTF-022).'),
   d('approval.rejectMinChars', 'number', 'approvals', 10, 'Minimum length of a rejection reason (BR-016).', { schema: z.number().int().min(10).max(1000) }),
   d('delegation.maxDays', 'number', 'approvals', 90, 'Longest delegation window in days.', { schema: posInt }),
   d('urgent.maxValue', 'money', 'approvals', 50000, 'Urgent requests under this value may be fulfilled before approval (BR-025). PKR.'),

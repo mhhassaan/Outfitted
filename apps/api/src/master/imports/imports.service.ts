@@ -233,6 +233,7 @@ export class ImportsService {
       const failed = await this.prisma.runInTx(() =>
         this.saveBatch({ entity, dryRun: false, status: 'FAILED', fileName: a.fileName, fileHash: a.fileHash, totalRows: a.totalRows, plan, errors, sourceBatchId: dry.id, p }),
       );
+      await this.notifyFinished(p.userId, entity, failed.id, 0, 0, failed.rejected);
       throw new ApiError('IMPORT_HAS_ERRORS', 'The file has errors; nothing was imported', { errorRows: failed.rejected, batchId: failed.id });
     }
     await importer.prepare?.(plan);
@@ -278,6 +279,7 @@ export class ImportsService {
             entityId: b.id,
             after: { entity, fileName: a.fileName, fileHash: a.fileHash, totalRows: a.totalRows, created: result.created, updated: result.updated, sourceBatchId: dry.id },
           });
+          await this.notifyFinished(p.userId, entity, b.id, result.created, result.updated, 0);
           return applied;
         },
         { timeoutMs: 600_000 },
@@ -287,6 +289,25 @@ export class ImportsService {
       if (credKey) await this.storage.takeTemp(credKey);
       throw e;
     }
+  }
+
+  /** IMPORT_FINISHED (SRS 5.3): the person who ran the import hears about the outcome; one row per batch. */
+  private async notifyFinished(userId: string, entity: string, batchId: string, created: number, updated: number, rejected: number): Promise<void> {
+    await this.prisma.client.notification.createMany({
+      data: [
+        {
+          userId,
+          type: 'IMPORT_FINISHED',
+          title: rejected ? 'Import failed' : 'Import finished',
+          message: `Import ${entity}: ${created} created, ${updated} updated, ${rejected} rejected.`.slice(0, 500),
+          dedupeKey: `IMPORT_FINISHED:${batchId}`,
+          link: '/settings/imports',
+          entityType: 'import_batch',
+          entityId: batchId,
+        },
+      ],
+      skipDuplicates: true,
+    });
   }
 
   // ---- reads ------------------------------------------------------------------------------------------------------

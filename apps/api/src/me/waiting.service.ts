@@ -40,7 +40,16 @@ export class WaitingService {
     for (const source of this.sources) out[source.key] = (await source.collect(ctx)).sort(byAge);
     const counts = Object.fromEntries(WAITING_KEYS.map((k) => [k, out[k].length])) as Record<WaitingKey, number>;
     const all = WAITING_KEYS.flatMap((k) => out[k]);
-    return { ...out, counts, total: all.length, overdueCount: all.filter((i) => i.overdue).length, escalationDays: ctx.escalationDays };
+    const showBanner = (await this.settings.get<boolean>('ntf.showBanner')) !== false;
+    return {
+      ...out,
+      counts,
+      total: all.length,
+      overdueCount: all.filter((i) => i.overdue).length,
+      escalationDays: ctx.escalationDays,
+      overdueApprovals: out.approvals.filter((i) => i.overdue).length,
+      showBanner,
+    };
   }
 
   private async context(): Promise<Omit<WaitingContext, 'principal'>> {

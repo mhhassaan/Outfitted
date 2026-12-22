@@ -182,6 +182,7 @@ export class DisposalsService {
         })),
       );
     }
+    await this.flagRepeatLoss(row, holderId, asset);
     await this.life.audit.record({
       action: 'writeoff.request',
       entityType: 'disposal',
@@ -200,6 +201,27 @@ export class DisposalsService {
       },
     });
     return row;
+  }
+
+  /** LOSS_REVIEW_HR (SRS 5.3): the second loss of one holder within 12 months asks HR for a review. */
+  private async flagRepeatLoss(row: Disposal, holderId: string | null, asset: AssetRow): Promise<void> {
+    if (!holderId) return;
+    const since = new Date(this.clock.now().getTime() - 365 * 86_400_000);
+    const n = await this.db.disposal.count({ where: { method: 'WRITE_OFF', lossHolderId: holderId, createdAt: { gte: since }, status: { not: 'REJECTED' } } });
+    if (n < 2) return;
+    const holder = await this.db.user.findUnique({ where: { id: holderId }, select: { name: true } });
+    await this.notifier.notify(
+      (await this.notifier.holdersOf(['HR'])).map((userId) => ({
+        userId,
+        type: 'LOSS_REVIEW_HR',
+        key: `LOSS_REVIEW:${holderId}:${asset.id}`,
+        title: 'Loss review needed',
+        message: `${holder?.name ?? 'An employee'} has ${n} losses in 12 months. HR review needed.`,
+        link: `/disposals/${row.id}`,
+        entityType: 'disposal',
+        entityId: row.id,
+      })),
+    );
   }
 
   private async applyLoss(asset: AssetRow, row: Disposal, reason: string, actorId: string): Promise<AssetRow> {

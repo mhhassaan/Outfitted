@@ -75,6 +75,8 @@ describe('asset and license CSV imports are reachable through the shared import 
       const real = await post(itm, 'assets', good, false);
       expect(real.status).toBe(201);
       expect(real.body).toMatchObject({ dryRun: false, status: 'APPLIED', created: 2, sourceBatchId: dry.body.id });
+      const note = await owner.notification.findFirst({ where: { userId: itm.user.id, type: 'IMPORT_FINISHED', entityId: real.body.id } });
+      expect(note?.message).toBe('Import assets: 2 created, 0 updated, 0 rejected.');
       const rows = await owner.asset.findMany({ where: { serial: { startsWith: 'IMP-A' } }, orderBy: { serial: 'asc' } });
       expect(rows).toHaveLength(2);
       expect(rows[0].tag).toMatch(/^OFT-IML-/);
