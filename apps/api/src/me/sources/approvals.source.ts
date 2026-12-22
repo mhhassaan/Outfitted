@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ApprovalSubjectRegistry } from '../../approvals/approval-subject';
+import { mapLimit } from '../../common/map-limit';
 import { PrismaService } from '../../prisma/prisma.service';
 import { waitingItem } from '../waiting-rules';
 import { SOURCE_LIMIT, WaitingContext, WaitingItem, WaitingSource } from '../waiting.types';
@@ -45,10 +46,12 @@ export class ApprovalsWaitingSource implements WaitingSource {
           OR (a.approver_type = 'ROLE' AND a.rule_id IN (SELECT s.rule_id FROM approval_rule_steps s JOIN user_roles ur ON ur.role_id = s.role_id WHERE s.approver_type = 'ROLE' AND ur.user_id = ${me}::uuid)))
       ORDER BY a.activated_at ASC, a.id ASC
       LIMIT ${SOURCE_LIMIT * 2}`);
-    const items: WaitingItem[] = [];
-    for (const r of rows) {
+    const loaded = await mapLimit(rows, 6, async (r) => {
       const handler = this.registry.find(r.subject_type as never);
-      const info = handler ? await handler.load(r.subject_id) : null;
+      return { r, info: handler ? await handler.load(r.subject_id) : null };
+    });
+    const items: WaitingItem[] = [];
+    for (const { r, info } of loaded) {
       if (info?.requesterId === me) continue;
       const escalated = r.status === 'ESCALATED';
       const number = info?.number != null ? ` ${info.number}` : '';
