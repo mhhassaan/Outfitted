@@ -94,6 +94,9 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   d('loan.overdueLadder', 'json', 'loans', [1, 3, 7, 14], 'Overdue working days that trigger borrower, manager, Admin and lost-review actions (BR-037 to BR-040).', {
     schema: z.array(posInt).length(4),
   }),
+  d('kit.default', 'string', 'employees', '', 'Id of the kit used when a joiner has no department or role kit (FR-CFG-021). Leave empty for none.', {
+    schema: z.union([z.literal(''), z.string().uuid()]),
+  }),
   d('loan.holdWorkingDays', 'number', 'loans', 2, 'Days a returned pool asset is held for the first person in the queue (BR-033).', { schema: nonNegInt }),
   d('loan.maxActivePerUser', 'number', 'loans', 1, 'Active loans one person may hold (BR-035).', { schema: posInt }),
   d('loan.ackReminderDays', 'number', 'loans', 2, 'Working days before a handover acknowledgement reminder (BR-044, BR-048).', { schema: posInt }),

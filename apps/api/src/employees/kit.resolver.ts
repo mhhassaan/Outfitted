@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { EmploymentType } from '@prisma/client';
 import { ApiError } from '../common/api-error';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import type { KitRequestLine } from './requests.adapter';
 
 export interface KitLine {
@@ -23,21 +24,55 @@ export interface ResolvedKit {
 const lineKey = (l: Pick<KitLine, 'itemModelId' | 'softwareLicenseId'>) => (l.itemModelId ? `m:${l.itemModelId}` : `s:${l.softwareLicenseId}`);
 
 /**
- * Kit resolution for joiners and movers (FR-CFG-021): the kit named by HR, else the default kit of the department.
+ * Kit resolution for joiners and movers (FR-CFG-021): the kit named by HR, else the most specific linked kit
+ * (department and role, then department, then role), then the default kit of the department, then the kit named in
+ * the setting `kit.default`. Archived kits and kits that exclude the employment type are skipped on that search.
  * A kit inherits the items of its base kit (an item of the kit replaces the same item of the base). Kits that
  * do not list the employment type give no kit (non-employees get no permanent kit by default).
  */
 @Injectable()
 export class KitResolver {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
 
-  async resolve(o: { kitId?: string | null; departmentId?: string | null; employmentType: EmploymentType }): Promise<ResolvedKit> {
+  /** Picks the kit id for a person when HR did not name one (FR-CFG-021). */
+  async pick(o: { departmentId?: string | null; userId?: string | null; employmentType: EmploymentType }): Promise<string | null> {
     const db = this.prisma.client;
-    let kitId = o.kitId ?? null;
-    if (!kitId && o.departmentId) {
-      const d = await db.department.findUnique({ where: { id: o.departmentId }, select: { defaultKitId: true } });
-      kitId = d?.defaultKitId ?? null;
+    const roleIds = o.userId ? (await db.userRole.findMany({ where: { userId: o.userId }, select: { roleId: true } })).map((r) => r.roleId) : [];
+    const usable = { archivedAt: null, employmentTypes: { has: o.employmentType } };
+    const first = (where: object) => db.kit.findFirst({ where: { ...usable, ...where }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } });
+    if (o.departmentId && roleIds.length) {
+      const k = await first({ departmentId: o.departmentId, roleId: { in: roleIds } });
+      if (k) return k.id;
     }
+    if (o.departmentId) {
+      const k = await first({ departmentId: o.departmentId, roleId: null });
+      if (k) return k.id;
+    }
+    if (roleIds.length) {
+      const k = await first({ departmentId: null, roleId: { in: roleIds } });
+      if (k) return k.id;
+    }
+    if (o.departmentId) {
+      const d = await db.department.findUnique({ where: { id: o.departmentId }, select: { defaultKitId: true } });
+      if (d?.defaultKitId) {
+        const k = await first({ id: d.defaultKitId });
+        if (k) return k.id;
+      }
+    }
+    const fallback = await this.settings.get<string | null>('kit.default');
+    if (fallback) {
+      const k = await first({ id: fallback });
+      if (k) return k.id;
+    }
+    return null;
+  }
+
+  async resolve(o: { kitId?: string | null; departmentId?: string | null; userId?: string | null; employmentType: EmploymentType }): Promise<ResolvedKit> {
+    const db = this.prisma.client;
+    const kitId = o.kitId || (await this.pick(o));
     if (!kitId) return { kitId: null, kitName: null, preApproved: true, lines: [] };
     const kit = await db.kit.findUnique({ where: { id: kitId } });
     if (!kit) throw ApiError.validation([{ field: 'kitId', message: 'kit does not exist' }]);
