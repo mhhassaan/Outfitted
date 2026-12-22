@@ -6,6 +6,8 @@ import { CurrentPrincipal } from '../auth/current-principal.decorator';
 import { ApiErrorResponses } from '../common/api-docs';
 import { Authenticated, Principal, RequirePermission } from '../common/permissions';
 import { parseIfMatch } from '../assets/assets.controller';
+import { CreateRequestTypeBody, RequestTypeResponse, UpdateRequestTypeBody } from './request-types.dto';
+import { RequestTypesService } from './request-types.service';
 import { RequestFulfilment } from './request-fulfilment.service';
 import { CancelRequestBody, CommentBody, CreateRequestBody, FulfilBody, LineCostBody, UpdateRequestBody } from './requests.dto';
 import { REPORTS_FINANCE, REQ_CREATE, REQ_FULFIL, REQ_ONBEHALF, REQ_READ, RequestsService } from './requests.service';
@@ -14,7 +16,10 @@ import { REPORTS_FINANCE, REQ_CREATE, REQ_FULFIL, REQ_ONBEHALF, REQ_READ, Reques
 @ApiCookieAuth()
 @Controller('request-types')
 export class RequestTypesController {
-  constructor(private readonly requests: RequestsService) {}
+  constructor(
+    private readonly requests: RequestsService,
+    private readonly types: RequestTypesService,
+  ) {}
 
   @Get()
   @Authenticated()
@@ -25,6 +30,26 @@ export class RequestTypesController {
   @ApiQuery({ name: 'active', required: false })
   list(@Query() raw: Record<string, unknown>) {
     return this.requests.listTypes(raw);
+  }
+
+  @Post()
+  @RequirePermission('settings.manage')
+  @Audited(AuditAction.MASTER_CREATE)
+  @ApiOperation({ summary: 'Create a request type with its extra form fields' })
+  @ApiCreatedResponse({ type: RequestTypeResponse })
+  @ApiErrorResponses(400, 401, 403, 409)
+  create(@Body() body: CreateRequestTypeBody) {
+    return this.types.create(body);
+  }
+
+  @Patch(':id')
+  @RequirePermission('settings.manage')
+  @Audited(AuditAction.MASTER_UPDATE)
+  @ApiOperation({ summary: 'Change a request type; active=false archives it, active=true restores it' })
+  @ApiOkResponse({ type: RequestTypeResponse })
+  @ApiErrorResponses(400, 401, 403, 404, 409)
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateRequestTypeBody) {
+    return this.types.update(id, body);
   }
 }
 
