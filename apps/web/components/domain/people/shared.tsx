@@ -3,9 +3,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
-import { buttonVariants, Combobox, Select, Skeleton, type ComboboxOption } from '@/components/ui';
+import { Combobox, Select, Skeleton, type ComboboxOption } from '@/components/ui';
 import { notify } from '@/components/ui/toaster';
-import type { VariantProps } from 'class-variance-authority';
 import { api, download, type QueryParams } from '@/lib/api/client';
 import { lookupsApi, type Employee, type VacantDesk } from '@/lib/api/people';
 import type { ListParams, Page } from '@/lib/api/types';
@@ -137,29 +136,7 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
   );
 }
 
-/** A link that looks like a button (no nested interactive elements). */
-export function LinkButton({
-  href,
-  children,
-  variant = 'secondary',
-  size = 'md',
-  className,
-  leftIcon,
-}: {
-  href: string;
-  children: ReactNode;
-  variant?: VariantProps<typeof buttonVariants>['variant'];
-  size?: VariantProps<typeof buttonVariants>['size'];
-  className?: string;
-  leftIcon?: ReactNode;
-}) {
-  return (
-    <Link href={href} className={cn(buttonVariants({ variant, size }), className)}>
-      {leftIcon}
-      {children}
-    </Link>
-  );
-}
+export { LinkButton } from '@/components/ui';
 
 /** POST export (UI-004: exports are POSTs, never links). Saves the response as a file. */
 export function usePostExport(path: string, body: () => Record<string, unknown>, filename: string) {

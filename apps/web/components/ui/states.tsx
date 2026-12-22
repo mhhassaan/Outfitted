@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, Inbox } from 'lucide-react';
+import { AlertCircle, Inbox, ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api/errors';
 import { Button } from './button';
@@ -17,8 +17,14 @@ export function EmptyState({ title, description, action, icon }: { title: string
   );
 }
 
+/** The one wording for every denied screen: no role or permission names (Hassaan's rule). */
+export function NoAccess() {
+  return <EmptyState icon={<ShieldAlert aria-hidden />} title="You don't have access" description="Ask your admin." />;
+}
+
 /** UI-009: message, request id from `x-request-id`, and Retry. */
 export function ErrorState({ error, onRetry, title = 'Could not load this', requestId }: { error?: unknown; onRetry?: () => void; title?: string; requestId?: string | null }) {
+  if (error instanceof ApiError && error.status === 403) return <NoAccess />;
   const message = error instanceof Error ? error.message : 'Something went wrong';
   const rid = requestId ?? (error instanceof ApiError ? error.requestId : null);
   return (

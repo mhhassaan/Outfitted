@@ -1,6 +1,5 @@
-import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
-import { Button, EmptyState } from '@/components/ui';
+import { EmptyState, LinkButton } from '@/components/ui';
 
 export const metadata = { title: 'No access' };
 
@@ -13,9 +12,7 @@ export default function Forbidden() {
         title="You don't have access"
         description="Ask your admin."
         action={
-          <Link href="/dashboard">
-            <Button variant="primary">Go to dashboard</Button>
-          </Link>
+          <LinkButton href="/dashboard" variant="primary">Go to dashboard</LinkButton>
         }
       />
     </div>

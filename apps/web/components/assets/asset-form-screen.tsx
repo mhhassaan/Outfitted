@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { EmptyState, ErrorState, PageHeader, Skeleton } from '@/components/ui';
+import { ErrorState, PageHeader, Skeleton, NoAccess } from '@/components/ui';
 import { assetsApi } from '@/lib/api/assets';
 import { useCan } from '@/lib/session';
 import { AssetForm } from './asset-form';
@@ -10,7 +10,7 @@ import { AssetForm } from './asset-form';
 export function AssetFormScreen({ mode, id }: { mode: 'create' | 'edit'; id?: string }) {
   const allowed = useCan(mode === 'create' ? 'assets.create' : 'assets.update');
   const query = useQuery({ queryKey: ['assets', 'detail', id], queryFn: () => assetsApi.get(id as string), enabled: mode === 'edit', refetchOnWindowFocus: false });
-  if (!allowed) return <EmptyState title="No access" description="You do not have permission to register or edit assets." />;
+  if (!allowed) return <NoAccess />;
   return (
     <>
       <PageHeader

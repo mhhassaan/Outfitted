@@ -2,13 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, LogOut, Plus, ShieldCheck, Unlock, UserX, Upload } from 'lucide-react';
-import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { z } from 'zod';
 import { ComboboxField, Form, SelectField, TextField } from '@/components/forms/form';
 import { ClearFilters, DataTable, SearchFilter, type Column } from '@/components/data-table';
 import { TempPasswordDialog } from '@/components/domain';
-import { Badge, Button, DateText, PageHeader, ReasonDialog, Select, Skeleton, StatusBadge, notify } from '@/components/ui';
+import { Badge, Button, DateText, PageHeader, ReasonDialog, Select, Skeleton, StatusBadge, notify, LinkButton } from '@/components/ui';
 import { api, listOptions } from '@/lib/api';
 import { EMPLOYMENT_TYPES, rolesApi, usersApi, type UserRow } from '@/lib/api/admin';
 import { departmentsApi, type Location } from '@/lib/api/master';
@@ -274,9 +273,7 @@ function UsersInner() {
         description="Accounts, lock state, roles and temporary passwords."
         actions={
           <>
-            <Link href="/imports/new?entity=users">
-              <Button leftIcon={<Upload className="size-3.5" aria-hidden />}>Import users</Button>
-            </Link>
+            <LinkButton href="/imports/new?entity=users" leftIcon={<Upload className="size-3.5" aria-hidden />}>Import users</LinkButton>
             {manage && (
               <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>
                 Create user

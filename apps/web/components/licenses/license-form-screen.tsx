@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { EmptyState, ErrorState, PageHeader, Skeleton } from '@/components/ui';
+import { ErrorState, NoAccess, PageHeader, Skeleton } from '@/components/ui';
 import { licensesApi } from '@/lib/api/licenses';
 import { useCan } from '@/lib/session';
 import { LicenseForm } from './license-form';
@@ -10,7 +10,7 @@ import { LicenseForm } from './license-form';
 export function LicenseFormScreen({ mode, id }: { mode: 'create' | 'edit'; id?: string }) {
   const allowed = useCan('licenses.manage');
   const query = useQuery({ queryKey: ['licenses', 'detail', id], queryFn: () => licensesApi.get(id as string), enabled: mode === 'edit', refetchOnWindowFocus: false });
-  if (!allowed) return <EmptyState title="No access" description="You do not have permission to add or edit licenses." />;
+  if (!allowed) return <NoAccess />;
   return (
     <>
       <PageHeader

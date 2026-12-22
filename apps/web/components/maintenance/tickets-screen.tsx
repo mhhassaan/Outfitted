@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { DisposalPendingBadge } from '@/components/disposals/disposal-pending-badge';
 import { ClearFilters, DataTable, MultiFilter, SearchFilter, type Column } from '@/components/data-table';
-import { Badge, Button, DateText, Money, PageHeader, StatusBadge } from '@/components/ui';
+import { Badge, DateText, Money, PageHeader, StatusBadge, LinkButton } from '@/components/ui';
 import { listQuery } from '@/lib/api';
 import { PRIORITIES, TICKET_STATUSES, TICKET_TYPES, ticketsApi, type Ticket } from '@/lib/api/tickets';
 import { useListParams } from '@/lib/hooks/use-url-state';
@@ -87,11 +87,9 @@ function Screen() {
         description="Faults, repairs and preventive work. A fault puts the asset in repair until it is fixed or the ticket is cancelled."
         actions={
           <Can perm="tickets.create">
-            <Link href="/tickets/new" className="contents">
-              <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />}>
+            <LinkButton href="/tickets/new" variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />}>
                 Report a fault
-              </Button>
-            </Link>
+              </LinkButton>
           </Can>
         }
       />

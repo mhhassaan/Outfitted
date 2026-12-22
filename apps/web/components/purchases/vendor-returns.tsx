@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { VendorField } from '@/components/assets/pickers';
 import { LinkButton, Pair } from '@/components/domain/people/shared';
 import { Form, SelectField, TextareaField, TextField } from '@/components/forms/form';
-import { Button, Card, CardBody, DateText, Dialog, ErrorState, Money, PageHeader, StatusBadge } from '@/components/ui';
+import { Button, Card, CardBody, DateText, Dialog, ErrorState, Money, PageHeader, StatusBadge , NoAccess } from '@/components/ui';
 import { ConsumableField, ScreenSkeleton, useStockLocations } from '@/components/workflow/shared';
 import { itemModelsApi } from '@/lib/api/master';
 import { goodsReceiptsApi, PURCHASE_PATHS, vendorReturnsApi, type GoodsReceipt, type ReturnStatus, type ReturnUpdate, type VendorReturn } from '@/lib/api/purchases';
@@ -260,7 +260,7 @@ export function VendorReturnFormScreen() {
   const allowed = useCan('purchases.receive');
   const query = useQuery({ queryKey: [PURCHASE_PATHS.receipts, id], queryFn: () => goodsReceiptsApi.get(id!), enabled: !!id && allowed });
   if (isLoading || query.isLoading) return <ScreenSkeleton />;
-  if (!allowed) return <PurchaseWarning>You need permission to receive purchases to create a vendor return.</PurchaseWarning>;
+  if (!allowed) return <NoAccess />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (id && query.data?.status !== 'POSTED') return <PurchaseWarning>Only posted receipts can be used for vendor returns.</PurchaseWarning>;
   return <ReturnForm key={id ?? 'stock'} receipt={query.data} />;

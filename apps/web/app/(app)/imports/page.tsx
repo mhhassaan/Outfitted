@@ -2,11 +2,10 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import Link from 'next/link';
 import { Suspense } from 'react';
 import { DataTable, type Column } from '@/components/data-table';
 import { IMPORT_ENTITY_INFO } from '@/components/domain';
-import { Badge, Button, DateText, PageHeader, Skeleton, StatusBadge } from '@/components/ui';
+import { Badge, DateText, PageHeader, Skeleton, StatusBadge, LinkButton } from '@/components/ui';
 import { listOptions } from '@/lib/api';
 import type { ImportBatch, ImportEntity } from '@/lib/api/master';
 import { useListParams } from '@/lib/hooks/use-url-state';
@@ -44,11 +43,9 @@ function Inner() {
         title="Imports"
         description="Recent CSV imports, dry runs included."
         actions={
-          <Link href="/imports/new">
-            <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />}>
+          <LinkButton href="/imports/new" variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />}>
               New import
-            </Button>
-          </Link>
+            </LinkButton>
         }
       />
       <DataTable
@@ -61,9 +58,7 @@ function Inner() {
           title: 'No imports yet',
           description: 'Load users, vendors, locations and more from a CSV file.',
           action: (
-            <Link href="/imports/new">
-              <Button variant="primary">New import</Button>
-            </Link>
+            <LinkButton href="/imports/new" variant="primary">New import</LinkButton>
           ),
         }}
       />

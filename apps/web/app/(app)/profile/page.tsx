@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, DateText, PageHeader, Skeleton } from '@/components/ui';
+import { Badge, Card, CardBody, CardHeader, CardTitle, DateText, PageHeader, Skeleton, LinkButton } from '@/components/ui';
 import { useSession } from '@/lib/session';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -21,12 +20,8 @@ export default function ProfilePage() {
         title="My account"
         actions={
           <>
-            <Link href="/profile/sessions">
-              <Button>My sessions</Button>
-            </Link>
-            <Link href="/profile/password">
-              <Button>Change password</Button>
-            </Link>
+            <LinkButton href="/profile/sessions">My sessions</LinkButton>
+            <LinkButton href="/profile/password">Change password</LinkButton>
           </>
         }
       />
