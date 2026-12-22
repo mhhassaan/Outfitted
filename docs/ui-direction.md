@@ -39,7 +39,7 @@ zustand, Virtuoso, dnd kit and Leva are not needed in Phase 2.
 
 - Typeface: Geist Sans and Geist Mono (mono for tags such as `OFT-MON-00123`, serials and ids).
 - Neutral grey scale with a slightly cool tint, one indigo accent, semantic colours for success, warning, danger and info used only for badges, banners and charts.
-- Radius 6 px on controls, 10 px on cards and dialogs. Borders 1 px. Shadows only on floating layers (popovers, dialogs).
+- Radius 6 px on controls, 10 px on cards and dialogs. Borders 1 px. Shadows on floating layers (popovers, dialogs) and on pressable controls, which are embossed (see `.emboss` and `.deboss` in globals.css).
 - Layout: left sidebar (240 px, icons only on tablet, drawer on phone), top bar with search, bell and user menu (UI-001, UI-002).
 
 ## Checks before a screen is done

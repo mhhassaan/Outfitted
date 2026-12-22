@@ -10,10 +10,10 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-accent-fg hover:bg-accent-hover',
-        secondary: 'border border-border-strong bg-surface text-fg hover:bg-surface-2',
+        primary: 'emboss emboss-primary bg-accent text-accent-fg hover:bg-accent-hover',
+        secondary: 'emboss border border-border-strong bg-surface text-fg',
         ghost: 'text-fg-muted hover:bg-surface-2 hover:text-fg',
-        danger: 'bg-danger text-white hover:opacity-90',
+        danger: 'emboss emboss-danger bg-danger text-white',
         'danger-ghost': 'text-danger-fg hover:bg-danger-bg',
         link: 'text-accent underline-offset-4 hover:underline',
       },
