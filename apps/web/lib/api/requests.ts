@@ -17,6 +17,8 @@ export interface RequestRow {
   typeName: string;
   requester: RefLite | null;
   beneficiary: RefLite | null;
+  /** TRANSFER only: the receiving location. */
+  toLocation: RefLite | null;
   reason: string;
   urgent: boolean;
   urgentReason: string | null;
@@ -185,6 +187,7 @@ export function requestRowOf(r: Rec): RequestRow {
     typeName: text(r.typeName ?? type.name ?? r.requestTypeName, ''),
     requester: refOf(r, 'requester'),
     beneficiary: refOf(r, 'beneficiary'),
+    toLocation: refOf(r, 'toLocation'),
     reason: text(r.reason),
     urgent: bool(r.urgent),
     urgentReason: str(r.urgentReason),
@@ -235,6 +238,7 @@ export interface NewRequestBody {
   urgentReason?: string;
   requesterId?: string;
   beneficiaryId?: string;
+  toLocationId?: string;
   lines: { itemModelId?: string; softwareLicenseId?: string; assetId?: string; quantity: number; note?: string }[];
   formData: Record<string, unknown>;
   submit: boolean;

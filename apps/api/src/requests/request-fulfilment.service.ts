@@ -203,7 +203,7 @@ export class RequestFulfilment {
   }
 
   private async fulfilLine(
-    req: { id: string; number: number; kind: string; reason: string; requesterId: string },
+    req: { id: string; number: number; kind: string; reason: string; requesterId: string; toLocationId: string | null },
     line: { id: string; itemModelId: string | null; softwareLicenseId: string | null; assetId: string | null; quantity: unknown },
     input: FulfilLineBody,
     quantity: number,
@@ -233,7 +233,11 @@ export class RequestFulfilment {
         if (!assetId) throw ApiError.validation([{ field: 'lines', message: 'the line names no asset' }]);
         const a = await this.assignments.transfer(
           assetId,
-          { toUserId: recipientId, reason: input.note && input.note.length >= 10 ? input.note : `Transfer request ${req.number}: ${req.reason}`.slice(0, 500), requestId: req.id },
+          {
+            ...(req.toLocationId ? { toLocationId: req.toLocationId } : { toUserId: recipientId }),
+            reason: input.note && input.note.length >= 10 ? input.note : `Transfer request ${req.number}: ${req.reason}`.slice(0, 500),
+            requestId: req.id,
+          },
           principal,
         );
         return { refs: { assignmentId: a.id, assetId } };

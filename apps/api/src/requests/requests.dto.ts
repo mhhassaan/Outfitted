@@ -22,6 +22,7 @@ export class CreateRequestBody {
   @ApiPropertyOptional({ minLength: 10, maxLength: 500, description: 'Required when urgent.' }) @IsOptional() @IsString() @Length(10, 500) urgentReason?: string;
   @ApiPropertyOptional({ description: 'Another user: a walk-up request logged by IT, Admin or HR. Needs requests.create.onbehalf.' }) @IsOptional() @IsUUID() requesterId?: string;
   @ApiPropertyOptional({ description: 'Who receives the items. Default: the requester.' }) @IsOptional() @IsUUID() beneficiaryId?: string;
+  @ApiPropertyOptional({ description: 'TRANSFER only: the receiving location. Use it instead of a receiving person.' }) @IsOptional() @IsUUID() toLocationId?: string;
   @ApiProperty({ type: [RequestLineBody], minItems: 1, maxItems: MAX_LINES })
   @IsArray()
   @ArrayMinSize(1)
@@ -39,6 +40,8 @@ export class UpdateRequestBody {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() urgent?: boolean;
   @ApiPropertyOptional({ nullable: true, minLength: 10, maxLength: 500 }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @Length(10, 500) urgentReason?: string | null;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() beneficiaryId?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'TRANSFER only: the receiving location, or null to remove it.' }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() toLocationId?:
+    string | null;
   @ApiPropertyOptional({ type: [RequestLineBody], description: 'Replaces every line.' })
   @IsOptional()
   @IsArray()

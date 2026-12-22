@@ -372,7 +372,13 @@ export function RequestDetailScreen({ id }: { id: string }) {
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                 <dt className="text-fg-muted">Requester</dt>
                 <dd>{r.requester ? <PersonLink id={r.requester.id} name={r.requester.name} /> : '-'}</dd>
-                {r.beneficiary && (
+                {r.toLocation && (
+                  <>
+                    <dt className="text-fg-muted">To location</dt>
+                    <dd>{r.toLocation.name}</dd>
+                  </>
+                )}
+                {r.beneficiary && !r.toLocation && (
                   <>
                     <dt className="text-fg-muted">For</dt>
                     <dd>
