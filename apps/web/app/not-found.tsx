@@ -7,7 +7,7 @@ export default function NotFound() {
       <EmptyState
         icon={<FileQuestion aria-hidden />}
         title="Page not found"
-        description="This page does not exist, or has not been built yet."
+        description="This page does not exist or has moved."
         action={
           <LinkButton href="/dashboard" variant="primary">
             Go to dashboard

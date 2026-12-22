@@ -7,7 +7,15 @@ import { ApiError } from '@/lib/api/errors';
 /** One Toaster per app. Success 5 s, errors stay until dismissed (UI-011). Sonner announces with aria-live. */
 export function Toaster() {
   const { resolvedTheme } = useTheme();
-  return <Sonner theme={resolvedTheme === 'dark' ? 'dark' : 'light'} position="bottom-right" closeButton toastOptions={{ duration: 5000, classNames: { toast: 'font-sans' } }} />;
+  return (
+    <Sonner
+      theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
+      position="bottom-right"
+      mobileOffset={{ bottom: 80, left: 12, right: 12 }}
+      closeButton
+      toastOptions={{ duration: 5000, classNames: { toast: 'font-sans' } }}
+    />
+  );
 }
 
 export const notify = {
