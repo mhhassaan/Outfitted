@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { join } from 'node:path';
@@ -6,6 +6,8 @@ import { AuditAction } from '../audit/audit-actions';
 import { ApiError } from '../common/api-error';
 import { ClockService } from '../common/clock.service';
 import type { Principal } from '../common/permissions';
+import { APP_CONFIG } from '../config/config.module';
+import type { AppConfig } from '../config/env.schema';
 import { PrismaService } from '../prisma/prisma.service';
 import { AssetLifecycle } from './asset-lifecycle.service';
 import type { LabelsBody } from './assets.dto';
@@ -48,6 +50,7 @@ export class LabelsService {
     private readonly prisma: PrismaService,
     private readonly life: AssetLifecycle,
     private readonly clock: ClockService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   private get db() {
@@ -55,7 +58,8 @@ export class LabelsService {
   }
 
   scanUrl(tag: string): string {
-    return `/scan?tag=${encodeURIComponent(tag)}`;
+    // Absolute, so a phone camera knows which site to open (FR-AST-015, FR-AST-031).
+    return `${this.config.publicWebUrl}/scan?tag=${encodeURIComponent(tag)}`;
   }
 
   private async assets(ids: string[]): Promise<LabelAsset[]> {
