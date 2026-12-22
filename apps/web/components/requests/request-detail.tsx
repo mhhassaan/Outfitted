@@ -152,8 +152,9 @@ function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestD
       successMessage="Fulfilled"
       onSubmit={async (v) => {
         if (!line) return;
-        const payload =
-          isLicense && line.softwareLicenseId
+        const payload = line.reserved
+          ? { lineId: line.id, quantity: 1 }
+          : isLicense && line.softwareLicenseId
             ? { lineId: line.id, softwareLicenseId: line.softwareLicenseId, quantity: v.quantity }
             : v.source === 'asset'
               ? { lineId: line.id, assetId: v.assetId, quantity: 1 }
@@ -162,7 +163,9 @@ function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestD
         await refresh();
       }}
     >
-      {isLicense ? (
+      {line?.reserved ? (
+        <p className="text-[13px] text-fg-muted">The held asset {line.assetTag} is handed over to the requester.</p>
+      ) : isLicense ? (
         <p className="text-[13px] text-fg-muted">A seat of this license is assigned to the requester.</p>
       ) : (
         <>
@@ -177,7 +180,7 @@ function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestD
           <FulfilSource itemModelId={line?.itemModelId ?? null} stores={stores.options} />
         </>
       )}
-      {!isLicense && <TextField name="quantity" label="Quantity" type="number" inputMode="numeric" className="max-w-32" />}
+      {!isLicense && !line?.reserved && <TextField name="quantity" label="Quantity" type="number" inputMode="numeric" className="max-w-32" />}
     </DialogForm>
   );
 }
@@ -186,6 +189,31 @@ function FulfilSource({ itemModelId, stores }: { itemModelId: string | null; sto
   const { control } = useFormContext();
   const source = useWatch({ control, name: 'source' });
   return source === 'asset' ? <AssetPick itemModelId={itemModelId} /> : <SelectField name="stockLocationId" label="Store" required placeholder="Choose a store" options={stores} />;
+}
+
+const holdSchema = z.object({ assetId: z.string().min(1, 'Choose the asset to hold') });
+
+function HoldDialog({ request, line, open, onOpenChange }: { request: RequestDetail; line: RequestLine | null; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const refresh = useRefreshWorkflow();
+  return (
+    <DialogForm
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Hold an asset: ${line?.label ?? ''}`}
+      description="The asset stays in stock but nobody else can be given it. The first hold starts fulfilment, and the requester can no longer cancel."
+      schema={holdSchema}
+      defaultValues={{ assetId: '' }}
+      submitLabel="Hold asset"
+      successMessage="Asset held"
+      onSubmit={async (v) => {
+        if (!line) return;
+        await requestsApi.reserve(request.id, line.id, v.assetId);
+        await refresh();
+      }}
+    >
+      <AssetPick itemModelId={line?.itemModelId ?? null} />
+    </DialogForm>
+  );
 }
 
 const costSchema = z.object({ estimatedUnitCost: z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, 'Use digits with up to two decimals'), reason: reasonRule() });
@@ -226,6 +254,7 @@ export function RequestDetailScreen({ id }: { id: string }) {
   const [dialog, setDialog] = useState<null | 'cancel' | 'approve' | 'reject' | 'override'>(null);
   const [fulfilLine, setFulfilLine] = useState<RequestLine | null>(null);
   const [costLine, setCostLine] = useState<RequestLine | null>(null);
+  const [holdLine, setHoldLine] = useState<RequestLine | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (q.isLoading)
@@ -403,6 +432,7 @@ export function RequestDetailScreen({ id }: { id: string }) {
                               </>
                             )}
                           </p>
+                          {l.reserved && <p className="text-xs text-fg-muted">Held: {l.assetTag}</p>}
                           {l.note && <p className="text-xs text-fg-muted">{l.note}</p>}
                         </div>
                         {open && !done && (l.itemModelId || l.softwareLicenseId) && (r.status === 'APPROVED' || r.status === 'IN_FULFILMENT') && (
@@ -418,6 +448,22 @@ export function RequestDetailScreen({ id }: { id: string }) {
                                 Edit cost
                               </Button>
                             </Can>
+                            {fulfillable && !done && l.reserved && (
+                              <Button size="sm" onClick={() => void run(() => requestsApi.release(r.id, l.id), 'Asset released')}>
+                                Release
+                              </Button>
+                            )}
+                            {fulfillable &&
+                              !done &&
+                              !l.reserved &&
+                              l.targetKind === 'item' &&
+                              l.quantity === 1 &&
+                              (r.kind === 'NEW_ITEM' || r.kind === 'REPLACEMENT') &&
+                              r.status !== 'PENDING_APPROVAL' && (
+                                <Button size="sm" onClick={() => setHoldLine(l)}>
+                                  Hold asset
+                                </Button>
+                              )}
                             {fulfillable && !done && (
                               <Button size="sm" variant="primary" onClick={() => setFulfilLine(l)}>
                                 Fulfil
@@ -496,6 +542,7 @@ export function RequestDetailScreen({ id }: { id: string }) {
         />
       )}
       <FulfilDialog request={r} line={fulfilLine} open={!!fulfilLine} onOpenChange={(o) => !o && setFulfilLine(null)} />
+      <HoldDialog request={r} line={holdLine} open={!!holdLine} onOpenChange={(o) => !o && setHoldLine(null)} />
       <CostDialog request={r} line={costLine} open={!!costLine} onOpenChange={(o) => !o && setCostLine(null)} />
     </>
   );

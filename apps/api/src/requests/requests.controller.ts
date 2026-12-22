@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { AuditAction } from '../audit/audit-actions';
 import { Audited } from '../audit/audited.decorator';
@@ -9,7 +9,7 @@ import { parseIfMatch } from '../assets/assets.controller';
 import { CreateRequestTypeBody, RequestTypeResponse, UpdateRequestTypeBody } from './request-types.dto';
 import { RequestTypesService } from './request-types.service';
 import { RequestFulfilment } from './request-fulfilment.service';
-import { CancelRequestBody, CommentBody, CreateRequestBody, FulfilBody, LineCostBody, UpdateRequestBody } from './requests.dto';
+import { CancelRequestBody, CommentBody, CreateRequestBody, FulfilBody, LineCostBody, ReserveLineBody, UpdateRequestBody } from './requests.dto';
 import { REPORTS_FINANCE, REQ_CREATE, REQ_FULFIL, REQ_ONBEHALF, REQ_READ, RequestsService } from './requests.service';
 
 @ApiTags('requests')
@@ -149,6 +149,27 @@ export class RequestsController {
   @ApiErrorResponses(400, 401, 403, 404, 409)
   fulfil(@Param('id', ParseUUIDPipe) id: string, @Body() body: FulfilBody, @CurrentPrincipal() principal: Principal) {
     return this.fulfilment.fulfil(id, body, principal);
+  }
+
+  @Post(':id/lines/:lineId/reserve')
+  @HttpCode(200)
+  @RequirePermission(REQ_FULFIL)
+  @Audited(AuditAction.REQUEST_RESERVE)
+  @ApiOperation({ summary: 'Hold an IN_STOCK asset for a line. The first hold moves APPROVED to IN_FULFILMENT. No one else can be given the asset while it is held.' })
+  @ApiOkResponse({ description: 'Request IN_FULFILMENT' })
+  @ApiErrorResponses(400, 401, 403, 404, 409)
+  reserve(@Param('id', ParseUUIDPipe) id: string, @Param('lineId', ParseUUIDPipe) lineId: string, @Body() body: ReserveLineBody, @CurrentPrincipal() principal: Principal) {
+    return this.fulfilment.reserve(id, lineId, body.assetId, principal);
+  }
+
+  @Delete(':id/lines/:lineId/reserve')
+  @RequirePermission(REQ_FULFIL)
+  @Audited(AuditAction.REQUEST_RESERVE_RELEASE)
+  @ApiOperation({ summary: 'Release the asset a line holds' })
+  @ApiOkResponse({ description: 'Request detail' })
+  @ApiErrorResponses(401, 403, 404, 409)
+  release(@Param('id', ParseUUIDPipe) id: string, @Param('lineId', ParseUUIDPipe) lineId: string, @CurrentPrincipal() principal: Principal) {
+    return this.fulfilment.release(id, lineId, principal);
   }
 
   @Get(':id/comments')

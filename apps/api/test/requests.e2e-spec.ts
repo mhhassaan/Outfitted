@@ -74,6 +74,8 @@ describe('requests: draft, submit, approve, fulfil, complete (integration)', () 
     expect(fulfilled.status).toBe(200);
     expect(fulfilled.body.status).toBe('COMPLETED');
     expect(fulfilled.body.lines[0]).toMatchObject({ fulfilledQuantity: 1 });
+    expect(fulfilled.body.completedBy).toMatchObject({ id: w.it.user.id });
+    expect(fulfilled.body.timeline.find((t: { type: string }) => t.type === 'COMPLETED')).toMatchObject({ actor: w.it.user.name });
     expect(fulfilled.body.links.assignments).toHaveLength(1);
     const a = await owner.asset.findUniqueOrThrow({ where: { id: asset.id } });
     expect(a).toMatchObject({ status: 'ASSIGNED', currentHolderId: w.emp.user.id });
@@ -87,6 +89,53 @@ describe('requests: draft, submit, approve, fulfil, complete (integration)', () 
     expect(await auditActions(owner, approvalId)).toEqual(['approval.approve']);
     await app.get(AuditService).flushDenied();
     expect(await app.get(AuditVerifier).verifyChain()).toMatchObject({ ok: true });
+  });
+
+  it('holds an asset for a line: the first hold starts fulfilment, nobody else gets the asset, and a cancel releases it (FR-REQ-028)', async () => {
+    const approve = async (reason: string) => {
+      const created = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason, lines: [line(w.cat.monitor.id)], submit: true });
+      expect(created.status).toBe(201);
+      expect((await w.lead.c.post(`/approvals/${created.body.approvals[0].id}/approve`, { comment: 'Fine' })).status).toBe(200);
+      return created.body as { id: string; lines: { id: string }[] };
+    };
+    const first = await approve('Monitor for the support desk upgrade');
+    const second = await approve('Monitor for the QA desk upgrade');
+    const asset = await newAsset(w.cat.monitor.id);
+    const other = await newAsset(w.cat.headset.id);
+    const url = (r: { id: string; lines: { id: string }[] }) => `/requests/${r.id}/lines/${r.lines[0].id}/reserve`;
+
+    expect((await w.emp.c.post(url(first), { assetId: asset.id })).status).toBe(403);
+    expect((await w.it.c.post(url(first), { assetId: other.id })).status).toBe(400);
+    const held = await w.it.c.post(url(first), { assetId: asset.id });
+    expect(held.status).toBe(200);
+    expect(held.body.status).toBe('IN_FULFILMENT');
+    expect(held.body.lines[0]).toMatchObject({ reserved: true, asset: { id: asset.id } });
+    // the requester can no longer cancel (BR-015)
+    expect((await w.emp.c.post(`/requests/${first.id}/cancel`, {})).status).toBe(409);
+    // the asset is held: no second hold, no assignment from another request
+    expect((await w.it.c.post(url(second), { assetId: asset.id })).status).toBe(409);
+    const stolen = await w.it.c.post(`/requests/${second.id}/fulfil`, { lines: [{ lineId: second.lines[0].id, assetId: asset.id }] });
+    expect(stolen.status).toBe(409);
+    expect(stolen.body.message).toMatch(/held for request/);
+
+    // release, then hold again, then fulfil without naming the asset
+    const released = await w.it.c.del(url(first));
+    expect(released.status).toBe(200);
+    expect(released.body.lines[0]).toMatchObject({ reserved: false, asset: null });
+    expect((await w.it.c.post(url(first), { assetId: asset.id })).status).toBe(200);
+    const done = await w.it.c.post(`/requests/${first.id}/fulfil`, { lines: [{ lineId: first.lines[0].id }] });
+    expect(done.status).toBe(200);
+    expect(done.body.status).toBe('COMPLETED');
+    expect(done.body.completedBy).toMatchObject({ id: w.it.user.id });
+    expect((await owner.asset.findUniqueOrThrow({ where: { id: asset.id } })).status).toBe('ASSIGNED');
+    expect(await auditActions(owner, first.id)).toEqual(expect.arrayContaining(['request.reserve', 'request.reserve.release', 'request.fulfil']));
+
+    // a fulfiller cancel releases the hold
+    const spare = await newAsset(w.cat.monitor.id);
+    expect((await w.it.c.post(url(second), { assetId: spare.id })).status).toBe(200);
+    const cancelled = await w.it.c.post(`/requests/${second.id}/cancel`, { reason: 'Desk moved, monitor not needed' });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.lines[0]).toMatchObject({ reserved: false, asset: null });
   });
 
   it('refuses a double approve with 409 and keeps the first decision', async () => {

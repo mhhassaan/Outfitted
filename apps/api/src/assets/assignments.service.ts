@@ -171,6 +171,18 @@ export class AssignmentsService {
           input,
         );
       }
+      // FR-REQ-028: an asset held for another request line is not given to anyone else.
+      const held = await this.db.requestLine.findFirst({
+        where: {
+          assetId,
+          fulfilledQuantity: 0,
+          request: { status: { in: ['APPROVED', 'IN_FULFILMENT'] }, kind: { in: ['NEW_ITEM', 'REPLACEMENT'] }, ...(dto.requestId ? { id: { not: dto.requestId } } : {}) },
+        },
+        select: { request: { select: { id: true, number: true } } },
+      });
+      if (held) {
+        throw this.deniedAssign(ApiError.conflict(`The asset is held for request ${held.request.number}`, { requestId: held.request.id, requestNumber: held.request.number }), assetId, input);
+      }
       if (asset.isLoanPool) throw this.deniedAssign(ApiError.businessRule('BR-029', 'A shared pool asset is loaned, not assigned'), assetId, input);
       await this.assertWiped(asset);
 

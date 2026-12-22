@@ -87,6 +87,10 @@ export class FulfilBody {
   @ApiPropertyOptional({ description: 'Fulfil an urgent request before its approval is final (under Setting urgent.maxValue).' }) @IsOptional() @IsBoolean() urgentBeforeApproval?: boolean;
 }
 
+export class ReserveLineBody {
+  @ApiProperty({ description: 'The IN_STOCK asset to hold for the line.' }) @IsUUID() assetId!: string;
+}
+
 export class CommentBody {
   @ApiProperty({ minLength: 1, maxLength: 2000 }) @IsString() @Length(1, 2000) body!: string;
 }

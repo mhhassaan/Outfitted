@@ -39,6 +39,9 @@ export interface RequestLine {
   fulfilledQuantity: number;
   estimatedUnitCost: number | null;
   note: string | null;
+  /** An asset is held for this line (FR-REQ-028). */
+  reserved: boolean;
+  assetTag: string | null;
 }
 
 export interface ApprovalStep {
@@ -142,6 +145,8 @@ function lineOf(r: Rec): RequestLine {
     fulfilledQuantity: num(r.fulfilledQuantity),
     estimatedUnitCost: r.estimatedUnitCost === undefined || r.estimatedUnitCost === null ? null : num(r.estimatedUnitCost),
     note: str(r.note),
+    reserved: r.reserved === true,
+    assetTag: str(asset.tag),
   };
 }
 
@@ -262,6 +267,8 @@ export const requestsApi = {
   create: (body: NewRequestBody) => api.post<Rec>('/requests', body).then((r) => requestRowOf(rec(r))),
   submit: (id: string) => api.post<Rec>(`/requests/${id}/submit`),
   cancel: (id: string, reason?: string) => api.post<Rec>(`/requests/${id}/cancel`, reason ? { reason } : {}),
+  reserve: (id: string, lineId: string, assetId: string) => api.post<Rec>(`/requests/${id}/lines/${lineId}/reserve`, { assetId }),
+  release: (id: string, lineId: string) => api.delete<Rec>(`/requests/${id}/lines/${lineId}/reserve`),
   fulfil: (id: string, body: { lines: FulfilLineBody[]; urgentBeforeApproval?: boolean }) => api.post<Rec>(`/requests/${id}/fulfil`, body),
   lineCost: (id: string, lineId: string, body: { estimatedUnitCost: string; reason: string }) => api.patch<Rec>(`/requests/${id}/lines/${lineId}/cost`, body),
   comments: async (id: string): Promise<RequestComment[]> => toPage(await api.get<unknown>(`/requests/${id}/comments`), commentOf).items,

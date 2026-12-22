@@ -19,6 +19,7 @@ export const REQUEST_DETAIL_INCLUDE = {
   beneficiary: person,
   createdBy: person,
   cancelledBy: person,
+  completedBy: person,
   overriddenBy: person,
   requestType: { select: { id: true, code: true, name: true, kind: true, requiresApproval: true, allowUrgent: true, formSchema: true } },
   requestLinesByRequest: {
@@ -104,6 +105,8 @@ export function toRequestDetailView(r: RequestDetailRow, approvals: ApprovalView
     estimatedValue: (Number(l.estimatedUnitCost) * qty(l.quantity)).toFixed(2),
     returnStatus: l.returnStatus,
     note: l.note,
+    /** An asset is held for this line (FR-REQ-028): it names an asset and the line is not fulfilled yet. */
+    reserved: l.assetId !== null && qty(l.fulfilledQuantity) < qty(l.quantity),
   }));
   const timeline: TimelineEvent[] = [
     { at: r.createdAt.toISOString(), type: 'CREATED', actor: r.createdBy.name, text: `Request ${r.number} created${r.createdById !== r.requesterId ? ` for ${r.requester.name}` : ''}` },
@@ -122,7 +125,8 @@ export function toRequestDetailView(r: RequestDetailRow, approvals: ApprovalView
     if (a.escalatedAt) timeline.push({ at: a.escalatedAt, type: 'ESCALATED', actor: null, text: `Step ${a.stepOrder} escalated from ${a.approver.name}` });
     if (a.comment && a.comment.startsWith('Fallback')) timeline.push({ at: a.createdAt, type: 'FALLBACK', actor: null, text: `Step ${a.stepOrder}: fallback approver ${a.approver.name}` });
   }
-  if (r.completedAt) timeline.push({ at: r.completedAt.toISOString(), type: 'COMPLETED', actor: null, text: 'Completed' });
+  if (r.completedAt)
+    timeline.push({ at: r.completedAt.toISOString(), type: 'COMPLETED', actor: r.completedBy?.name ?? null, text: r.completedBy ? `Completed by ${r.completedBy.name}` : 'Completed' });
   if (r.cancelledAt) timeline.push({ at: r.cancelledAt.toISOString(), type: 'CANCELLED', actor: r.cancelledBy?.name ?? null, text: `Cancelled${r.cancelReason ? `: ${r.cancelReason}` : ''}` });
   for (const c of r.commentsByRequest) timeline.push({ at: c.createdAt.toISOString(), type: 'COMMENT', actor: c.author.name, text: c.body });
   timeline.sort((a, b) => a.at.localeCompare(b.at));
@@ -136,6 +140,7 @@ export function toRequestDetailView(r: RequestDetailRow, approvals: ApprovalView
     rejectionReason: r.rejectionReason,
     cancelReason: r.cancelReason,
     cancelledBy: r.cancelledBy,
+    completedBy: r.completedBy,
     overriddenById: r.overriddenById,
     overriddenBy: r.overriddenBy,
     overrideReason: r.overrideReason,
