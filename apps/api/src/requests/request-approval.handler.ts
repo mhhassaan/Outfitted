@@ -76,8 +76,11 @@ export class RequestApprovalHandler implements ApprovalSubjectHandler, OnModuleI
 
   async onApproved(info: ApprovalSubjectInfo, ctx: DecisionContext): Promise<void> {
     const now = this.clock.now();
-    const r = await this.db.request.findUniqueOrThrow({ where: { id: info.id }, select: { status: true, requestLinesByRequest: { select: { quantity: true, fulfilledQuantity: true } } } });
-    const allDone = r.status === 'IN_FULFILMENT' && r.requestLinesByRequest.every((l) => Number(l.fulfilledQuantity) >= Number(l.quantity));
+    const r = await this.db.request.findUniqueOrThrow({
+      where: { id: info.id },
+      select: { status: true, requestLinesByRequest: { select: { quantity: true, fulfilledQuantity: true, cancelledAt: true } } },
+    });
+    const allDone = r.status === 'IN_FULFILMENT' && r.requestLinesByRequest.every((l) => l.cancelledAt !== null || Number(l.fulfilledQuantity) >= Number(l.quantity));
     await this.db.request.update({
       where: { id: info.id },
       data: {

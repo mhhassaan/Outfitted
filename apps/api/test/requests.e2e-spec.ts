@@ -138,6 +138,48 @@ describe('requests: draft, submit, approve, fulfil, complete (integration)', () 
     expect(cancelled.body.lines[0]).toMatchObject({ reserved: false, asset: null });
   });
 
+  it('a fulfiller cancels one line with a note, and the request completes when the other lines are done (FR-ASG-030, FR-REQ-029)', async () => {
+    const created = await w.emp.c.post('/requests', {
+      requestTypeId: w.types.NEW_ITEM,
+      reason: 'A monitor and a headset for the new hire',
+      lines: [line(w.cat.monitor.id), line(w.cat.headset.id)],
+      submit: true,
+    });
+    expect(created.status).toBe(201);
+    const byModel = (model: string) => (created.body.lines as { id: string; itemModel: { id: string } }[]).find((l) => l.itemModel.id === model)!;
+    const monitorLine = byModel(w.cat.monitor.id);
+    const headsetLine = byModel(w.cat.headset.id);
+    const lineOf = (body: { lines: { id: string }[] }, id: string) => body.lines.find((l) => l.id === id);
+    const cancel = (lineId: string, note: string, c = w.it.c) => c.post(`/requests/${created.body.id}/lines/${lineId}/cancel`, { note });
+    // not approved yet
+    expect((await cancel(monitorLine.id, 'No monitor is needed any more')).status).toBe(409);
+    expect((await w.lead.c.post(`/approvals/${created.body.approvals[0].id}/approve`, { comment: 'Fine' })).status).toBe(200);
+
+    expect((await cancel(monitorLine.id, 'No monitor is needed any more', w.emp.c)).status).toBe(403);
+    expect((await cancel(monitorLine.id, 'short')).status).toBe(400);
+    const held = await newAsset(w.cat.monitor.id);
+    expect((await w.it.c.post(`/requests/${created.body.id}/lines/${monitorLine.id}/reserve`, { assetId: held.id })).status).toBe(200);
+
+    const cancelled = await cancel(monitorLine.id, 'No monitor is needed any more');
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.status).toBe('IN_FULFILMENT');
+    expect(lineOf(cancelled.body, monitorLine.id)).toMatchObject({ cancelled: true, cancelNote: 'No monitor is needed any more', reserved: false, asset: null });
+    expect((await cancel(monitorLine.id, 'No monitor is needed any more')).status).toBe(409);
+    expect((await w.it.c.post(`/requests/${created.body.id}/fulfil`, { lines: [{ lineId: monitorLine.id, assetId: held.id }] })).status).toBe(409);
+    // the held asset is free again, and the last open line cannot be cancelled while nothing is fulfilled
+    expect((await owner.requestLine.findUniqueOrThrow({ where: { id: monitorLine.id } })).assetId).toBeNull();
+    const last = await cancel(headsetLine.id, 'No headset is needed either');
+    expect(last.status).toBe(422);
+
+    const headset = await newAsset(w.cat.headset.id);
+    const done = await w.it.c.post(`/requests/${created.body.id}/fulfil`, { lines: [{ lineId: headsetLine.id, assetId: headset.id }] });
+    expect(done.status).toBe(200);
+    expect(done.body.status).toBe('COMPLETED');
+    expect(done.body.completedBy).toMatchObject({ id: w.it.user.id });
+    const row = await owner.auditLog.findFirstOrThrow({ where: { entityId: created.body.id, action: 'request.line.cancel' } });
+    expect(row.reason).toBe('No monitor is needed any more');
+  });
+
   it('a transfer request can name a receiving location, and fulfilment moves the asset there (FR-ASG-043)', async () => {
     const room = await owner.location.create({ data: { type: 'ROOM', name: 'Transfer Room', path: `/transfer-room-${Date.now()}`, floorNumber: 1 } });
     const asset = await newAsset(w.cat.monitor.id);

@@ -76,7 +76,7 @@ export class PurchaseSources {
         const quantity = line.quantity.minus(line.fulfilledQuantity).ceil().toNumber();
         const model = line.itemModel ?? line.asset?.itemModel;
         const license = line.softwareLicense;
-        if (quantity <= 0 || (!model && !license)) return [];
+        if (quantity <= 0 || line.cancelledAt || (!model && !license)) return [];
         vendorId ??= model?.preferredVendorId ?? license?.vendorId ?? null;
         return [
           {

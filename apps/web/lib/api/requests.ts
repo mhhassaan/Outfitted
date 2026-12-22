@@ -44,6 +44,9 @@ export interface RequestLine {
   /** An asset is held for this line (FR-REQ-028). */
   reserved: boolean;
   assetTag: string | null;
+  /** A fulfiller cancelled this line and gave a note. */
+  cancelled: boolean;
+  cancelNote: string | null;
 }
 
 export interface ApprovalStep {
@@ -149,6 +152,8 @@ function lineOf(r: Rec): RequestLine {
     note: str(r.note),
     reserved: r.reserved === true,
     assetTag: str(asset.tag),
+    cancelled: r.cancelled === true,
+    cancelNote: str(r.cancelNote),
   };
 }
 
@@ -271,6 +276,7 @@ export const requestsApi = {
   create: (body: NewRequestBody) => api.post<Rec>('/requests', body).then((r) => requestRowOf(rec(r))),
   submit: (id: string) => api.post<Rec>(`/requests/${id}/submit`),
   cancel: (id: string, reason?: string) => api.post<Rec>(`/requests/${id}/cancel`, reason ? { reason } : {}),
+  cancelLine: (id: string, lineId: string, note: string) => api.post<Rec>(`/requests/${id}/lines/${lineId}/cancel`, { note }),
   reserve: (id: string, lineId: string, assetId: string) => api.post<Rec>(`/requests/${id}/lines/${lineId}/reserve`, { assetId }),
   release: (id: string, lineId: string) => api.delete<Rec>(`/requests/${id}/lines/${lineId}/reserve`),
   fulfil: (id: string, body: { lines: FulfilLineBody[]; urgentBeforeApproval?: boolean }) => api.post<Rec>(`/requests/${id}/fulfil`, body),
