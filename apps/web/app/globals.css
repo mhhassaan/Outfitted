@@ -398,3 +398,25 @@ time,
   letter-spacing: 0.02em;
   color: var(--fg-subtle);
 }
+
+/* Page loading bar: moves fast at first, then slows down and waits for the page. */
+@keyframes nav-progress {
+  0% {
+    width: 0;
+  }
+  30% {
+    width: 55%;
+  }
+  100% {
+    width: 90%;
+  }
+}
+.nav-progress {
+  animation: nav-progress 8s cubic-bezier(0.1, 0.6, 0.3, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress {
+    animation: none;
+    width: 70%;
+  }
+}
