@@ -64,7 +64,7 @@ export class AuditViewsService {
     const cond = Prisma.sql`WHERE ${Prisma.join(where, ' AND ')}`;
     const dir = q.order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const [rows, count, sessions] = await Promise.all([
-      this.db.$queryRaw<AuditLogView[]>`${SELECT_ROWS} ${cond} ORDER BY sequence ${dir} LIMIT ${p.take} OFFSET ${p.skip}`,
+      this.db.$queryRaw<AuditLogView[]>`${SELECT_ROWS} ${cond} ORDER BY audit_logs.sequence ${dir} LIMIT ${p.take} OFFSET ${p.skip}`,
       this.db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM audit_logs ${cond}`,
       this.db.$queryRaw<SessionRow[]>`
         SELECT family_id::text AS "sessionId",
@@ -87,7 +87,7 @@ export class AuditViewsService {
     }
     const p = parsePagination(q);
     const [rows, count] = await Promise.all([
-      this.db.$queryRaw<AuditLogView[]>`${SELECT_ROWS} WHERE entity_type = ${type} AND entity_id = ${id}::uuid ORDER BY sequence ASC LIMIT ${p.take} OFFSET ${p.skip}`,
+      this.db.$queryRaw<AuditLogView[]>`${SELECT_ROWS} WHERE entity_type = ${type} AND entity_id = ${id}::uuid ORDER BY audit_logs.sequence ASC LIMIT ${p.take} OFFSET ${p.skip}`,
       this.db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM audit_logs WHERE entity_type = ${type} AND entity_id = ${id}::uuid`,
     ]);
     const total = Number(count[0].n);
@@ -237,7 +237,7 @@ export class AuditViewsService {
         { sequence: string; createdAt: string; after: { ok?: boolean; lastSequence?: string; firstBreakSequence?: string | null; breakCount?: number; code?: string | null; checked?: number } }[]
       >`
         SELECT sequence::text AS sequence, "after", to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"
-        FROM audit_logs WHERE action = 'audit.verify' ORDER BY sequence DESC LIMIT 1`,
+        FROM audit_logs WHERE action = 'audit.verify' ORDER BY audit_logs.sequence DESC LIMIT 1`,
     ]);
     const l = last[0];
     const r = l?.after;

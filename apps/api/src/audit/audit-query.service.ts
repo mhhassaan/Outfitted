@@ -82,7 +82,7 @@ export class AuditQueryService {
              entity_type AS "entityType", entity_id::text AS "entityId", reason, "before", "after",
              abbrev(ip) AS ip, user_agent AS "userAgent", request_id AS "requestId",
              prev_hash AS "prevHash", row_hash AS "rowHash"
-      FROM audit_logs ${cond} ORDER BY sequence ${dir} LIMIT ${max + 1}`;
+      FROM audit_logs ${cond} ORDER BY audit_logs.sequence ${dir} LIMIT ${max + 1}`;
   }
 
   async list(q: ListAuditLogsQuery, scope: { all: boolean }): Promise<Page<AuditLogView>> {
@@ -102,7 +102,7 @@ export class AuditQueryService {
                entity_type AS "entityType", entity_id::text AS "entityId", reason, "before", "after",
                abbrev(ip) AS ip, user_agent AS "userAgent", request_id AS "requestId",
                prev_hash AS "prevHash", row_hash AS "rowHash"
-        FROM audit_logs ${cond} ORDER BY sequence ${dir} LIMIT ${p.take} OFFSET ${p.skip}`,
+        FROM audit_logs ${cond} ORDER BY audit_logs.sequence ${dir} LIMIT ${p.take} OFFSET ${p.skip}`,
       db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM audit_logs ${cond}`,
     ]);
     return toPage(rows as unknown as AuditLogView[], Number(count[0].n), p);
@@ -115,7 +115,7 @@ export class AuditQueryService {
     const last = await db.$queryRaw<{ createdAt: string; after: unknown; sequence: string }[]>`
       SELECT sequence::text AS sequence, "after",
              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"
-      FROM audit_logs WHERE action = 'audit.verify' ORDER BY sequence DESC LIMIT 1`;
+      FROM audit_logs WHERE action = 'audit.verify' ORDER BY audit_logs.sequence DESC LIMIT 1`;
     return {
       headSequence: head[0].last_sequence.toString(),
       headHash: head[0].last_hash,
