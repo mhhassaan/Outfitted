@@ -15,7 +15,7 @@ import { ConfirmDialog, Badge, Button, Card, CardBody, CardHeader, CardTitle, Da
 import { useStockLocations, UrgentBadge, requestRef } from '@/components/workflow/shared';
 import { api } from '@/lib/api/client';
 import { toPage, text, str, rec } from '@/lib/api/normalize';
-import { requestsApi, type ApprovalStep, type RequestDetail, type RequestLine } from '@/lib/api/requests';
+import { answerText, requestsApi, type ApprovalStep, type RequestDetail, type RequestLine } from '@/lib/api/requests';
 import { Can, useCan, useSession } from '@/lib/session';
 import { sentenceCase } from '@/lib/utils';
 
@@ -365,6 +365,12 @@ export function RequestDetailScreen({ id }: { id: string }) {
                     <dd className="whitespace-pre-wrap">{r.urgentReason ?? '-'}</dd>
                   </>
                 )}
+                {r.formAnswers.map(({ field, value }) => (
+                  <div key={field.key} className="contents">
+                    <dt className="text-fg-muted">{field.label}</dt>
+                    <dd className="whitespace-pre-wrap">{answerText(field, value)}</dd>
+                  </div>
+                ))}
               </dl>
               <div>
                 <p className="text-fg-muted">Reason</p>

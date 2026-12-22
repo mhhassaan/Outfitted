@@ -12,7 +12,7 @@ import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { toPage } from '@/lib/api/normalize';
 import { lookupsApi } from '@/lib/api/assets';
-import { requestsApi, type RequestTypeLite } from '@/lib/api/requests';
+import { answerText, requestsApi, type FormField, type RequestTypeLite } from '@/lib/api/requests';
 import { useCan, useSession } from '@/lib/session';
 import { cn, plural, sentenceCase } from '@/lib/utils';
 import {
@@ -156,6 +156,47 @@ function LineAdder({ kind, holderId, self, existing, onAdd }: { kind: string; ho
   );
 }
 
+/** One extra question of the request type (Settings > Request types). */
+function QuestionField({ field, value, error, onChange }: { field: FormField; value: unknown; error?: string; onChange: (v: unknown) => void }) {
+  if (field.type === 'boolean') return <Switch checked={value === true} onCheckedChange={onChange} label={field.label} />;
+  return (
+    <Field label={field.label} required={field.required} error={error}>
+      {(ids) =>
+        field.type === 'textarea' ? (
+          <Textarea
+            id={ids.id}
+            rows={3}
+            maxLength={2000}
+            value={typeof value === 'string' ? value : ''}
+            onChange={(e) => onChange(e.target.value)}
+            aria-invalid={ids.invalid || undefined}
+            aria-describedby={ids.describedBy}
+          />
+        ) : field.type === 'select' ? (
+          <Select
+            id={ids.id}
+            value={typeof value === 'string' && value ? value : null}
+            onValueChange={(v) => onChange(v ?? '')}
+            options={field.options.map((o) => ({ value: o, label: o }))}
+            invalid={ids.invalid}
+            aria-describedby={ids.describedBy}
+          />
+        ) : (
+          <Input
+            id={ids.id}
+            type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+            maxLength={field.type === 'text' ? 200 : undefined}
+            value={value === undefined || value === null ? '' : String(value)}
+            onChange={(e) => onChange(field.type === 'number' && e.target.value !== '' ? Number(e.target.value) : e.target.value)}
+            aria-invalid={ids.invalid || undefined}
+            aria-describedby={ids.describedBy}
+          />
+        )
+      }
+    </Field>
+  );
+}
+
 export function NewRequestScreen() {
   const router = useRouter();
   const { me } = useSession();
@@ -168,9 +209,10 @@ export function NewRequestScreen() {
   const [reason, setReason] = useState('');
   const [urgent, setUrgent] = useState(false);
   const [urgentReason, setUrgentReason] = useState('');
+  const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [requester, setRequester] = useState<ComboboxOption | null>(null);
   const [beneficiary, setBeneficiary] = useState<ComboboxOption | null>(null);
-  const [errors, setErrors] = useState<{ type?: string; lines?: string; reason?: string; urgentReason?: string; beneficiary?: string }>({});
+  const [errors, setErrors] = useState<{ type?: string; lines?: string; reason?: string; urgentReason?: string; beneficiary?: string; form?: Record<string, string> }>({});
   const [serverMsg, setServerMsg] = useState<string | null>(null);
   const [lineErrors, setLineErrors] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<'draft' | 'submit' | null>(null);
@@ -187,6 +229,7 @@ export function NewRequestScreen() {
   function chooseType(id: string | null) {
     const t = (types.data ?? []).find((x) => x.id === id) ?? null;
     setType(t);
+    setAnswers({});
     setErrors((e) => ({ ...e, type: undefined }));
     if (t) {
       setLines((cur) => keepLines(cur, t.kind));
@@ -205,7 +248,11 @@ export function NewRequestScreen() {
     }
     if (step === 2) {
       const p = reasonProblem(reason, urgent, urgentReason);
-      if (p.reason || p.urgentReason) return setErrors(p);
+      const missing = (type?.formSchema ?? []).filter((f) => f.required && f.type !== 'boolean' && (answers[f.key] === undefined || answers[f.key] === ''));
+      if (p.reason || p.urgentReason || missing.length) {
+        setErrors({ ...p, form: Object.fromEntries(missing.map((f) => [f.key, `${f.label} is required`])) });
+        return;
+      }
     }
     setErrors({});
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
@@ -225,7 +272,7 @@ export function NewRequestScreen() {
         ...(onBehalf && requester ? { requesterId: requester.value } : {}),
         ...(type.kind === 'TRANSFER' && beneficiary ? { beneficiaryId: beneficiary.value } : {}),
         lines: lines.map(lineBody),
-        formData: {},
+        formData: Object.fromEntries((type.formSchema ?? []).filter((f) => answers[f.key] !== undefined && answers[f.key] !== '').map((f) => [f.key, answers[f.key]])),
         submit,
       });
       setSent(true);
@@ -393,6 +440,9 @@ export function NewRequestScreen() {
                     />
                   )}
                 </Field>
+                {(type?.formSchema ?? []).map((f) => (
+                  <QuestionField key={f.key} field={f} value={answers[f.key]} error={errors.form?.[f.key]} onChange={(v) => setAnswers((a) => ({ ...a, [f.key]: v }))} />
+                ))}
                 <Switch checked={urgent} onCheckedChange={setUrgent} disabled={type ? !type.allowUrgent : false} label="This is urgent" />
                 {urgent && (
                   <Field label="Why is it urgent?" required error={errors.urgentReason}>
@@ -438,6 +488,12 @@ export function NewRequestScreen() {
                   </dd>
                   <dt className="text-fg-muted">Reason</dt>
                   <dd className="whitespace-pre-wrap">{reason.trim()}</dd>
+                  {(type.formSchema ?? []).map((f) => (
+                    <div key={f.key} className="contents">
+                      <dt className="text-fg-muted">{f.label}</dt>
+                      <dd className="whitespace-pre-wrap">{answerText(f, answers[f.key])}</dd>
+                    </div>
+                  ))}
                   {urgent && (
                     <>
                       <dt className="text-fg-muted">Urgent</dt>
