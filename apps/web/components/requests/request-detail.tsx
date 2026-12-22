@@ -316,20 +316,24 @@ export function RequestDetailScreen({ id }: { id: string }) {
             )}
             {iDecide && (
               <>
-                <Button variant="primary" onClick={() => setDialog('approve')} disabled={selfBlocked}>
+                <Button variant="success" onClick={() => setDialog('approve')} disabled={selfBlocked}>
                   Approve
                 </Button>
-                <Button onClick={() => setDialog('reject')} disabled={selfBlocked}>
+                <Button variant="danger" onClick={() => setDialog('reject')} disabled={selfBlocked}>
                   Reject
                 </Button>
               </>
             )}
             {pending && canOverride && !selfBlocked && (
-              <Button variant="danger" onClick={() => setDialog('override')}>
+              <Button variant="caution" onClick={() => setDialog('override')}>
                 Override
               </Button>
             )}
-            {canCancel && <Button onClick={() => setDialog('cancel')}>Cancel request</Button>}
+            {canCancel && (
+              <Button variant="danger" onClick={() => setDialog('cancel')}>
+                Cancel request
+              </Button>
+            )}
           </>
         }
       />

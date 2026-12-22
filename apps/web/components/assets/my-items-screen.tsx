@@ -131,7 +131,7 @@ export function MyItemsScreen() {
                   </Link>
                 )}
                 {h.status === 'ASSIGNED' && !h.disposalPending && !h.lossReviewPending && (
-                  <Button size="lg" leftIcon={<FileWarning className="size-4" aria-hidden />} onClick={() => setLost(h)}>
+                  <Button variant="caution" size="lg" leftIcon={<FileWarning className="size-4" aria-hidden />} onClick={() => setLost(h)}>
                     Report lost
                   </Button>
                 )}

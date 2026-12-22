@@ -224,6 +224,24 @@ time,
   --emboss-lo: oklch(0.2 0.1 25 / 0.45);
   --emboss-drop: oklch(0.3 0.15 25 / 0.4);
 }
+.emboss-success {
+  --e-base: var(--success-bg);
+  --emboss-hl: oklch(1 0 0 / 0.55);
+  --emboss-lo: oklch(0.5 0.08 155 / 0.18);
+  --emboss-drop: oklch(0.4 0.08 155 / 0.16);
+}
+.emboss-caution {
+  --e-base: var(--warning-bg);
+  --emboss-hl: oklch(1 0 0 / 0.55);
+  --emboss-lo: oklch(0.55 0.1 75 / 0.2);
+  --emboss-drop: oklch(0.45 0.1 75 / 0.16);
+}
+.dark .emboss-success,
+.dark .emboss-caution {
+  --emboss-hl: oklch(1 0 0 / 0.08);
+  --emboss-lo: oklch(0 0 0 / 0.35);
+  --emboss-drop: oklch(0 0 0 / 0.3);
+}
 .emboss-primary:hover:not(:disabled) {
   --e-base: var(--accent-hover);
 }

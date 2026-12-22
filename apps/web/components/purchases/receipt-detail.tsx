@@ -69,7 +69,7 @@ export function ReceiptDetail({ id }: { id: string }) {
           allowed && posted ? (
             <>
               <LinkButton href={`/purchases/vendor-returns/new?goodsReceiptId=${id}`}>Return received goods</LinkButton>
-              <Button variant="danger-ghost" onClick={() => setReverseOpen(true)}>
+              <Button variant="danger" onClick={() => setReverseOpen(true)}>
                 Reverse receipt
               </Button>
             </>

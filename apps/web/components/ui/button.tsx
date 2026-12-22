@@ -15,6 +15,8 @@ export const buttonVariants = cva(
         secondary: 'emboss border border-border-strong bg-surface text-fg',
         ghost: 'text-fg-muted hover:bg-surface-2 hover:text-fg',
         danger: 'emboss emboss-danger bg-danger text-white',
+        success: 'emboss emboss-success border border-success-border bg-success-bg text-success-fg',
+        caution: 'emboss emboss-caution border border-warning-border bg-warning-bg text-warning-fg',
         'danger-ghost': 'text-danger-fg hover:bg-danger-bg',
         link: 'text-accent underline-offset-4 hover:underline',
       },
