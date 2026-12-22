@@ -97,6 +97,22 @@ describe('purchase requests, quotes and orders (SRS 3.10)', () => {
     expect(await auditActions(w.owner, result.body.id)).toEqual(expect.arrayContaining(['purchase.request.create', 'purchase.request.submit', 'purchase.approve']));
   });
 
+  it('starts a purchase draft from an approved request line for a store keeper with the all scope', async () => {
+    const created = await w.emp.c.post('/requests', {
+      requestTypeId: w.types.NEW_ITEM,
+      reason: 'A headset for the new support desk',
+      lines: [{ itemModelId: w.cat.headset.id, quantity: 1 }],
+      submit: true,
+    });
+    expect(created.status).toBe(201);
+    await w.lead.c.post(`/approvals/${created.body.approvals[0].id}/approve`, { comment: 'Fine' }).expect(200);
+    const lineId = created.body.lines[0].id as string;
+    const draft = await w.store.c.post('/purchase-requests', { departmentId: w.deptId, justification: 'No headset in stock for the approved request', sourceRequestLineId: lineId });
+    expect(draft.status).toBe(201);
+    expect(draft.body).toMatchObject({ status: 'DRAFT', lines: [{ itemModelId: w.cat.headset.id, quantity: '1' }] });
+    await w.emp.c.post('/purchase-requests', { departmentId: w.deptId, justification: 'Employees cannot start a purchase', sourceRequestLineId: lineId }).expect(403);
+  });
+
   it('checks the quote threshold, keeps quote attachments scoped, and applies the chosen price and vendor', async () => {
     const draft = await create('100000');
     expect(draft.status).toBe(201);
