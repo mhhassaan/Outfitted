@@ -42,7 +42,7 @@ export function Drawer({ open, onOpenChange, title, description, side = 'right',
             </BaseDialog.Close>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-          {footer && <div className="flex justify-end gap-2 border-t border-border px-4 py-3">{footer}</div>}
+          {footer && <div className="flex justify-end gap-2 border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>

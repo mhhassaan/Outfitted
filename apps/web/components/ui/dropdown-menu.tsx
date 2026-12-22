@@ -1,6 +1,7 @@
 'use client';
 
 import { Menu } from '@base-ui/react/menu';
+import Link from 'next/link';
 import type { ReactElement, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -16,7 +17,8 @@ export interface MenuAction {
 
 export type MenuEntryDef = MenuAction | 'separator';
 
-const itemClass = 'flex min-h-8 cursor-default items-center gap-2 rounded-[5px] px-2 py-1.5 text-[13px] outline-none select-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent-soft';
+const itemClass =
+  'flex min-h-8 cursor-default pointer-coarse:min-h-10 items-center gap-2 rounded-[5px] px-2 py-1.5 text-[13px] outline-none select-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent-soft';
 
 /** Dropdown menu of actions (row actions, user menu). Items can be links via `href`. */
 export function DropdownMenu({ trigger, entries, align = 'end', className }: { trigger: ReactElement; entries: MenuEntryDef[]; align?: 'start' | 'center' | 'end'; className?: string }) {
@@ -30,7 +32,7 @@ export function DropdownMenu({ trigger, entries, align = 'end', className }: { t
               e === 'separator' ? (
                 <Menu.Separator key={`sep-${i}`} className="my-1 h-px bg-border" />
               ) : (
-                <Menu.Item key={e.key} disabled={e.disabled} onClick={e.onSelect} render={e.href ? <a href={e.href} /> : undefined} className={cn(itemClass, e.danger && 'text-danger-fg')}>
+                <Menu.Item key={e.key} disabled={e.disabled} onClick={e.onSelect} render={e.href ? <Link href={e.href} /> : undefined} className={cn(itemClass, e.danger && 'text-danger-fg')}>
                   {e.icon && <span className="text-fg-subtle [&_svg]:size-4">{e.icon}</span>}
                   {e.label}
                 </Menu.Item>
