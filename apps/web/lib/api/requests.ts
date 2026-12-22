@@ -82,6 +82,16 @@ export interface RequestDetail extends RequestRow {
   /** Id of the step that is waiting now (target of Approve and Override), when the API says so. */
   currentApprovalId: string | null;
   assetId: string | null;
+  /** The questions of the request type with the answers given. */
+  formAnswers: { field: FormField; value: unknown }[];
+}
+
+export interface FormField {
+  key: string;
+  label: string;
+  type: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'boolean';
+  options: string[];
+  required: boolean;
 }
 
 export interface RequestTypeLite {
@@ -91,6 +101,25 @@ export interface RequestTypeLite {
   kind: string;
   allowUrgent: boolean;
   description: string | null;
+  /** The extra questions of the type (Settings > Request types). */
+  formSchema: FormField[];
+}
+
+const FIELD_TYPES = ['text', 'textarea', 'number', 'date', 'select', 'boolean'];
+export function formFieldsOf(value: unknown): FormField[] {
+  return arr(value).flatMap((raw) => {
+    const f = rec(raw);
+    const type = text(f.type, 'text');
+    if (!f.key || !FIELD_TYPES.includes(type)) return [];
+    return [{ key: text(f.key), label: text(f.label, text(f.key)), type: type as FormField['type'], options: arr(f.options).map((o) => text(o)), required: bool(f.required) }];
+  });
+}
+
+/** One answer as a short sentence part for review and detail screens. */
+export function answerText(field: FormField, value: unknown): string {
+  if (value === undefined || value === null || value === '') return '-';
+  if (field.type === 'boolean') return value === true ? 'Yes' : 'No';
+  return String(value);
 }
 
 function lineOf(r: Rec): RequestLine {
@@ -186,6 +215,7 @@ export function requestDetailOf(r: Rec): RequestDetail {
     decidedAt: str(r.decidedAt),
     currentApprovalId: str(r.currentApprovalId) ?? live?.id ?? null,
     assetId: str(r.assetId),
+    formAnswers: formFieldsOf(rec(r.requestType).formSchema).map((field) => ({ field, value: rec(r.formData)[field.key] })),
   };
 }
 
@@ -268,6 +298,7 @@ export const requestsApi = {
       kind: text(r.kind, 'NEW_ITEM'),
       allowUrgent: r.allowUrgent === undefined ? true : bool(r.allowUrgent),
       description: str(r.description),
+      formSchema: formFieldsOf(r.formSchema),
     })).items,
 };
 

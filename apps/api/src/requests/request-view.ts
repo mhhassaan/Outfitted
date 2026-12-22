@@ -20,7 +20,7 @@ export const REQUEST_DETAIL_INCLUDE = {
   createdBy: person,
   cancelledBy: person,
   overriddenBy: person,
-  requestType: { select: { id: true, code: true, name: true, kind: true, requiresApproval: true, allowUrgent: true } },
+  requestType: { select: { id: true, code: true, name: true, kind: true, requiresApproval: true, allowUrgent: true, formSchema: true } },
   requestLinesByRequest: {
     orderBy: { createdAt: 'asc' },
     include: {
