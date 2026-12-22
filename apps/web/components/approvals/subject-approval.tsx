@@ -41,10 +41,12 @@ export function SubjectApproval({ subject, subjectId }: { subject: ApprovalSubje
       </ol>
       {decisionId && (
         <div className="flex gap-2">
-          <Button variant="primary" onClick={() => setAction('approve')}>
+          <Button variant="success" onClick={() => setAction('approve')}>
             Approve
           </Button>
-          <Button onClick={() => setAction('reject')}>Reject</Button>
+          <Button variant="danger" onClick={() => setAction('reject')}>
+            Reject
+          </Button>
           <ApproveDialog {...common} writeOff={subject === 'WRITE_OFF'} open={action === 'approve'} />
           <RejectDialog {...common} open={action === 'reject'} />
         </div>

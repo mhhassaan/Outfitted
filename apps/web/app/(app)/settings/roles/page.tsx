@@ -164,7 +164,7 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
             </Button>
           )}
           {canEdit && !role.isSystem && !role.archived && (
-            <Button size="sm" leftIcon={<Power className="size-3.5" aria-hidden />} onClick={() => setDialog('deactivate')}>
+            <Button variant="caution" size="sm" leftIcon={<Power className="size-3.5" aria-hidden />} onClick={() => setDialog('deactivate')}>
               Deactivate
             </Button>
           )}

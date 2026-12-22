@@ -91,7 +91,7 @@ function Row({ row, meId, tab, onAction }: { row: ApprovalRow; meId?: string; ta
           <Button size="sm" variant="success" onClick={() => onAction('approve', row)} disabled={own} aria-label={`Approve ${row.subjectLabel}`}>
             Approve
           </Button>
-          <Button size="sm" onClick={() => onAction('reject', row)} disabled={own} aria-label={`Reject ${row.subjectLabel}`}>
+          <Button variant="danger" size="sm" onClick={() => onAction('reject', row)} disabled={own} aria-label={`Reject ${row.subjectLabel}`}>
             Reject
           </Button>
           <Button size="sm" onClick={() => onAction('delegate', row)} aria-label={`Delegate ${row.subjectLabel}`}>

@@ -224,7 +224,11 @@ export function TicketDetailScreen({ id }: { id: string }) {
         </Button>
       )}
       {can('edit') && <Button onClick={() => setDialog('edit')}>Update</Button>}
-      {can('report-lost') && <Button onClick={() => setReportLost(true)}>Report asset lost</Button>}
+      {can('report-lost') && (
+        <Button variant="caution" onClick={() => setReportLost(true)}>
+          Report asset lost
+        </Button>
+      )}
       {can('loaner:issue') && <Button onClick={() => setDialog('loaner')}>Issue loaner</Button>}
       {can('reopen') && (
         <Button leftIcon={<RotateCcw className="size-3.5" aria-hidden />} onClick={() => setConfirm('reopen')}>

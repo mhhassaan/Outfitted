@@ -94,7 +94,7 @@ export default function AdminChangesPage() {
             <Button size="sm" variant="primary" onClick={() => setAction({ kind: 'confirm', change: r })}>
               Confirm
             </Button>
-            <Button size="sm" onClick={() => setAction({ kind: 'reject', change: r })}>
+            <Button variant="danger" size="sm" onClick={() => setAction({ kind: 'reject', change: r })}>
               Reject
             </Button>
           </div>

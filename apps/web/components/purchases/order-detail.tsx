@@ -89,8 +89,16 @@ export function PurchaseOrderDetail({ id }: { id: string }) {
                 Record receipt
               </LinkButton>
             )}
-            {mayReceive && row.status === 'PARTIALLY_RECEIVED' && <Button onClick={() => setDialog('short')}>Short close</Button>}
-            {mayCancel && <Button onClick={() => setDialog('cancel')}>Cancel order</Button>}
+            {mayReceive && row.status === 'PARTIALLY_RECEIVED' && (
+              <Button variant="caution" onClick={() => setDialog('short')}>
+                Short close
+              </Button>
+            )}
+            {mayCancel && (
+              <Button variant="danger" onClick={() => setDialog('cancel')}>
+                Cancel order
+              </Button>
+            )}
           </>
         }
       />
