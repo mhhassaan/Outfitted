@@ -12,7 +12,7 @@ import { ADMIN_ROLE_CODES } from './auth.constants';
 import { AuthMailer } from './auth-mailer.service';
 import { AuthNotifier } from './auth-notifier.service';
 import { MIN, LoginThrottleService } from './login-throttle.service';
-import { menuFor } from './menu';
+import { menuFor, withApprovalsEntry } from './menu';
 import { AccessEntry, PermissionCacheService } from './permission-cache.service';
 import { PasswordService } from './password.service';
 import { SessionView, TokenPair, TokenService, sha256 } from './token.service';
@@ -263,9 +263,18 @@ export class AuthService {
       } satisfies AuthUserView,
       roles: entry.roles,
       permissions: permissionList(entry),
-      menu: menuFor(new Set(entry.permissions.keys())),
+      menu: withApprovalsEntry(menuFor(new Set(entry.permissions.keys())), await this.hasOpenApprovalWork(principal.userId)),
       mustChangePassword: entry.mustChangePassword,
     };
+  }
+
+  /** An open approval step or an active delegation (FR-REQ-047): lets the Approvals menu show without `requests.approve`. */
+  private async hasOpenApprovalWork(userId: string): Promise<boolean> {
+    const now = this.clock.now();
+    const rows = await this.prisma.client.$queryRaw<{ n: number }[]>`
+      SELECT 1 AS n WHERE EXISTS (SELECT 1 FROM approvals a WHERE a.approver_id = ${userId}::uuid AND a.status IN ('PENDING', 'ESCALATED'))
+         OR EXISTS (SELECT 1 FROM delegations d WHERE d.delegate_id = ${userId}::uuid AND d.revoked_at IS NULL AND d.starts_at <= ${now} AND d.ends_at > ${now})`;
+    return rows.length > 0;
   }
 
   // ---- change password --------------------------------------------------------------------------------------------

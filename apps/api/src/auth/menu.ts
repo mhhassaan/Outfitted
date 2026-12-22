@@ -45,3 +45,17 @@ export function menuFor(permissions: ReadonlySet<string>): { key: string; label:
     ...(dynamic ? { dynamic } : {}),
   }));
 }
+
+/**
+ * FR-REQ-047: the Approvals entry is also shown to people who hold an open approval step or an active delegation
+ * without `requests.approve` (fallback approver, escalation target, delegate). It goes where the entry sits in MENU.
+ */
+export function withApprovalsEntry<T extends { key: string }>(menu: T[], hasInboxAccess: boolean): (T | { key: string; label: string; path: string; dynamic: true })[] {
+  if (!hasInboxAccess || menu.some((m) => m.key === 'approvals')) return menu;
+  const entry = MENU.find((m) => m.key === 'approvals');
+  if (!entry) return menu;
+  const order = MENU.map((m) => m.key);
+  const at = menu.findIndex((m) => order.indexOf(m.key) > order.indexOf('approvals'));
+  const added = { key: entry.key, label: entry.label, path: entry.path, dynamic: true as const };
+  return at === -1 ? [...menu, added] : [...menu.slice(0, at), added, ...menu.slice(at)];
+}
