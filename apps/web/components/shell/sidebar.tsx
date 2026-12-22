@@ -2,10 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ChevronRight } from 'lucide-react';
+import { useState } from 'react';
 import type { MenuEntry } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
 import { Tooltip } from '@/components/ui';
 import { FALLBACK_ICON, NAV_ICONS } from './nav-icons';
+import { groupMenu } from './nav-groups';
 
 /** Active entry: the longest menu path that prefixes the current path, so /employees/contracts does not light up Employees. */
 export function activeKey(menu: MenuEntry[], pathname: string): string | null {
@@ -14,37 +17,92 @@ export function activeKey(menu: MenuEntry[], pathname: string): string | null {
   return best?.key ?? null;
 }
 
-/** Menu from GET /auth/me (UI-001, UI-005). Labels show on desktop and in the drawer, icons only on tablet. */
+const STORAGE = 'outfitted.nav.open';
+
+function readOpen(): string[] {
+  if (typeof window === 'undefined') return ['work'];
+  try {
+    const v = JSON.parse(window.localStorage.getItem(STORAGE) ?? 'null');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : ['work'];
+  } catch {
+    return ['work'];
+  }
+}
+
+/** Menu from GET /auth/me (UI-001, UI-005), in collapsible sections. Labels show on desktop and in the drawer, icons only on tablet. */
 export function NavList({ menu, compact, onNavigate }: { menu: MenuEntry[]; compact?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   const active = activeKey(menu, pathname);
+  const { top, sections } = groupMenu(menu);
+  const [open, setOpen] = useState<string[]>(readOpen);
+  const toggle = (id: string) =>
+    setOpen((cur) => {
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      try {
+        window.localStorage.setItem(STORAGE, JSON.stringify(next));
+      } catch {
+        /* storage is optional */
+      }
+      return next;
+    });
+
+  const item = (m: MenuEntry) => {
+    const Icon = NAV_ICONS[m.key] ?? FALLBACK_ICON;
+    const link = (
+      <Link
+        key={m.key}
+        href={m.path}
+        onClick={onNavigate}
+        aria-current={active === m.key ? 'page' : undefined}
+        aria-label={compact ? m.label : undefined}
+        className={cn(
+          'flex h-8 items-center gap-2.5 rounded-control px-2.5 text-[13px] font-medium text-fg-muted transition-colors duration-100 hover:bg-surface-2 hover:text-fg',
+          'aria-[current=page]:bg-accent-soft aria-[current=page]:text-fg',
+          compact && 'justify-center px-0',
+        )}
+      >
+        <Icon className="size-4 shrink-0" aria-hidden />
+        <span className={cn('truncate', compact && 'sr-only')}>{m.label}</span>
+      </Link>
+    );
+    return compact ? (
+      <Tooltip key={m.key} label={m.label} side="right">
+        {link}
+      </Tooltip>
+    ) : (
+      link
+    );
+  };
+
   return (
     <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
-      {menu.map((m) => {
-        const Icon = NAV_ICONS[m.key] ?? FALLBACK_ICON;
-        const link = (
-          <Link
-            key={m.key}
-            href={m.path}
-            onClick={onNavigate}
-            aria-current={active === m.key ? 'page' : undefined}
-            aria-label={compact ? m.label : undefined}
-            className={cn(
-              'flex h-8 items-center gap-2.5 rounded-control px-2.5 text-[13px] font-medium text-fg-muted transition-colors duration-100 hover:bg-surface-2 hover:text-fg',
-              'aria-[current=page]:bg-accent-soft aria-[current=page]:text-fg',
-              compact && 'justify-center px-0',
+      {top.map(item)}
+      {sections.map((s) => {
+        const hasActive = s.entries.some((e) => e.key === active);
+        // The section of the current page stays open, so the user always sees where they are.
+        const expanded = compact || hasActive || open.includes(s.id);
+        const panel = `nav-sec-${s.id}`;
+        return (
+          <div key={s.id} className={cn(compact ? 'mt-1 border-t border-border pt-1' : 'mt-2')}>
+            {!compact && (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={panel}
+                disabled={hasActive}
+                onClick={() => toggle(s.id)}
+                className="press flex h-7 w-full items-center justify-between rounded-control px-2.5 text-[11px] font-medium tracking-wide text-fg-subtle uppercase hover:text-fg disabled:cursor-default disabled:hover:text-fg-subtle"
+              >
+                <span>{s.label}</span>
+                <ChevronRight className={cn('size-3.5 transition-transform duration-150', expanded && 'rotate-90')} aria-hidden />
+              </button>
             )}
-          >
-            <Icon className="size-4 shrink-0" aria-hidden />
-            <span className={cn('truncate', compact && 'sr-only')}>{m.label}</span>
-          </Link>
-        );
-        return compact ? (
-          <Tooltip key={m.key} label={m.label} side="right">
-            {link}
-          </Tooltip>
-        ) : (
-          link
+            {expanded && (
+              <div id={panel} className="flex flex-col gap-0.5">
+                {s.entries.map(item)}
+              </div>
+            )}
+          </div>
         );
       })}
     </nav>

@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </main>
         </div>
       </div>
-      <CommandMenu menu={me.menu} open={cmd} onOpenChange={setCmd} />
+      <CommandMenu me={me} menu={me.menu} open={cmd} onOpenChange={setCmd} />
     </div>
   );
 }
