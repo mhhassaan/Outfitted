@@ -46,7 +46,7 @@ export default function DashboardPage() {
           </>
         }
       />
-      {!executive && <WaitingBlock />}
+      <WaitingBlock />
       {executive ? (
         query.isError && !query.data ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />

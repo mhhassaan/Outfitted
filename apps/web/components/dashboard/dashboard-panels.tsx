@@ -109,7 +109,7 @@ function SummaryRow({ row, onAction }: { row: DashboardRow; onAction: (action: A
             </Button>
           )}
           {row.approval.canOverride && (
-            <Button size="sm" variant="ghost" aria-label={`Override ${row.label}`} onClick={() => onAction({ row, kind: 'override' })}>
+            <Button size="sm" aria-label={`Override ${row.label}`} onClick={() => onAction({ row, kind: 'override' })}>
               Override
             </Button>
           )}
