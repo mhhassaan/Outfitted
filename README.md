@@ -169,6 +169,15 @@ Apply pending migrations with `npm run db:setup` and regenerate the client with 
 
 Deviations from SRS 4.9 worth knowing: the audit actor is `IMPORT` instead of a demo user (there are no business services to impersonate yet); small mode has Engineering 8 and Sales 4 users (instead of 9 and 3) so that the department heads and the required contractor fit in 30; `hr@` and `it@` are also the heads of their one- and two-person departments; ASSET group categories (IT, Computers, ...) carry their own tag prefixes because the database requires one on every ASSET category.
 
+## Phase 6C kits and request types
+
+Closes two SRS configurability gaps found when Codex's Phase 5 to 6B work was audited against v1.3. No migration is needed.
+
+- **Kits** (FR-CFG-020, SCR-67). `GET/POST /kits`, `GET/PUT /kits/{id}` and `POST /kits/{id}/archive`, screen at Settings → Kits. A kit has items (item model or license, quantity, stays with the desk), an optional base kit, department, role, employment types and a pre-approved flag. Loops in base kits are refused, and a kit that is a department default or the base of another kit cannot be archived.
+- **Request types** (FR-CFG-022, SCR-68). `POST /request-types` and `PATCH /request-types/{id}`, screen at Settings → Request types. Extra form questions are saved on the type. The kind is locked once requests use the type, and `active: false` archives it.
+- Both need `settings.manage`, every change is audited with before and after values, and the e2e suite is `apps/api/test/kits-request-types.e2e-spec.ts`. See the [screenshots](docs/screenshots/phase-6c).
+- Known limit: request forms do not yet render the extra questions of a type, and answers are not stored on the request.
+
 ## Phase 6A reports and inbox
 
 Apply the forward migration and regenerate the Prisma client with `npm run db:migrate` and `npm run db:generate`. See the [desktop screenshots](docs/screenshots/phase-6a).

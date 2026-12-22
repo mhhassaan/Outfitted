@@ -9,6 +9,7 @@ import { RequestsSystem } from './request-system.service';
 import { RequestFulfilment } from './request-fulfilment.service';
 import { LICENSE_SEAT_PORT, STOCK_ISSUE_PORT, UnboundStockIssuePort } from './request-ports';
 import { RequestTypesController, RequestsController } from './requests.controller';
+import { RequestTypesService } from './request-types.service';
 import { RequestsService } from './requests.service';
 
 /**
@@ -23,6 +24,7 @@ import { RequestsService } from './requests.service';
     RequestCosts,
     RequestApprovalHandler,
     RequestsService,
+    RequestTypesService,
     RequestFulfilment,
     RequestsSystem,
     { provide: STOCK_ISSUE_PORT, useClass: UnboundStockIssuePort },
