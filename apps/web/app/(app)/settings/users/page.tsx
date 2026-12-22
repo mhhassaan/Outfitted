@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, LogOut, Plus, Unlock, UserX, Upload } from 'lucide-react';
+import { KeyRound, LogOut, Plus, ShieldCheck, Unlock, UserX, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { z } from 'zod';
@@ -19,6 +19,7 @@ import { useListParams, useUrlState } from '@/lib/hooks/use-url-state';
 import { useCan } from '@/lib/session';
 import { sentenceCase } from '@/lib/utils';
 import { FormDrawer, nullIfEmpty } from '../_components/kit';
+import { RolesDialog } from './roles-dialog';
 
 const ADMIN_ROLES = ['SYSTEM_ADMIN', 'SUPER_ADMIN'];
 
@@ -199,6 +200,7 @@ function UsersInner() {
   const [pw, setPw] = useState<{ name: string; password?: string } | null>(null);
   const [action, setAction] = useState<{ kind: ActionKind; user: UserRow } | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [rolesFor, setRolesFor] = useState<UserRow | null>(null);
 
   const run = useMutation({
     mutationFn: async ({ kind, user, reason }: { kind: ActionKind; user: UserRow; reason: string }) => {
@@ -303,6 +305,16 @@ function UsersInner() {
                           setBlocked(null);
                           setAction({ kind: 'unlock', user: r });
                         },
+                      },
+                    ]
+                  : []),
+                ...(manage
+                  ? [
+                      {
+                        key: 'roles',
+                        label: 'Change roles',
+                        icon: <ShieldCheck className="size-3.5" aria-hidden />,
+                        onSelect: () => setRolesFor(r),
                       },
                     ]
                   : []),
@@ -418,6 +430,7 @@ function UsersInner() {
         />
       )}
       <TempPasswordDialog open={!!pw} onClose={() => setPw(null)} name={pw?.name ?? ''} password={pw?.password} />
+      {rolesFor && <RolesDialog user={rolesFor} onClose={() => setRolesFor(null)} />}
       {action && (
         <ReasonDialog
           open

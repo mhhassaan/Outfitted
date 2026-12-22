@@ -84,6 +84,8 @@ export const usersApi = {
   deactivate: (id: string, reason: string) => api.post(`/users/${id}/deactivate`, { reason }),
   resetPassword: (id: string, reason: string) => api.post<{ temporaryPassword?: string; status: 'DONE' | 'PENDING_CONFIRMATION'; pendingChangeId?: string }>(`/users/${id}/reset-password`, { reason }),
   revokeSessions: (id: string, reason: string) => api.post(`/users/${id}/revoke-sessions`, { reason }),
+  /** The complete role set. Answers 200 when applied, 202 when a SYSTEM_ADMIN or SUPER_ADMIN change waits for a second person. */
+  setRoles: (id: string, b: { roleIds: string[]; reason: string }) => api.put<{ user: UserRow; adminChanges?: { id: string }[] }>(`/users/${id}/roles`, b),
 };
 
 export interface SettingRow {
