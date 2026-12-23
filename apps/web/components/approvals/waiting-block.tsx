@@ -3,9 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, Check, ClipboardCheck, FileClock, Inbox, KeyRound, Package, PenLine, Undo2, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import Link from 'next/link';
-import { Badge, Card, CardBody, CardHeader, CardTitle, ErrorState, LinkButton, Skeleton } from '@/components/ui';
-import { waitingApi, type WaitingGroup, type WaitingItem } from '@/lib/api/requests';
+import { Badge, Card, CardHeader, CardTitle, ErrorState, LinkButton, Skeleton } from '@/components/ui';
+import { waitingApi, type WaitingItem } from '@/lib/api/requests';
 import { cn, plural } from '@/lib/utils';
 
 export function useWaiting() {
@@ -16,53 +15,6 @@ export function useWaiting() {
 function ageText(i: WaitingItem): string | null {
   if (i.ageDays === null) return null;
   return i.ageDays === 0 ? 'Today' : plural(i.ageDays, 'day');
-}
-
-function Row({ item }: { item: WaitingItem }) {
-  const age = ageText(item);
-  return (
-    <li className={cn('flex items-center gap-3 px-4 py-2.5 text-[13px]', item.overdue && 'bg-warning-bg/40')} data-overdue={item.overdue || undefined}>
-      <div className="min-w-0 flex-1">
-        {item.href ? (
-          <Link href={item.href} className="font-medium text-accent hover:underline">
-            {item.label}
-          </Link>
-        ) : (
-          <span className="font-medium">{item.label}</span>
-        )}
-        {item.detail && <p className="truncate text-xs text-fg-muted">{item.detail}</p>}
-      </div>
-      {item.escalated ? <Badge tone="warning">Escalated</Badge> : item.overdue ? <Badge tone="warning">{item.ageDays === null ? 'Due soon' : 'Overdue'}</Badge> : null}
-      {age && <span className="w-14 shrink-0 text-right text-xs text-fg-muted tnum">{age}</span>}
-    </li>
-  );
-}
-
-export function WaitingGroupCard({ group, limit }: { group: WaitingGroup; limit?: number }) {
-  const shown = limit ? group.items.slice(0, limit) : group.items;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{group.title}</CardTitle>
-        <Badge>{plural(group.count, 'item')}</Badge>
-      </CardHeader>
-      <CardBody className="p-0">
-        <ul className="divide-y divide-border">
-          {shown.map((i) => (
-            <Row key={`${group.key}-${i.id}`} item={i} />
-          ))}
-        </ul>
-        {group.count > shown.length && (
-          <p className="border-t border-border px-4 py-2 text-xs text-fg-muted">
-            {group.count - shown.length} more.{' '}
-            <Link href="/waiting" className="text-accent hover:underline">
-              Open the full list
-            </Link>
-          </p>
-        )}
-      </CardBody>
-    </Card>
-  );
 }
 
 const GROUP_LOOK: Record<string, { icon: LucideIcon; open: string }> = {
@@ -116,29 +68,33 @@ function WaitingRow({ item, openLabel, Icon }: { item: WaitingItem; openLabel: s
  * computed live by GET /me/waiting, oldest first, with a highlight once an item passed the escalation threshold.
  * One tile per source with its count. The tiles pick which list shows below; the panel keeps one fixed height.
  */
-export function WaitingBlock({ className }: { limit?: number; className?: string }) {
+export function WaitingBlock({ className, slots = SLOTS, standalone = false }: { limit?: number; className?: string; slots?: number; standalone?: boolean }) {
   const q = useWaiting();
   const groups = (q.data?.groups ?? []).filter((g) => g.count > 0);
   const [picked, setPicked] = useState<string | null>(null);
   const active = groups.find((g) => g.key === picked) ?? groups.find((g) => g.items.some((i) => i.overdue)) ?? groups[0];
   const look = (active && GROUP_LOOK[active.key]) || FALLBACK_LOOK;
-  const shown = active ? active.items.slice(0, SLOTS) : [];
+  const shown = active ? active.items.slice(0, slots) : [];
   return (
     <section aria-label="Waiting for me" className={cn('mb-4', className)} data-testid="waiting-block">
-      <Card className="flex h-[420px] flex-col overflow-hidden">
+      <Card className="flex flex-col overflow-hidden" style={{ height: 56 + 96 + slots * ROW_H + 1 + 40 + 2 }}>
         <CardHeader className="h-14 shrink-0">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
-              <Inbox className="size-4" aria-hidden />
-            </span>
-            <CardTitle className="truncate">Waiting for me</CardTitle>
-          </div>
-          <div className="flex items-center gap-2">
+          {!standalone && (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
+                <Inbox className="size-4" aria-hidden />
+              </span>
+              <CardTitle className="truncate">Waiting for me</CardTitle>
+            </div>
+          )}
+          <div className={cn('flex items-center gap-2', standalone && 'flex-1')}>
             {q.data && q.data.total > 0 && <Badge tone="info">{plural(q.data.total, 'item')}</Badge>}
             {q.data && q.data.overdueCount > 0 && <Badge tone="warning">{q.data.overdueCount} overdue</Badge>}
-            <LinkButton href="/waiting" size="sm">
-              Open waiting list
-            </LinkButton>
+            {!standalone && (
+              <LinkButton href="/waiting" size="sm">
+                Open waiting list
+              </LinkButton>
+            )}
           </div>
         </CardHeader>
         {q.isLoading ? (
@@ -178,7 +134,7 @@ export function WaitingBlock({ className }: { limit?: number; className?: string
                 );
               })}
             </div>
-            <ul role="tabpanel" className="shrink-0 border-t border-border" style={{ height: SLOTS * ROW_H + 1 }}>
+            <ul role="tabpanel" className="shrink-0 border-t border-border" style={{ height: slots * ROW_H + 1 }}>
               {shown.map((i) => (
                 <WaitingRow key={`${active.key}-${i.id}`} item={i} openLabel={look.open} Icon={look.icon} />
               ))}

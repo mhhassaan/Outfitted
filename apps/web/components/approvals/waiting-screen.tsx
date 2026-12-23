@@ -1,9 +1,8 @@
 'use client';
 
-import { Badge, EmptyState, ErrorState, PageHeader } from '@/components/ui';
+import { EmptyState, ErrorState, PageHeader } from '@/components/ui';
 import { ScreenSkeleton } from '@/components/workflow/shared';
-import { plural } from '@/lib/utils';
-import { WaitingGroupCard, useWaiting } from './waiting-block';
+import { WaitingBlock, useWaiting } from './waiting-block';
 
 /** SCR-97: what needs the signed-in user's action (GET /me/waiting). */
 export function WaitingScreen() {
@@ -11,11 +10,7 @@ export function WaitingScreen() {
   const groups = (q.data?.groups ?? []).filter((g) => g.count > 0);
   return (
     <>
-      <PageHeader
-        title="Waiting for me"
-
-        actions={q.data && q.data.overdueCount > 0 ? <Badge tone="warning">{plural(q.data.overdueCount, 'item')} overdue</Badge> : undefined}
-      />
+      <PageHeader title="Waiting for me" />
       {q.isLoading ? (
         <ScreenSkeleton />
       ) : q.isError ? (
@@ -23,11 +18,7 @@ export function WaitingScreen() {
       ) : groups.length === 0 ? (
         <EmptyState title="Nothing is waiting for you" description="You are all caught up." />
       ) : (
-        <div className="grid max-w-3xl gap-4">
-          {groups.map((g) => (
-            <WaitingGroupCard key={g.key} group={g} />
-          ))}
-        </div>
+        <WaitingBlock slots={8} standalone />
       )}
     </>
   );

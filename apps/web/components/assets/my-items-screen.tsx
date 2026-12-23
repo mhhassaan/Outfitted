@@ -125,7 +125,7 @@ export function MyItemsScreen() {
                 {canFault && (
                   <Link
                     href={`/tickets/new?assetId=${h.assetId}`}
-                    className="press inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+                    className="press inline-flex h-10 flex-1 shrink-0 items-center whitespace-nowrap justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
                   >
                     <Wrench className="size-4" aria-hidden /> Report fault
                   </Link>
@@ -209,7 +209,7 @@ export function MyItemsScreen() {
                     {canFault && (
                       <Link
                         href={`/tickets/new?assetId=${l.assetId}`}
-                        className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+                        className="press inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
                       >
                         <Wrench className="size-4" aria-hidden /> Report fault
                       </Link>
