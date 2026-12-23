@@ -7,16 +7,17 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { cn } from '@/lib/utils';
 
 export const buttonVariants = cva(
-  'press hit-slop inline-flex shrink-0 [&_svg]:shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
+  'press hit-slop capitalize inline-flex shrink-0 [&_svg]:shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
   {
     variants: {
       variant: {
         primary: 'emboss emboss-primary bg-accent text-accent-fg hover:bg-accent-hover',
-        secondary: 'emboss border border-border-strong bg-surface text-fg',
+        secondary: 'emboss emboss-neutral bg-neutral-solid text-neutral-solid-fg',
         ghost: 'text-fg-muted hover:bg-surface-2 hover:text-fg',
         danger: 'emboss emboss-danger bg-danger text-white',
-        success: 'emboss emboss-success border border-success-border bg-success-bg text-success-fg',
-        caution: 'emboss emboss-caution border border-warning-border bg-warning-bg text-warning-fg',
+        success: 'emboss emboss-success bg-success-solid text-success-solid-fg',
+        caution: 'emboss emboss-caution bg-warning-solid text-warning-solid-fg',
+        info: 'emboss emboss-info border border-border-strong bg-info-solid text-info-solid-fg',
         'danger-ghost': 'text-danger-fg hover:bg-danger-bg',
         link: 'text-accent underline-offset-4 hover:underline',
       },
@@ -64,7 +65,7 @@ export function IconButton({ label, className, variant = 'ghost', size = 'md', c
 export function LinkButton({
   href,
   children,
-  variant = 'secondary',
+  variant = 'info',
   size = 'md',
   className,
   leftIcon,

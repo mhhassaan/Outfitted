@@ -38,7 +38,7 @@ export default function DashboardPage() {
     <DashboardPanels panels={query.data.panels} lead={<WaitingBlock limit={4} className="mb-0" />} roleCodes={me?.roles.map((r) => r.code) ?? []} onDecision={() => void query.refetch()} />
   ) : null;
   return (
-    <div className="mx-auto max-w-7xl 2xl:max-w-[115rem]">
+    <div className="mx-auto max-w-[115rem]">
       <PageHeader
         title={first ? `Welcome, ${first}` : 'Dashboard'}
         actions={
