@@ -26,6 +26,8 @@ export function applyApiErrors<T extends FieldValues>(form: UseFormReturn<T, unk
     return false;
   }
   const fields = error.fields;
+  // A field the form does not show cannot display its message, so those messages go to the banner.
+  known ??= Object.keys(form.getValues() as Record<string, unknown>);
   const leftovers: string[] = [];
   let first = true;
   for (const f of fields) {
