@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { MetaLine } from '@/components/ui/meta-line';
 import { CalendarClock, Check, ClipboardCheck, FileClock, Inbox, KeyRound, Package, PenLine, Undo2, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Card, CardHeader, CardTitle, ErrorState, LinkButton, Skeleton } from '@/components/ui';
@@ -48,7 +49,7 @@ function WaitingRow({ item, openLabel, Icon }: { item: WaitingItem; openLabel: s
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{item.label}</p>
-        {item.detail && <p className="truncate text-xs text-fg-muted">{item.detail}</p>}
+        {item.detail && <MetaLine text={item.detail} />}
       </div>
       {item.escalated ? <Badge tone="warning">Escalated</Badge> : item.overdue ? <Badge tone="warning">{item.ageDays === null ? 'Due soon' : 'Overdue'}</Badge> : null}
       <span className="w-16 shrink-0 whitespace-nowrap text-right text-xs text-fg-muted tnum">{age}</span>

@@ -597,3 +597,26 @@ time,
     animation: none;
   }
 }
+
+/* Supporting text under a row title (MetaLine). Parts are spans; no separator glyph. */
+.meta-line {
+  color: var(--fg-muted);
+}
+.meta-part + .meta-part {
+  margin-left: 0.75rem;
+  color: var(--fg-subtle);
+}
+html[data-meta='b'] .meta-part + .meta-part {
+  margin-left: 0.5rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--border-strong);
+}
+html[data-meta='c'] .meta-part + .meta-part {
+  margin-left: 0.5rem;
+}
+html[data-meta='c'] .meta-part[data-kind='wait']::before {
+  content: 'waiting ';
+}
+html[data-meta='c'] .meta-part[data-kind='wait'][data-kind]:first-letter {
+  text-transform: lowercase;
+}

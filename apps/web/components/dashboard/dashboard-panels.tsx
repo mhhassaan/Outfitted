@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { MetaLine } from '@/components/ui/meta-line';
 import {
   Activity,
   ArrowLeftRight,
@@ -130,7 +131,7 @@ export function SummaryRow({ row, onAction, hasActions }: { row: DashboardRow; o
         ) : (
           <span className="block truncate font-medium">{row.label}</span>
         )}
-        {row.detail && <p className="mt-0.5 truncate text-xs text-fg-muted">{row.detail}</p>}
+        {row.detail && <MetaLine text={row.detail} className="mt-0.5" />}
       </div>
       {row.date !== undefined && <DateText value={row.date} className="w-20 shrink-0 whitespace-nowrap text-right text-xs text-fg-muted" />}
       {row.status && (
