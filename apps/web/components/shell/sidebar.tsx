@@ -96,9 +96,6 @@ export function NavList({ menu, compact, onNavigate }: { menu: MenuEntry[]; comp
               >
                 <span>{s.label}</span>
                 <span className="h-px flex-1 bg-border" aria-hidden />
-                <span className="font-medium tracking-normal tabular-nums" aria-label={`${s.entries.length} pages`}>
-                  {s.entries.length}
-                </span>
                 <ChevronRight className={cn('size-3.5 shrink-0 transition-transform duration-150', expanded && 'rotate-90')} aria-hidden />
               </button>
             )}
