@@ -119,7 +119,7 @@ function StatusDistribution({ metrics }: { metrics: DashboardMetric[] }) {
   );
 }
 
-function SummaryRow({ row, onAction }: { row: DashboardRow; onAction: (action: Action) => void }) {
+function SummaryRow({ row, onAction, hasActions }: { row: DashboardRow; onAction: (action: Action) => void; hasActions: boolean }) {
   return (
     <li className="flex h-14 items-center gap-3 px-4 text-[13px]">
       <div className="min-w-0 flex-1">
@@ -132,20 +132,20 @@ function SummaryRow({ row, onAction }: { row: DashboardRow; onAction: (action: A
         )}
         {row.detail && <p className="mt-0.5 truncate text-xs text-fg-muted">{row.detail}</p>}
       </div>
-      {row.date !== undefined && <DateText value={row.date} className="shrink-0 whitespace-nowrap text-xs text-fg-muted" />}
+      {row.date !== undefined && <DateText value={row.date} className="w-20 shrink-0 whitespace-nowrap text-right text-xs text-fg-muted" />}
       {row.status && (
-        <span className="shrink-0">
+        <span className="flex min-w-36 shrink-0 justify-end">
           <StatusBadge value={row.status} />
         </span>
       )}
-      {(row.approval?.canApprove || row.approval?.canOverride) && (
-        <div className="flex shrink-0 items-center gap-1">
-          {row.approval.canApprove && (
+      {hasActions && (
+        <div className="flex w-40 shrink-0 items-center justify-end gap-1">
+          {row.approval?.canApprove && (
             <Button size="sm" variant="success" aria-label={`Approve ${row.label}`} onClick={() => onAction({ row, kind: 'approve' })}>
               Approve
             </Button>
           )}
-          {row.approval.canOverride && (
+          {row.approval?.canOverride && (
             <Button size="sm" variant="caution" aria-label={`Override ${row.label}`} onClick={() => onAction({ row, kind: 'override' })}>
               Override
             </Button>
@@ -324,7 +324,7 @@ function OverviewPanel({ panel, onAction, span }: { panel: DashboardPanel; onAct
           {panel.rows.length ? (
             <ul className="divide-y divide-border" style={{ minHeight: `${ROW_SLOTS * 3.5}rem` }}>
               {panel.rows.map((row) => (
-                <SummaryRow key={row.id} row={row} onAction={onAction} />
+                <SummaryRow key={row.id} row={row} onAction={onAction} hasActions={!!panel.rows?.some((r) => r.approval?.canApprove || r.approval?.canOverride)} />
               ))}
             </ul>
           ) : (

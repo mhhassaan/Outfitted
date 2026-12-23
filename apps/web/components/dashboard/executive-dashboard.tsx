@@ -87,6 +87,7 @@ const SLOTS = 5;
 function DecisionsCard({ panel, loading, onAction }: { panel?: DashboardPanel; loading?: boolean; onAction: (a: Action) => void }) {
   const rows: DashboardRow[] = panel?.rows ?? [];
   const total = Number(panel?.metrics?.[0]?.value ?? 0);
+  const hasActions = rows.some((r) => r.approval?.canApprove || r.approval?.canOverride);
   return (
     <section className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface lg:col-span-2" aria-label="All pending approvals">
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
@@ -126,15 +127,19 @@ function DecisionsCard({ panel, loading, onAction }: { panel?: DashboardPanel; l
                       </p>
                     )}
                   </div>
-                  {row.status && <StatusBadge value={row.status} />}
-                  {(row.approval?.canApprove || row.approval?.canOverride) && (
-                    <div className="flex shrink-0 items-center gap-1">
-                      {row.approval.canApprove && (
+                  {row.status && (
+                    <span className="flex min-w-36 shrink-0 justify-end">
+                      <StatusBadge value={row.status} />
+                    </span>
+                  )}
+                  {hasActions && (
+                    <div className="flex w-40 shrink-0 items-center justify-end gap-1">
+                      {row.approval?.canApprove && (
                         <Button size="sm" variant="success" aria-label={`Approve ${row.label}`} onClick={() => onAction({ row, kind: 'approve' })}>
                           Approve
                         </Button>
                       )}
-                      {row.approval.canOverride && (
+                      {row.approval?.canOverride && (
                         <Button size="sm" variant="caution" aria-label={`Override ${row.label}`} onClick={() => onAction({ row, kind: 'override' })}>
                           Override
                         </Button>

@@ -51,8 +51,8 @@ function WaitingRow({ item, openLabel, Icon }: { item: WaitingItem; openLabel: s
         {item.detail && <p className="truncate text-xs text-fg-muted">{item.detail}</p>}
       </div>
       {item.escalated ? <Badge tone="warning">Escalated</Badge> : item.overdue ? <Badge tone="warning">{item.ageDays === null ? 'Due soon' : 'Overdue'}</Badge> : null}
-      <span className="w-14 shrink-0 text-right text-xs text-fg-muted tnum">{age}</span>
-      <span className="flex w-28 shrink-0 justify-end">
+      <span className="w-16 shrink-0 whitespace-nowrap text-right text-xs text-fg-muted tnum">{age}</span>
+      <span className="ml-1 flex w-36 shrink-0 justify-end">
         {item.href && (
           <LinkButton href={item.href} size="sm" className="whitespace-nowrap">
             {openLabel}
