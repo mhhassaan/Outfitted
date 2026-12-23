@@ -5,8 +5,7 @@
 - [SRS v1.3](Outfitted-IMS-SRS-v1.3.md) ([.docx](Outfitted-IMS-SRS-v1.3.docx)): requirements, screens, business rules, data model.
 - [SRS gap audit](Outfitted-IMS-SRS-gap-audit.md): the audit that led to v1.3.
 - [SRS coverage](phase-6c-coverage.md): which SRS items the system covers.
-- [Entity relationship diagram](erd/outfitted-erd.html): all 65 tables. Download and open in a browser.
-- [Short ERD for GitHub](ops/erd.md): main relationships as a Mermaid diagram.
+- [Entity relationship diagram](ops/erd.md): all 65 tables in 10 groups.
 
 ## Use the system
 

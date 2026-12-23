@@ -6,23 +6,23 @@ Stack: NestJS, Next.js, Tailwind, PostgreSQL, Prisma, Jest, Supertest and Swagge
 
 ## Documentation
 
-| Document                                                                            | Content                                                                                                                                                |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Requirements (SRS v1.3)](docs/Outfitted-IMS-SRS-v1.3.md)                           | Source of truth for the system. A `.docx` copy is in the same folder. In this file, "SRS 4.9" means section 4.9 of the SRS.                            |
-| [Gap audit](docs/Outfitted-IMS-SRS-gap-audit.md)                                    | The audit that led to SRS v1.3                                                                                                                         |
-| [Entity relationship diagram](docs/erd/outfitted-erd.html)                          | All 65 tables and their links. Download the file and open it in a browser. A short diagram that GitHub shows is in [docs/ops/erd.md](docs/ops/erd.md). |
-| [Features](docs/features.md)                                                        | How purchasing, disposal, kits, request types, reports and the inbox work                                                                              |
-| [User guides](docs/guides/README.md)                                                | One guide for each role                                                                                                                                |
-| [Seed data](docs/seed.md)                                                           | Seed modes and the data the seed loads                                                                                                                 |
-| [Configuration](docs/ops/configuration.md)                                          | All environment variables                                                                                                                              |
-| [Operations](docs/ops/operations.md)                                                | Scheduler, status screen, retention and demo reset                                                                                                     |
-| [Runbook](docs/ops/runbook.md)                                                      | Start order, backup, restore drill, keys and audit checks                                                                                              |
-| [Deployment guide](docs/ops/deployment-guide.md)                                    | Deployment steps. The reverse proxy example is `docker/proxy/Caddyfile`.                                                                               |
-| [Neon setup](docs/neon-setup.md)                                                    | Use a Neon database                                                                                                                                    |
-| [UAT script](docs/ops/uat-script.md)                                                | Acceptance test steps                                                                                                                                  |
-| [Web conventions](docs/web-conventions.md) and [UI direction](docs/ui-direction.md) | Rules for new screens                                                                                                                                  |
-| [SRS coverage](docs/phase-6c-coverage.md)                                           | Which SRS items the system covers                                                                                                                      |
-| [Screenshots](docs/screenshots)                                                     | Screens of the web app                                                                                                                                 |
+| Document                                                                            | Content                                                                                                                     |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| [Requirements (SRS v1.3)](docs/Outfitted-IMS-SRS-v1.3.md)                           | Source of truth for the system. A `.docx` copy is in the same folder. In this file, "SRS 4.9" means section 4.9 of the SRS. |
+| [Gap audit](docs/Outfitted-IMS-SRS-gap-audit.md)                                    | The audit that led to SRS v1.3                                                                                              |
+| [Entity relationship diagram](docs/ops/erd.md)                                      | All 65 tables in 10 groups, with their links                                                                                |
+| [Features](docs/features.md)                                                        | How purchasing, disposal, kits, request types, reports and the inbox work                                                   |
+| [User guides](docs/guides/README.md)                                                | One guide for each role                                                                                                     |
+| [Seed data](docs/seed.md)                                                           | Seed modes and the data the seed loads                                                                                      |
+| [Configuration](docs/ops/configuration.md)                                          | All environment variables                                                                                                   |
+| [Operations](docs/ops/operations.md)                                                | Scheduler, status screen, retention and demo reset                                                                          |
+| [Runbook](docs/ops/runbook.md)                                                      | Start order, backup, restore drill, keys and audit checks                                                                   |
+| [Deployment guide](docs/ops/deployment-guide.md)                                    | Deployment steps. The reverse proxy example is `docker/proxy/Caddyfile`.                                                    |
+| [Neon setup](docs/neon-setup.md)                                                    | Use a Neon database                                                                                                         |
+| [UAT script](docs/ops/uat-script.md)                                                | Acceptance test steps                                                                                                       |
+| [Web conventions](docs/web-conventions.md) and [UI direction](docs/ui-direction.md) | Rules for new screens                                                                                                       |
+| [SRS coverage](docs/phase-6c-coverage.md)                                           | Which SRS items the system covers                                                                                           |
+| [Screenshots](docs/screenshots)                                                     | Screens of the web app                                                                                                      |
 
 A full index is in [docs/README.md](docs/README.md).
 

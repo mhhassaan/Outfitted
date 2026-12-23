@@ -1,126 +1,156 @@
 # Entity relationship diagram
 
-The full diagram of all 65 tables is in [outfitted-erd.html](../erd/outfitted-erd.html). Download it and open it in a browser. The diagram below is a shorter version. It is copied from SRS v1.3 section 3 (data model) so it can be viewed in GitHub. The Prisma schema (`apps/api/prisma/schema.prisma`) is the source of truth for columns; this diagram shows the main relationships only. Entity definitions and every enum are in the SRS.
+The Prisma schema (`apps/api/prisma/schema.prisma`) is the source of truth for columns. This file shows the 65 tables in groups. Each diagram shows the tables of one group and the foreign keys between them. The text on a line is the foreign key field. A link to a table in another group is not drawn.
+
+## Identity and access
+
+Tables: `Delegation`, `PasswordResetToken`, `Permission`, `RefreshToken`, `Role`, `RolePermission`, `User`, `UserRole`.
 
 ```mermaid
 erDiagram
-    USER ||--o{ USER_ROLE : has
-    ROLE ||--o{ USER_ROLE : grants
-    ROLE ||--o{ ROLE_PERMISSION : holds
-    PERMISSION ||--o{ ROLE_PERMISSION : in
-    USER ||--o{ REFRESH_TOKEN : owns
-    USER ||--o{ PASSWORD_RESET_TOKEN : owns
-    DEPARTMENT ||--o{ USER : employs
-    USER ||--o{ USER : manages
-    USER ||--o| DEPARTMENT : heads
-    LOCATION ||--o{ LOCATION : contains
-    LOCATION ||--o{ USER : desk
-    CATEGORY ||--o{ CATEGORY : parent
-    CATEGORY ||--o{ CUSTOM_FIELD_DEFINITION : defines
-    CATEGORY ||--o{ ITEM_MODEL : classifies
-    ROLE ||--o{ CATEGORY : manages
-    VENDOR ||--o{ ITEM_MODEL : preferred
-    ITEM_MODEL ||--o{ ASSET : instances
-    LOCATION ||--o{ ASSET : holds
-    USER ||--o{ ASSET : holds
-    VENDOR ||--o{ ASSET : supplied
-    ASSET ||--o{ ASSIGNMENT : history
-    USER ||--o{ ASSIGNMENT : receives
-    LOCATION ||--o{ ASSIGNMENT : receives
-    ASSET ||--o{ LOAN : history
-    USER ||--o{ LOAN : borrows
-    LOAN_RESERVATION ||--o| LOAN : becomes
-    USER ||--o{ LOAN_RESERVATION : queues
-    ITEM_MODEL ||--o{ LOAN_RESERVATION : wanted
-    LOCATION ||--o{ STOCK_LOCATION : backs
-    STOCK_LOCATION ||--o{ STOCK_LEVEL : holds
-    ITEM_MODEL ||--o{ STOCK_LEVEL : tracked
-    STOCK_LOCATION ||--o{ STOCK_MOVEMENT : ledger
-    ITEM_MODEL ||--o{ STOCK_MOVEMENT : ledger
-    STOCK_LOCATION ||--o{ STOCK_COUNT : counted
-    STOCK_COUNT ||--o{ STOCK_COUNT_LINE : lines
-    ITEM_MODEL ||--o{ STOCK_COUNT_LINE : counted
-    STOCK_COUNT_LINE ||--o| STOCK_MOVEMENT : corrects
-    VENDOR ||--o{ SOFTWARE_LICENSE : sells
-    USER ||--o{ SOFTWARE_LICENSE : owns
-    SOFTWARE_LICENSE ||--o{ LICENSE_SEAT : seats
-    USER ||--o{ LICENSE_SEAT : holds
-    DEPARTMENT ||--o{ LICENSE_SEAT : holds
-    KIT ||--o{ KIT_ITEM : contains
-    KIT ||--o{ KIT : extends
-    ITEM_MODEL ||--o{ KIT_ITEM : in
-    SOFTWARE_LICENSE ||--o{ KIT_ITEM : in
-    DEPARTMENT ||--o{ KIT : default
-    REQUEST_TYPE ||--o{ REQUEST : typed
-    USER ||--o{ REQUEST : raises
-    REQUEST ||--o{ REQUEST_LINE : lines
-    ITEM_MODEL ||--o{ REQUEST_LINE : asked
-    SOFTWARE_LICENSE ||--o{ REQUEST_LINE : asked
-    ASSET ||--o{ REQUEST_LINE : about
-    ASSET ||--o{ REQUEST : about
-    APPROVAL_RULE ||--o{ APPROVAL_RULE_STEP : steps
-    REQUEST_TYPE ||--o{ APPROVAL_RULE : matches
-    CATEGORY ||--o{ APPROVAL_RULE : matches
-    DEPARTMENT ||--o{ APPROVAL_RULE : matches
-    APPROVAL_RULE ||--o{ APPROVAL : built
-    USER ||--o{ APPROVAL : approves
-    USER ||--o{ DELEGATION : delegates
-    DELEGATION ||--o{ APPROVAL : used
-    ASSET ||--o{ MAINTENANCE_TICKET : faults
-    USER ||--o{ MAINTENANCE_TICKET : reports
-    VENDOR ||--o{ MAINTENANCE_TICKET : repairs
-    MAINTENANCE_SCHEDULE ||--o{ MAINTENANCE_TICKET : raises
-    ASSET ||--o{ MAINTENANCE_SCHEDULE : planned
-    CATEGORY ||--o{ MAINTENANCE_SCHEDULE : planned
-    USER ||--o{ PURCHASE_REQUEST : raises
-    DEPARTMENT ||--o{ PURCHASE_REQUEST : for
-    STOCK_LEVEL ||--o{ PURCHASE_REQUEST : triggers
-    PURCHASE_REQUEST ||--o{ PURCHASE_REQUEST_LINE : lines
-    PURCHASE_REQUEST ||--o{ PURCHASE_ORDER : ordered
-    VENDOR ||--o{ PURCHASE_ORDER : receives
-    PURCHASE_ORDER ||--o{ PURCHASE_ORDER_LINE : lines
-    PURCHASE_REQUEST_LINE ||--o{ PURCHASE_ORDER_LINE : becomes
-    PURCHASE_ORDER ||--o{ GOODS_RECEIPT : delivered
-    GOODS_RECEIPT ||--o{ GOODS_RECEIPT_LINE : lines
-    PURCHASE_ORDER_LINE ||--o{ GOODS_RECEIPT_LINE : received
-    GOODS_RECEIPT_LINE ||--o{ ASSET : creates
-    GOODS_RECEIPT_LINE ||--o{ STOCK_MOVEMENT : adds
-    ASSET ||--o{ DISPOSAL : ends
-    ATTACHMENT ||--o{ DISPOSAL : certificate
-    USER ||--o{ EMPLOYEE_EVENT : subject
-    EMPLOYEE_EVENT ||--o{ CLEARANCE_LINE : checklist
-    EMPLOYEE_EVENT ||--o{ REQUEST : spawns
-    ASSET ||--o{ CLEARANCE_LINE : covers
-    LICENSE_SEAT ||--o{ CLEARANCE_LINE : covers
-    LOAN ||--o{ CLEARANCE_LINE : covers
-    USER ||--o{ NOTIFICATION : receives
-    USER ||--o{ ATTACHMENT : uploads
-    USER ||--o{ AUDIT_LOG : acts
-    CATEGORY ||--o{ SETTING : overrides
-    STOCK_LOCATION ||--o{ STOCK_ADJUSTMENT : adjusted
-    ITEM_MODEL ||--o{ STOCK_ADJUSTMENT : adjusted
-    STOCK_ADJUSTMENT ||--o| STOCK_MOVEMENT : applies
-    STOCK_COUNT_LINE ||--o| STOCK_ADJUSTMENT : corrects
-    REQUEST ||--o{ COMMENT : thread
-    MAINTENANCE_TICKET ||--o{ COMMENT : thread
-    USER ||--o{ COMMENT : writes
-    ASSET ||--o{ ASSET_HISTORY : history
-    LOCATION ||--o{ ASSET_AUDIT : audited
-    ASSET_AUDIT ||--o{ ASSET_AUDIT_SCAN : scans
-    ASSET ||--o{ ASSET_AUDIT_SCAN : found
-    USER ||--o{ JOB_RUN : triggers
-    USER ||--o{ LEAVER_REASSIGNMENT : leaves
-    EMPLOYEE_EVENT ||--o{ LEAVER_REASSIGNMENT : checklist
-    ASSET ||--o{ ASSET_TRANSFER : moves
-    ASSET_TRANSFER ||--o{ ASSIGNMENT : closes_or_opens
-    STOCK_MOVEMENT ||--o| STOCK_MOVEMENT : reversed_by
-    STOCK_MOVEMENT ||--o{ STOCK_ADJUSTMENT : corrected_by
-    GOODS_RECEIPT_LINE ||--o{ VENDOR_RETURN : rejected
-    VENDOR ||--o{ VENDOR_RETURN : receives
-    PURCHASE_REQUEST ||--o{ PURCHASE_QUOTE : compared
-    VENDOR ||--o{ PURCHASE_QUOTE : quotes
-    SOFTWARE_LICENSE ||--o{ LICENSE_RENEWAL : renewed
-    USER ||--o{ IMPORT_BATCH : uploads
-    IMPORT_BATCH ||--o{ IMPORT_ROW_ERROR : rejects
-    USER ||--o{ YEAR_END_SNAPSHOT : generates
+    User ||--o{ UserRole : "user"
+    User ||--o{ UserRole : "assignedBy"
+    User ||--o{ RefreshToken : "user"
+    User ||--o{ RefreshToken : "revokedBy"
+    User ||--o{ PasswordResetToken : "user"
+    User ||--o{ PasswordResetToken : "issuedBy"
+    User ||--o{ Delegation : "delegate"
+    User ||--o{ Delegation : "delegator"
+    Role ||--o{ RolePermission : "role"
+    Role ||--o{ UserRole : "role"
+    Permission ||--o{ RolePermission : "permission"
+```
+
+## Master data
+
+Tables: `Category`, `CustomFieldDefinition`, `Department`, `ItemModel`, `Kit`, `KitItem`, `Location`, `Setting`, `TagSequence`, `Vendor`.
+
+```mermaid
+erDiagram
+    Department ||--o{ Kit : "department"
+    Category ||--o{ CustomFieldDefinition : "category"
+    Category ||--o{ ItemModel : "category"
+    Category ||--o{ Setting : "category"
+    ItemModel ||--o{ KitItem : "itemModel"
+    Vendor ||--o{ ItemModel : "preferredVendor"
+    Kit ||--o{ Department : "defaultKit"
+    Kit ||--o{ KitItem : "kit"
+    Location
+    TagSequence
+```
+
+## Assets and assignments
+
+Tables: `Asset`, `AssetAudit`, `AssetAuditScan`, `AssetHistory`, `AssetTransfer`, `Assignment`, `Disposal`, `Loan`, `LoanReservation`, `MonthlyDepreciation`, `YearEndSnapshot`.
+
+```mermaid
+erDiagram
+    Asset ||--o{ AssetHistory : "asset"
+    Asset ||--o{ AssetAuditScan : "asset"
+    Asset ||--o{ Assignment : "asset"
+    Asset ||--o{ AssetTransfer : "asset"
+    Asset ||--o{ Loan : "asset"
+    Asset ||--o{ Disposal : "asset"
+    AssetAudit ||--o{ AssetAuditScan : "assetAudit"
+    Assignment ||--o{ Disposal : "sourceAssignment"
+    AssetTransfer ||--o{ Assignment : "closedByTransfer"
+    AssetTransfer ||--o{ Assignment : "openedByTransfer"
+    Loan ||--o{ Disposal : "sourceLoan"
+    LoanReservation ||--o{ Loan : "reservation"
+    Disposal ||--o{ Asset : "pendingDisposal"
+    MonthlyDepreciation
+    YearEndSnapshot
+```
+
+## Stock
+
+Tables: `StockAdjustment`, `StockCount`, `StockCountLine`, `StockLevel`, `StockLocation`, `StockMovement`.
+
+```mermaid
+erDiagram
+    StockLocation ||--o{ StockLevel : "stockLocation"
+    StockLocation ||--o{ StockMovement : "stockLocation"
+    StockLocation ||--o{ StockCount : "stockLocation"
+    StockLocation ||--o{ StockAdjustment : "stockLocation"
+    StockMovement ||--o{ StockAdjustment : "reversesMovement"
+    StockCount ||--o{ StockCountLine : "stockCount"
+    StockCountLine ||--o{ StockMovement : "stockCountLine"
+    StockCountLine ||--o{ StockAdjustment : "stockCountLine"
+    StockAdjustment ||--o{ StockMovement : "stockAdjustment"
+```
+
+## Requests and approvals
+
+Tables: `Approval`, `ApprovalRule`, `ApprovalRuleStep`, `Comment`, `Request`, `RequestLine`, `RequestType`.
+
+```mermaid
+erDiagram
+    RequestType ||--o{ Request : "requestType"
+    RequestType ||--o{ ApprovalRule : "requestType"
+    Request ||--o{ RequestLine : "request"
+    Request ||--o{ Comment : "request"
+    ApprovalRule ||--o{ RequestType : "approvalRule"
+    ApprovalRule ||--o{ ApprovalRuleStep : "rule"
+    ApprovalRule ||--o{ Approval : "rule"
+```
+
+## Purchasing
+
+Tables: `GoodsReceipt`, `GoodsReceiptLine`, `PurchaseOrder`, `PurchaseOrderLine`, `PurchaseQuote`, `PurchaseRequest`, `PurchaseRequestLine`, `VendorReturn`.
+
+```mermaid
+erDiagram
+    PurchaseRequest ||--o{ PurchaseRequestLine : "purchaseRequest"
+    PurchaseRequest ||--o{ PurchaseQuote : "purchaseRequest"
+    PurchaseRequest ||--o{ PurchaseOrder : "purchaseRequest"
+    PurchaseRequestLine ||--o{ PurchaseOrderLine : "purchaseRequestLine"
+    PurchaseQuote ||--o{ PurchaseRequest : "selectedQuote"
+    PurchaseOrder ||--o{ PurchaseOrderLine : "purchaseOrder"
+    PurchaseOrder ||--o{ GoodsReceipt : "purchaseOrder"
+    PurchaseOrderLine ||--o{ GoodsReceiptLine : "purchaseOrderLine"
+    GoodsReceipt ||--o{ GoodsReceiptLine : "goodsReceipt"
+    GoodsReceiptLine ||--o{ VendorReturn : "goodsReceiptLine"
+```
+
+## Licenses
+
+Tables: `LicenseRenewal`, `LicenseSeat`, `SoftwareLicense`.
+
+```mermaid
+erDiagram
+    SoftwareLicense ||--o{ LicenseSeat : "license"
+    SoftwareLicense ||--o{ LicenseRenewal : "license"
+```
+
+## Maintenance
+
+Tables: `MaintenanceSchedule`, `MaintenanceTicket`.
+
+```mermaid
+erDiagram
+    MaintenanceSchedule ||--o{ MaintenanceTicket : "schedule"
+```
+
+## Employee lifecycle
+
+Tables: `ClearanceLine`, `EmployeeEvent`, `LeaverReassignment`.
+
+```mermaid
+erDiagram
+    EmployeeEvent ||--o{ ClearanceLine : "employeeEvent"
+    EmployeeEvent ||--o{ LeaverReassignment : "employeeEvent"
+```
+
+## System, audit and imports
+
+Tables: `Attachment`, `AuditLog`, `ImportBatch`, `ImportRowError`, `JobRun`, `Notification`, `PendingAdminChange`.
+
+```mermaid
+erDiagram
+    Attachment ||--o{ ImportBatch : "attachment"
+    ImportBatch ||--o{ ImportRowError : "importBatch"
+    AuditLog
+    PendingAdminChange
+    Notification
+    JobRun
 ```
