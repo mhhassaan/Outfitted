@@ -2,7 +2,7 @@
 
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { Check, ChevronsUpDown, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { controlClass } from './field';
 
@@ -47,7 +47,11 @@ export function Combobox({
   className,
   ...aria
 }: ComboboxProps) {
-  const [input, setInput] = useState('');
+  // The box shows the label of the chosen option, also when the form starts with a value (an edit screen).
+  const [input, setInput] = useState(value?.label ?? '');
+  useEffect(() => {
+    setInput(value?.label ?? '');
+  }, [value?.value, value?.label]);
   const items = value && !options.some((o) => o.value === value.value) ? [value, ...options] : options;
   return (
     <BaseCombobox.Root

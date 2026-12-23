@@ -111,6 +111,12 @@ describe('purchase requests, quotes and orders (SRS 3.10)', () => {
     expect(draft.status).toBe(201);
     expect(draft.body).toMatchObject({ status: 'DRAFT', lines: [{ itemModelId: w.cat.headset.id, quantity: '1' }] });
     await w.emp.c.post('/purchase-requests', { departmentId: w.deptId, justification: 'Employees cannot start a purchase', sourceRequestLineId: lineId }).expect(403);
+    // a second open draft for the same line would buy it twice
+    const again = await w.store.c.post('/purchase-requests', { departmentId: w.deptId, justification: 'The same line a second time', sourceRequestLineId: lineId });
+    expect(again.status).toBe(409);
+    expect(again.body.details).toMatchObject({ purchaseRequestId: draft.body.id });
+    await w.store.c.post(`/purchase-requests/${draft.body.id}/cancel`, { reason: 'Cancelled to buy it again' }).expect(200);
+    await w.store.c.post('/purchase-requests', { departmentId: w.deptId, justification: 'A new draft after the cancel', sourceRequestLineId: lineId }).expect(201);
   });
 
   it('checks the quote threshold, keeps quote attachments scoped, and applies the chosen price and vendor', async () => {
