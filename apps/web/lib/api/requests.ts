@@ -51,6 +51,8 @@ export interface RequestLine {
   canHandle: boolean;
   /** The role code that manages the category of the line, when a limit applies. */
   managedBy: string | null;
+  /** The display name of that role. */
+  managedByName: string | null;
   /** The item is a consumable: it is issued from stock, never as a tagged asset. */
   consumable: boolean;
 }
@@ -162,6 +164,7 @@ function lineOf(r: Rec): RequestLine {
     cancelNote: str(r.cancelNote),
     canHandle: r.canHandle !== false,
     managedBy: str(r.managedBy),
+    managedByName: str(r.managedByName),
     consumable: r.consumable === true,
   };
 }
