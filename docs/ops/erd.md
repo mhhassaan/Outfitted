@@ -1,6 +1,6 @@
 # Entity relationship diagram
 
-The diagram is copied from SRS v1.3 section 3 (data model) so it can be viewed in GitHub. The Prisma schema (`apps/api/prisma/schema.prisma`) is the source of truth for columns; this diagram shows the main relationships only. Entity definitions and every enum are in the SRS.
+The full diagram of all 65 tables is in [outfitted-erd.html](../erd/outfitted-erd.html). Download it and open it in a browser. The diagram below is a shorter version. It is copied from SRS v1.3 section 3 (data model) so it can be viewed in GitHub. The Prisma schema (`apps/api/prisma/schema.prisma`) is the source of truth for columns; this diagram shows the main relationships only. Entity definitions and every enum are in the SRS.
 
 ```mermaid
 erDiagram
