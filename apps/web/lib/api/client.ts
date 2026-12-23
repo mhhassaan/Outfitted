@@ -78,7 +78,15 @@ async function parseError(res: Response): Promise<ApiError> {
   }
   const b = (body && typeof body === 'object' ? body : {}) as { code?: string; message?: string | string[]; details?: Record<string, unknown> };
   const forbidden = res.status === 403 && (b.code === 'FORBIDDEN' || !b.code);
-  const message = forbidden ? "You don't have access. Ask your admin." : Array.isArray(b.message) ? b.message.join(', ') : (b.message ?? res.statusText ?? 'Request failed');
+  // A category limit names the category and the role, so say who can do it. Other refusals stay general (no permission codes).
+  const limit = forbidden && typeof b.details?.category === 'string' && typeof b.details?.managedBy === 'string' ? (b.details as { category: string; managedBy: string }) : null;
+  const message = limit
+    ? `${limit.category} items are handled by the ${limit.managedBy.toLowerCase().replace(/_/g, ' ')} role. Ask someone with that role.`
+    : forbidden
+      ? "You don't have access. Ask your admin."
+      : Array.isArray(b.message)
+        ? b.message.join(', ')
+        : (b.message ?? res.statusText ?? 'Request failed');
   return new ApiError(res.status, b.code ?? (res.status === 401 ? 'UNAUTHENTICATED' : 'UNKNOWN'), message, b.details ?? {}, requestId);
 }
 

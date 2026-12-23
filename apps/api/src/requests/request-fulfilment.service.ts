@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AssetCondition } from '@prisma/client';
+import { AssetLifecycle } from '../assets/asset-lifecycle.service';
+import { assertCanManageCategory } from '../assets/asset-scope';
 import { AssignmentsService } from '../assets/assignments.service';
 import { AuditAction } from '../audit/audit-actions';
 import { AuditService } from '../audit/audit.service';
@@ -29,6 +31,7 @@ export class RequestFulfilment {
     private readonly settings: SettingsService,
     private readonly notifier: ApprovalNotifier,
     private readonly assignments: AssignmentsService,
+    private readonly life: AssetLifecycle,
     private readonly requests: RequestsService,
     @Inject(STOCK_ISSUE_PORT) private readonly stock: StockIssuePort,
     @Inject(LICENSE_SEAT_PORT) private readonly seats: LicenseSeatPort,
@@ -204,8 +207,13 @@ export class RequestFulfilment {
       if (line.cancelledAt) throw denied(ApiError.conflict('The line was cancelled', { lineId }));
       if (Number(line.fulfilledQuantity) > 0) throw denied(ApiError.conflict('The line is already fulfilled', { lineId }));
       if (line.assetId) throw denied(ApiError.conflict('The line already holds an asset; release it first', { assetId: line.assetId }));
-      const asset = await this.db.asset.findUnique({ where: { id: assetId }, select: { id: true, tag: true, status: true, itemModelId: true, disposalPending: true, isLoanPool: true } });
+      const asset = await this.db.asset.findUnique({
+        where: { id: assetId },
+        select: { id: true, tag: true, status: true, itemModelId: true, disposalPending: true, isLoanPool: true, itemModel: { select: { categoryId: true, category: { select: { name: true } } } } },
+      });
       if (!asset) throw ApiError.validation([{ field: 'assetId', message: 'asset not found' }]);
+      // The same category limit as the hand over: a role that cannot hand the asset over cannot hold it either.
+      assertCanManageCategory(principal, await this.life.managingRole(asset.itemModel.categoryId), asset.itemModel.category.name);
       if (asset.itemModelId !== line.itemModelId) throw ApiError.validation([{ field: 'assetId', message: `${asset.tag} is not the requested model` }]);
       if (asset.status !== 'IN_STOCK' || asset.disposalPending || asset.isLoanPool) {
         throw denied(ApiError.conflict(`${asset.tag} is not free to hold`, { status: asset.status, disposalPending: asset.disposalPending, loanPool: asset.isLoanPool }));
@@ -258,7 +266,13 @@ export class RequestFulfilment {
     recipientId: string,
     principal: Principal,
   ): Promise<{ assetId?: string; returnStatus?: 'RETURNED' | 'RETURNED_DAMAGED'; refs: Record<string, unknown> }> {
-    switch (req.kind) {
+    // A consumable item (a pen, paper) has no asset to hand over. It is issued from stock, whatever the request kind.
+    let kind: string = req.kind;
+    if ((kind === 'NEW_ITEM' || kind === 'REPLACEMENT') && line.itemModelId && !line.assetId) {
+      const model = await this.db.itemModel.findUnique({ where: { id: line.itemModelId }, select: { isSerialised: true, category: { select: { kind: true } } } });
+      if (model && !model.isSerialised && model.category.kind === 'CONSUMABLE') kind = 'CONSUMABLE';
+    }
+    switch (kind) {
       case 'NEW_ITEM':
       case 'REPLACEMENT': {
         if (line.assetId && input.assetId && input.assetId !== line.assetId) {

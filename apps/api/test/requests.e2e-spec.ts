@@ -274,6 +274,40 @@ describe('requests: draft, submit, approve, fulfil, complete (integration)', () 
     expect(done.body.formData).toEqual({ purpose: 'Design review', size: 'M', seats: 3 });
   });
 
+  it('issues a consumable from stock even when the request kind is NEW_ITEM', async () => {
+    const cat = await owner.category.create({ data: { name: 'Pens T', kind: 'CONSUMABLE' } });
+    const pen = await owner.itemModel.create({ data: { categoryId: cat.id, name: 'Black pen T', defaultUnitCost: '50.00' } });
+    const store = await owner.stockLocation.create({ data: { name: `Store pens ${Date.now()}`, kind: 'STORE' } });
+    expect((await w.store.c.post('/stock/receive', { stockLocationId: store.id, reference: 'INV-PEN', lines: [{ itemModelId: pen.id, quantity: '10', unit: 'PIECE', unitCost: '50' }] })).status).toBe(
+      201,
+    );
+    const created = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'Black pens for the desk drawer', lines: [line(pen.id, 2)], submit: true });
+    expect(created.status).toBe(201);
+    expect((await w.lead.c.post(`/approvals/${created.body.approvals[0].id}/approve`, { comment: 'Fine' })).status).toBe(200);
+    const noStore = await w.store.c.post(`/requests/${created.body.id}/fulfil`, { lines: [{ lineId: created.body.lines[0].id }] });
+    expect(noStore.status).toBe(400);
+    expect(JSON.stringify(noStore.body)).toContain('stockLocationId');
+    const done = await w.store.c.post(`/requests/${created.body.id}/fulfil`, { lines: [{ lineId: created.body.lines[0].id, stockLocationId: store.id }] });
+    expect(done.status).toBe(200);
+    expect(done.body.status).toBe('COMPLETED');
+    expect(done.body.lines[0]).toMatchObject({ fulfilledQuantity: 2 });
+  });
+
+  it('limits hold and hand over to the role that manages the category, and tells the screen per line (FR-AST-004)', async () => {
+    const cat = await owner.category.create({ data: { name: 'IT only T', kind: 'ASSET', tagPrefix: 'ITT', managedByRoleId: w.roles.IT_ASSET_MANAGER } });
+    const model = await owner.itemModel.create({ data: { categoryId: cat.id, name: 'Dock T', defaultUnitCost: '1000.00' } });
+    const asset = await newAsset(model.id);
+    const created = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'Docking station for the desk', lines: [line(model.id)], submit: true });
+    expect((await w.lead.c.post(`/approvals/${created.body.approvals[0].id}/approve`, { comment: 'Fine' })).status).toBe(200);
+    const url = `/requests/${created.body.id}/lines/${created.body.lines[0].id}/reserve`;
+    const denied = await w.store.c.post(url, { assetId: asset.id });
+    expect(denied.status).toBe(403);
+    expect(denied.body.details).toMatchObject({ managedBy: 'IT_ASSET_MANAGER' });
+    expect((await w.store.c.get(`/requests/${created.body.id}`)).body.lines[0]).toMatchObject({ canHandle: false, managedBy: 'IT_ASSET_MANAGER' });
+    expect((await w.it.c.get(`/requests/${created.body.id}`)).body.lines[0]).toMatchObject({ canHandle: true });
+    expect((await w.it.c.post(url, { assetId: asset.id })).status).toBe(200);
+  });
+
   it('keeps the clock honest', () => {
     expect(app.get(ClockService).now().getTime()).toBeGreaterThan(0);
   });

@@ -110,12 +110,15 @@ function Comments({ id, initial }: { id: string; initial: RequestDetail['comment
 
 const fulfilSchema = z
   .object({
+    /** What the dialog asks for: a held asset and a license seat need no input, so nothing below applies to them. */
+    mode: z.enum(['pick', 'held', 'license']),
     source: z.enum(['stock', 'asset']),
     stockLocationId: z.string().optional(),
     assetId: z.string().optional(),
     quantity: z.coerce.number({ message: 'Enter a quantity' }).min(1, 'At least 1'),
   })
   .superRefine((v, ctx) => {
+    if (v.mode !== 'pick') return;
     if (v.source === 'stock' && !v.stockLocationId) ctx.addIssue({ code: 'custom', path: ['stockLocationId'], message: 'Choose the store to issue from' });
     if (v.source === 'asset' && !v.assetId) ctx.addIssue({ code: 'custom', path: ['assetId'], message: 'Choose the asset to assign' });
   });
@@ -148,7 +151,8 @@ function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestD
       description={`${remaining} still to hand over. Everything is done in one step and recorded.`}
       schema={fulfilSchema}
       defaultValues={{
-        source: line?.targetKind === 'asset' || request.kind === 'NEW_ITEM' || request.kind === 'REPLACEMENT' ? 'asset' : 'stock',
+        mode: line?.reserved ? 'held' : isLicense ? 'license' : 'pick',
+        source: line?.consumable ? 'stock' : line?.targetKind === 'asset' || request.kind === 'NEW_ITEM' || request.kind === 'REPLACEMENT' ? 'asset' : 'stock',
         stockLocationId: '',
         assetId: '',
         quantity: remaining,
@@ -169,9 +173,11 @@ function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestD
       }}
     >
       {line?.reserved ? (
-        <p className="text-[13px] text-fg-muted">The held asset {line.assetTag} is handed over to the requester.</p>
+        <p className="text-[13px] text-fg-muted">
+          The held asset {line.assetTag} is handed over to {request.toLocation ? request.toLocation.name : ((request.beneficiary ?? request.requester)?.name ?? 'the requester')}.
+        </p>
       ) : isLicense ? (
-        <p className="text-[13px] text-fg-muted">A seat of this license is assigned to the requester.</p>
+        <p className="text-[13px] text-fg-muted">A seat of this license is assigned to {(request.beneficiary ?? request.requester)?.name ?? 'the requester'}.</p>
       ) : (
         <>
           <SelectField
@@ -479,6 +485,8 @@ export function RequestDetailScreen({ id }: { id: string }) {
                               !done &&
                               !l.reserved &&
                               l.targetKind === 'item' &&
+                              !l.consumable &&
+                              l.canHandle &&
                               l.quantity === 1 &&
                               (r.kind === 'NEW_ITEM' || r.kind === 'REPLACEMENT') &&
                               r.status !== 'PENDING_APPROVAL' && (
@@ -486,7 +494,8 @@ export function RequestDetailScreen({ id }: { id: string }) {
                                   Hold asset
                                 </Button>
                               )}
-                            {fulfillable && !done && (
+                            {fulfillable && !done && !l.canHandle && l.managedBy && <span className="text-xs text-fg-muted">Handled by the {l.managedBy.toLowerCase().replace(/_/g, ' ')} role</span>}
+                            {fulfillable && !done && l.canHandle && (
                               <Button size="sm" variant="primary" onClick={() => setFulfilLine(l)}>
                                 Fulfil
                               </Button>

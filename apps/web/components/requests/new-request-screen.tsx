@@ -67,7 +67,16 @@ function LineAdder({ kind, holderId, self, existing, onAdd }: { kind: string; ho
 
   const items = useLookup(
     `req-catalogue-${kind}`,
-    async (q) => toPage(await api.get<unknown>('/item-models/catalogue', { q, page: 1, pageSize: 25, ...(kind === 'CONSUMABLE' ? { 'filter[kind]': 'CONSUMABLE' } : {}) }), catalogueItem),
+    async (q) =>
+      toPage(
+        await api.get<unknown>('/item-models/catalogue', {
+          q,
+          page: 1,
+          pageSize: 25,
+          ...(kind === 'CONSUMABLE' ? { 'filter[kind]': 'CONSUMABLE' } : kind === 'NEW_ITEM' || kind === 'REPLACEMENT' ? { 'filter[kind]': 'ASSET' } : {}),
+        }),
+        catalogueItem,
+      ),
     catalogueOption,
     active === 'item',
   );
@@ -140,7 +149,11 @@ function LineAdder({ kind, holderId, self, existing, onAdd }: { kind: string; ho
         </Field>
       )}
       <div className="flex flex-wrap items-end gap-3">
-        <Field label={active === 'item' ? 'Item' : active === 'license' ? 'License' : 'Asset'} className="min-w-64 flex-1">
+        <Field
+          label={active === 'item' ? 'Item' : active === 'license' ? 'License' : 'Asset'}
+          className="min-w-64 flex-1"
+          hint={active === 'item' && (kind === 'NEW_ITEM' || kind === 'REPLACEMENT') ? 'Tagged equipment only. For pens, paper and other consumables, use the Consumable request type.' : undefined}
+        >
           {(ids) => <Combobox id={ids.id} value={picked} onValueChange={setPicked} {...pickerProps} />}
         </Field>
         {active === 'item' && (
