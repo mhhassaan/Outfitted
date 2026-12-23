@@ -193,7 +193,7 @@ export function ScanScreen() {
                             </Link>
                             <Link
                               href={`/tickets/new?assetId=${a.id}`}
-                              className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-3 text-sm font-medium"
+                              className="press inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-border-strong bg-surface px-3 text-sm font-medium"
                             >
                               <Wrench className="size-4" aria-hidden /> Report fault
                             </Link>
