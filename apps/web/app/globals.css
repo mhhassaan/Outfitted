@@ -25,6 +25,14 @@
   --accent-hover: oklch(0.46 0.2 275);
   --accent-fg: oklch(0.99 0 0);
   --accent-soft: oklch(0.955 0.03 275);
+  --success-solid: oklch(0.5 0.13 155);
+  --success-solid-fg: oklch(0.99 0 0);
+  --warning-solid: oklch(0.76 0.16 80);
+  --warning-solid-fg: oklch(0.22 0.05 70);
+  --info-solid: oklch(0.965 0.006 85);
+  --info-solid-fg: oklch(0.25 0.02 262);
+  --neutral-solid: oklch(0.46 0.02 262);
+  --neutral-solid-fg: oklch(0.99 0 0);
   --ring: oklch(0.58 0.19 275);
 
   --success-bg: oklch(0.96 0.045 160);
@@ -69,6 +77,14 @@
   --accent-hover: oklch(0.68 0.18 275);
   --accent-fg: oklch(0.14 0.02 275);
   --accent-soft: oklch(0.29 0.06 275);
+  --success-solid: oklch(0.62 0.14 155);
+  --success-solid-fg: oklch(0.14 0.03 155);
+  --warning-solid: oklch(0.78 0.15 80);
+  --warning-solid-fg: oklch(0.2 0.04 70);
+  --info-solid: oklch(0.95 0.006 85);
+  --info-solid-fg: oklch(0.22 0.02 262);
+  --neutral-solid: oklch(0.42 0.02 262);
+  --neutral-solid-fg: oklch(0.97 0 0);
   --ring: oklch(0.7 0.16 275);
 
   --success-bg: oklch(0.27 0.05 160);
@@ -113,6 +129,14 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
+  --color-neutral-solid: var(--neutral-solid);
+  --color-neutral-solid-fg: var(--neutral-solid-fg);
+  --color-info-solid: var(--info-solid);
+  --color-info-solid-fg: var(--info-solid-fg);
+  --color-warning-solid: var(--warning-solid);
+  --color-warning-solid-fg: var(--warning-solid-fg);
+  --color-success-solid: var(--success-solid);
+  --color-success-solid-fg: var(--success-solid-fg);
   --color-ring: var(--ring);
   --color-danger: var(--danger);
   --color-success-bg: var(--success-bg);
@@ -225,22 +249,28 @@ time,
   --emboss-drop: oklch(0.3 0.15 25 / 0.4);
 }
 .emboss-success {
-  --e-base: var(--success-bg);
-  --emboss-hl: oklch(1 0 0 / 0.55);
-  --emboss-lo: oklch(0.5 0.08 155 / 0.18);
-  --emboss-drop: oklch(0.4 0.08 155 / 0.16);
+  --e-base: var(--success-solid);
+  --emboss-hl: oklch(1 0 0 / 0.28);
+  --emboss-lo: oklch(0.15 0.05 155 / 0.4);
+  --emboss-drop: oklch(0.2 0.06 155 / 0.35);
 }
 .emboss-caution {
-  --e-base: var(--warning-bg);
-  --emboss-hl: oklch(1 0 0 / 0.55);
-  --emboss-lo: oklch(0.55 0.1 75 / 0.2);
-  --emboss-drop: oklch(0.45 0.1 75 / 0.16);
+  --e-base: var(--warning-solid);
+  --emboss-hl: oklch(1 0 0 / 0.28);
+  --emboss-lo: oklch(0.15 0.05 75 / 0.4);
+  --emboss-drop: oklch(0.2 0.06 75 / 0.35);
 }
-.dark .emboss-success,
-.dark .emboss-caution {
-  --emboss-hl: oklch(1 0 0 / 0.08);
-  --emboss-lo: oklch(0 0 0 / 0.35);
-  --emboss-drop: oklch(0 0 0 / 0.3);
+.emboss-info {
+  --e-base: var(--info-solid);
+  --emboss-hl: oklch(1 0 0 / 0.9);
+  --emboss-lo: oklch(0.4 0.02 262 / 0.25);
+  --emboss-drop: oklch(0.2 0.02 262 / 0.3);
+}
+.emboss-neutral {
+  --e-base: var(--neutral-solid);
+  --emboss-hl: oklch(1 0 0 / 0.28);
+  --emboss-lo: oklch(0.15 0.05 262 / 0.4);
+  --emboss-drop: oklch(0.2 0.06 262 / 0.35);
 }
 .emboss-primary:hover:not(:disabled) {
   --e-base: var(--accent-hover);

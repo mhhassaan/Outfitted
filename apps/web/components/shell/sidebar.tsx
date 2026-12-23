@@ -63,7 +63,7 @@ export function NavList({ menu, compact, onNavigate }: { menu: MenuEntry[]; comp
         )}
       >
         <Icon className="size-4 shrink-0" aria-hidden />
-        <span className={cn('truncate', compact && 'sr-only')}>{m.label}</span>
+        <span className={cn('truncate capitalize', compact && 'sr-only')}>{m.label}</span>
       </Link>
     );
     return compact ? (
