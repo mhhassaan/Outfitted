@@ -147,7 +147,12 @@ function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestD
       title={`Fulfil: ${line?.label ?? ''}`}
       description={`${remaining} still to hand over. Everything is done in one step and recorded.`}
       schema={fulfilSchema}
-      defaultValues={{ source: line?.targetKind === 'asset' ? 'asset' : 'stock', stockLocationId: '', assetId: '', quantity: remaining }}
+      defaultValues={{
+        source: line?.targetKind === 'asset' || request.kind === 'NEW_ITEM' || request.kind === 'REPLACEMENT' ? 'asset' : 'stock',
+        stockLocationId: '',
+        assetId: '',
+        quantity: remaining,
+      }}
       submitLabel="Fulfil"
       successMessage="Fulfilled"
       onSubmit={async (v) => {
