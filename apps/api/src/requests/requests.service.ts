@@ -180,14 +180,15 @@ export class RequestsService {
     // Per line: can this person hand the item over? A category can be limited to one role (FR-AST-004). The screen hides the
     // buttons the API would refuse.
     const byId = new Map(row.requestLinesByRequest.map((l) => [l.id, l]));
+    const roleNames = new Map((await this.db.role.findMany({ select: { code: true, name: true } })).map((r) => [r.code, r.name]));
     const lines = await Promise.all(
       view.lines.map(async (l) => {
         const src = byId.get(l.id);
         const model = src?.asset?.itemModel ?? src?.itemModel ?? null;
         const consumable = !src?.asset && !!src?.itemModel && !src.itemModel.isSerialised && src.itemModel.category.kind === 'CONSUMABLE';
-        if (!model || consumable) return { ...l, canHandle: true, managedBy: null as string | null, consumable };
+        if (!model || consumable) return { ...l, canHandle: true, managedBy: null as string | null, managedByName: null as string | null, consumable };
         const role = await this.life.managingRole(model.categoryId);
-        return { ...l, canHandle: canManageCategory(principal, role), managedBy: role, consumable: false };
+        return { ...l, canHandle: canManageCategory(principal, role), managedBy: role, managedByName: role ? (roleNames.get(role) ?? role) : null, consumable: false };
       }),
     );
     return { ...view, lines };

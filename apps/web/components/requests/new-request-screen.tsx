@@ -149,11 +149,7 @@ function LineAdder({ kind, holderId, self, existing, onAdd }: { kind: string; ho
         </Field>
       )}
       <div className="flex flex-wrap items-end gap-3">
-        <Field
-          label={active === 'item' ? 'Item' : active === 'license' ? 'License' : 'Asset'}
-          className="min-w-64 flex-1"
-          hint={active === 'item' && (kind === 'NEW_ITEM' || kind === 'REPLACEMENT') ? 'Tagged equipment only. For pens, paper and other consumables, use the Consumable request type.' : undefined}
-        >
+        <Field label={active === 'item' ? 'Item' : active === 'license' ? 'License' : 'Asset'} className="min-w-64 flex-1">
           {(ids) => <Combobox id={ids.id} value={picked} onValueChange={setPicked} {...pickerProps} />}
         </Field>
         {active === 'item' && (
@@ -165,6 +161,9 @@ function LineAdder({ kind, holderId, self, existing, onAdd }: { kind: string; ho
           Add to request
         </Button>
       </div>
+      {active === 'item' && (kind === 'NEW_ITEM' || kind === 'REPLACEMENT') && (
+        <p className="text-xs text-fg-subtle">Tagged equipment only. For pens, paper and other consumables, use the Consumable request type.</p>
+      )}
     </div>
   );
 }
