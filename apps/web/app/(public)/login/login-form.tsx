@@ -22,7 +22,7 @@ const schema = z.object({ email: z.string().min(1, 'Enter your email').email('En
 
 /** One card for each role the demo shows. Other seeded users are left out. Order is the order on screen. */
 const QUICK_LOGIN: { group: string; emails: string[] }[] = [
-  { group: 'Leadership', emails: ['ceo', 'cto', 'finance.head'] },
+  { group: 'Leadership', emails: ['ceo', 'cto', 'finance.head', 'admin.head'] },
   { group: 'Operations', emails: ['hr', 'it', 'store', 'sysadmin'] },
   { group: 'Staff', emails: ['lead', 'employee', 'designer', 'sales', 'mover'] },
 ].map((g) => ({ group: g.group, emails: g.emails.map((e) => `${e}@outfitted.demo`) }));
