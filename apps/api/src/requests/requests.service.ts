@@ -1,6 +1,8 @@
 import { assertFormComplete, cleanFormData } from './request-form';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma, RequestKind, RequestStatus } from '@prisma/client';
+import { AssetLifecycle } from '../assets/asset-lifecycle.service';
+import { canManageCategory } from '../assets/asset-scope';
 import { ApprovalEngine } from '../approvals/approval-engine.service';
 import { ApprovalNotifier } from '../approvals/approval-notifier';
 import { ApprovalQueries } from '../approvals/approval-queries.service';
@@ -45,6 +47,7 @@ export class RequestsService {
     private readonly queries: ApprovalQueries,
     private readonly notifier: ApprovalNotifier,
     private readonly costs: RequestCosts,
+    private readonly life: AssetLifecycle,
     @Inject(STOCK_ISSUE_PORT) private readonly stock: StockIssuePort,
   ) {}
 
@@ -172,7 +175,22 @@ export class RequestsService {
   }
 
   async get(id: string, principal: Principal): Promise<RequestDetailView> {
-    return this.detailOf(await this.readable(id, principal));
+    const row = await this.readable(id, principal);
+    const view = await this.detailOf(row);
+    // Per line: can this person hand the item over? A category can be limited to one role (FR-AST-004). The screen hides the
+    // buttons the API would refuse.
+    const byId = new Map(row.requestLinesByRequest.map((l) => [l.id, l]));
+    const lines = await Promise.all(
+      view.lines.map(async (l) => {
+        const src = byId.get(l.id);
+        const model = src?.asset?.itemModel ?? src?.itemModel ?? null;
+        const consumable = !src?.asset && !!src?.itemModel && !src.itemModel.isSerialised && src.itemModel.category.kind === 'CONSUMABLE';
+        if (!model || consumable) return { ...l, canHandle: true, managedBy: null as string | null, consumable };
+        const role = await this.life.managingRole(model.categoryId);
+        return { ...l, canHandle: canManageCategory(principal, role), managedBy: role, consumable: false };
+      }),
+    );
+    return { ...view, lines };
   }
 
   private async detailOf(row: Awaited<ReturnType<RequestsService['readable']>>): Promise<RequestDetailView> {

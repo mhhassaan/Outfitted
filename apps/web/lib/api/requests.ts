@@ -47,6 +47,12 @@ export interface RequestLine {
   /** A fulfiller cancelled this line and gave a note. */
   cancelled: boolean;
   cancelNote: string | null;
+  /** False when a category limit means the viewer's role cannot hand this line over. */
+  canHandle: boolean;
+  /** The role code that manages the category of the line, when a limit applies. */
+  managedBy: string | null;
+  /** The item is a consumable: it is issued from stock, never as a tagged asset. */
+  consumable: boolean;
 }
 
 export interface ApprovalStep {
@@ -154,6 +160,9 @@ function lineOf(r: Rec): RequestLine {
     assetTag: str(asset.tag),
     cancelled: r.cancelled === true,
     cancelNote: str(r.cancelNote),
+    canHandle: r.canHandle !== false,
+    managedBy: str(r.managedBy),
+    consumable: r.consumable === true,
   };
 }
 
