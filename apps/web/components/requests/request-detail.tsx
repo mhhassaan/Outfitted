@@ -185,9 +185,16 @@ function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestD
           <FulfilSource itemModelId={line?.itemModelId ?? null} stores={stores.options} />
         </>
       )}
-      {!isLicense && !line?.reserved && <TextField name="quantity" label="Quantity" type="number" inputMode="numeric" className="max-w-32" />}
+      {!isLicense && !line?.reserved && <FulfilQuantity />}
     </DialogForm>
   );
+}
+
+/** Only stock is issued in a chosen quantity. A tagged asset is handed over one at a time, so the field would be ignored. */
+function FulfilQuantity() {
+  const { control } = useFormContext();
+  const source = useWatch({ control, name: 'source' });
+  return source === 'stock' ? <TextField name="quantity" label="Quantity" type="number" inputMode="numeric" className="max-w-32" /> : null;
 }
 
 function FulfilSource({ itemModelId, stores }: { itemModelId: string | null; stores: { value: string; label: string }[] }) {

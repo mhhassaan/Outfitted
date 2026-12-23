@@ -97,6 +97,17 @@ export class PurchasesService {
         if (user?.departmentId !== department.id) throw ApiError.notFound('Department');
       }
       await this.vendor(source.vendorId);
+      if (body.sourceRequestLineId) {
+        // One open purchase request per request line: a second one would buy the same thing twice.
+        const open = await this.db.purchaseRequest.findFirst({
+          where: { sourceRequestLineId: body.sourceRequestLineId, status: { notIn: ['REJECTED', 'CANCELLED', 'SHORT_CLOSED'] } },
+          select: { id: true, number: true, status: true },
+        });
+        if (open)
+          throw ApiError.conflict(`Purchase request PR-${String(open.number).padStart(6, '0')} already covers this request line (${open.status.toLowerCase().replace(/_/g, ' ')})`, {
+            purchaseRequestId: open.id,
+          });
+      }
       const justification = body.justification.trim();
       if (!justification || justification.length > 2000) throw ApiError.validation([{ field: 'justification', message: 'must be 1 to 2,000 characters' }]);
       const { lines, categories, net, salesTax, gross } = await this.prepareLines(source.lines);
