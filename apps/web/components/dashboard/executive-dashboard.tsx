@@ -8,7 +8,10 @@ import { Button, Skeleton, StatusBadge } from '@/components/ui';
 import { LinkButton } from '@/components/ui/button';
 import { formatMoney, formatNumber } from '@/lib/format';
 import { cn, sentenceCase } from '@/lib/utils';
+import { useQuery } from '@tanstack/react-query';
+import { dashboardApi } from '@/lib/api/dashboard';
 import { DecisionDialog, type Action } from './dashboard-panels';
+import { TrendChart } from './trend-chart';
 
 /**
  * Executive (Super Admin) dashboard. SRS v1.3 SCR-79 and FR-RPT-013 list exactly these items:
@@ -200,6 +203,8 @@ function GovernanceCard({ panels, loading }: { panels: Panels; loading?: boolean
 export function ExecutiveDashboard({ panels, loading, onDecision }: { panels: DashboardPanel[]; loading?: boolean; onDecision: () => void }) {
   const [action, setAction] = useState<Action | null>(null);
   const by: Panels = Object.fromEntries(panels.map((p) => [p.id, p]));
+  const trends = useQuery({ queryKey: ['dashboard-trends', 'executive'], queryFn: ({ signal }) => dashboardApi.trends(signal), staleTime: 5 * 60_000 });
+  const charts = ['spend', 'requests'].flatMap((id) => trends.data?.series.find((x) => x.id === id) ?? []);
   return (
     <div data-executive className="flex flex-col gap-4">
       {action && (
@@ -218,6 +223,13 @@ export function ExecutiveDashboard({ panels, loading, onDecision }: { panels: Da
         <DecisionsCard panel={by.approvals} loading={loading} onAction={setAction} />
         <GovernanceCard panels={by} loading={loading} />
       </div>
+      {charts.length > 0 && (
+        <div className={cn('grid items-stretch gap-4', charts.length > 1 && 'lg:grid-cols-2')}>
+          {charts.map((series) => (
+            <TrendChart key={series.id} series={series} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

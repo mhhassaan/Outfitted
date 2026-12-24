@@ -46,6 +46,8 @@ export interface AuthUserView {
   departmentId?: string | null;
   managerId?: string | null;
   jobTitle?: string | null;
+  departmentName?: string | null;
+  floorName?: string | null;
   lastLoginAt?: string | null;
 }
 
@@ -247,8 +249,17 @@ export class AuthService {
     const entry = await this.cache.get(principal.userId);
     if (!entry) throw ApiError.unauthenticated();
     const rows = await this.prisma.client.$queryRaw<
-      { employee_code: string; department_id: string | null; manager_id: string | null; job_title: string | null; last_login_at: Date | null; password_changed_at: Date | null }[]
-    >`SELECT employee_code, department_id::text AS department_id, manager_id::text AS manager_id, job_title, last_login_at, password_changed_at FROM users WHERE id = ${principal.userId}::uuid`;
+      {
+        employee_code: string;
+        department_id: string | null;
+        manager_id: string | null;
+        job_title: string | null;
+        department_name: string | null;
+        floor_name: string | null;
+        last_login_at: Date | null;
+        password_changed_at: Date | null;
+      }[]
+    >`SELECT employee_code, u.department_id::text AS department_id, manager_id::text AS manager_id, job_title, d.name AS department_name, f.name AS floor_name, last_login_at, password_changed_at FROM users u LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN locations f ON f.id = u.floor_location_id WHERE u.id = ${principal.userId}::uuid`;
     const u = rows[0];
     return {
       user: {
@@ -259,6 +270,8 @@ export class AuthService {
         departmentId: u?.department_id ?? null,
         managerId: u?.manager_id ?? null,
         jobTitle: u?.job_title ?? null,
+        departmentName: u?.department_name ?? null,
+        floorName: u?.floor_name ?? null,
         lastLoginAt: u?.last_login_at?.toISOString() ?? null,
       } satisfies AuthUserView,
       roles: entry.roles,

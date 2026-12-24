@@ -7,4 +7,4 @@ export interface HealthResponse {
   time: string;
 }
 
-export type { DashboardMetric, DashboardPanel, DashboardResponse, DashboardRow } from './dashboard';
+export type { DashboardMetric, DashboardPanel, DashboardResponse, DashboardRow, TrendSeries, TrendsResponse } from './dashboard';

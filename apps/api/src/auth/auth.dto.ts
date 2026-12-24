@@ -66,6 +66,8 @@ export class AuthUserDto {
   @ApiPropertyOptional({ nullable: true }) departmentId?: string | null;
   @ApiPropertyOptional({ nullable: true }) managerId?: string | null;
   @ApiPropertyOptional({ nullable: true }) jobTitle?: string | null;
+  @ApiPropertyOptional({ nullable: true }) departmentName?: string | null;
+  @ApiPropertyOptional({ nullable: true }) floorName?: string | null;
   @ApiPropertyOptional({ nullable: true }) lastLoginAt?: string | null;
 }
 

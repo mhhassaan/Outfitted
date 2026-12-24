@@ -229,7 +229,9 @@ function ReceiptForm({ order }: { order: PurchaseOrder }) {
               <ReceiptLineFields key={line.id} line={line} index={index} control={form.control} currency={order.currency} />
             ))}
             <div className="flex flex-wrap justify-end gap-2">
-              <LinkButton href={href} variant="secondary">Cancel</LinkButton>
+              <LinkButton href={href} variant="secondary">
+                Cancel
+              </LinkButton>
               <Button type="submit" variant="primary" loading={form.formState.isSubmitting}>
                 Record receipt
               </Button>

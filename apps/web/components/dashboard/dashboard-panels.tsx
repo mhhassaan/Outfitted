@@ -40,7 +40,7 @@ const percent = new Intl.NumberFormat('en-PK', { maximumFractionDigits: 1 });
 export type Action = { row: DashboardRow; kind: 'approve' | 'override' };
 type OverrideStep = { id: string; stepOrder: number; status: string; approver: { name: string } };
 
-function MetricValue({ metric }: { metric: DashboardMetric }) {
+export function MetricValue({ metric }: { metric: DashboardMetric }) {
   if (metric.format === 'status' && typeof metric.value === 'string') return <StatusBadge value={metric.value} />;
   if (metric.format === 'money') {
     // Short text so a big amount never clips; the exact amount is the tooltip.
@@ -80,7 +80,7 @@ function MetricTile({ metric, single }: { metric: DashboardMetric; single?: bool
   );
 }
 
-function StatusDistribution({ metrics }: { metrics: DashboardMetric[] }) {
+export function StatusDistribution({ metrics }: { metrics: DashboardMetric[] }) {
   const [total, ...statuses] = metrics;
   if (!total) return null;
   const max = Math.max(1, ...statuses.map((metric) => Number(metric.value)));
@@ -100,10 +100,10 @@ function StatusDistribution({ metrics }: { metrics: DashboardMetric[] }) {
             <li key={metric.label} className="grid h-7 grid-cols-[minmax(7rem,1fr)_minmax(0,2fr)_4ch] items-center gap-3 whitespace-nowrap text-[13px]">
               {metric.href ? (
                 <Link href={metric.href} className="rounded-control hover:text-accent hover:underline">
-                  {sentenceCase(metric.label)}
+                  {sentenceCase(metric.label === metric.label.toUpperCase() ? metric.label.replaceAll('_', ' ').toLowerCase() : metric.label)}
                 </Link>
               ) : (
-                <span>{sentenceCase(metric.label)}</span>
+                <span>{sentenceCase(metric.label === metric.label.toUpperCase() ? metric.label.replaceAll('_', ' ').toLowerCase() : metric.label)}</span>
               )}
               <span className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
                 <span className="block h-full rounded-full bg-accent" style={{ width: `${(Number(metric.value) / max) * 100}%` }} />
@@ -119,7 +119,7 @@ function StatusDistribution({ metrics }: { metrics: DashboardMetric[] }) {
   );
 }
 
-function SummaryRow({ row, onAction, hasActions }: { row: DashboardRow; onAction: (action: Action) => void; hasActions: boolean }) {
+export function SummaryRow({ row, onAction, hasActions }: { row: DashboardRow; onAction: (action: Action) => void; hasActions: boolean }) {
   return (
     <li className="flex h-14 items-center gap-3 px-4 text-[13px]">
       <div className="min-w-0 flex-1">
@@ -157,7 +157,7 @@ function SummaryRow({ row, onAction, hasActions }: { row: DashboardRow; onAction
 }
 
 /** What the "Open" button of a panel leads to, in one or two words. */
-const DESTINATION: Record<string, string> = {
+export const DESTINATION: Record<string, string> = {
   approvals: 'approvals',
   'finance-approvals': 'approvals',
   personal: 'my items',
@@ -210,7 +210,7 @@ const ORDER = [
 const WIDE = new Set(['personal', 'approvals']);
 
 /** One icon per card, so a card is known at a glance. */
-const PANEL_ICON: Record<string, LucideIcon> = {
+export const PANEL_ICON: Record<string, LucideIcon> = {
   personal: User,
   'my-loans': ArrowLeftRight,
   approvals: ClipboardCheck,
@@ -246,10 +246,10 @@ const GROUPS: { id: string; label: string; icon: LucideIcon; panels: string[] }[
 ];
 /** From this many cards on, a dashboard uses tabs. */
 const TAB_FROM = 5;
-const ROW_SLOTS = 3;
+export const ROW_SLOTS = 3;
 
 /** Panels each role sees, from the SRS dashboard table (section 4, "Dashboard widgets per role"). A user with several roles sees the union. */
-const ROLE_PANELS: Record<string, string[]> = {
+export const ROLE_PANELS: Record<string, string[]> = {
   EMPLOYEE: ['personal', 'my-loans'],
   MANAGER: ['team', 'approvals'],
   HR: ['people', 'clearances'],
