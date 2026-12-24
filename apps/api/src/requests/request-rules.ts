@@ -5,6 +5,9 @@ import type { RequestKind, RequestStatus } from '@prisma/client';
  * from which status (FR-REQ-005, FR-REQ-006) and when an urgent request may be fulfilled before approval (FR-REQ-023).
  */
 
+/** Request types that only the system raises (the pre-approved joiner kit). A person cannot create a request of these types. */
+export const SYSTEM_ONLY_REQUEST_TYPES: readonly string[] = ['JOINER_KIT'];
+
 export const MAX_LINES = 50;
 export const MAX_QUANTITY = 1000;
 

@@ -312,6 +312,9 @@ describe('people: directory, joiner, leaver, mover, clearance, audit views (inte
       expect(detail.body.requests[0]).toMatchObject({ kind: 'NEW_ITEM', status: 'IN_FULFILMENT' });
       expect(detail.body.requests[0].lines).toHaveLength(3);
       expect(detail.body.requests[0].estimatedValue).toBe('375000.00');
+      // The people who fulfil the lines are told that the kit request is ready (IT for the laptop, monitors and license).
+      const ready = await owner.notification.findMany({ where: { entityId: detail.body.requests[0].id, title: { contains: 'ready to fulfil' } } });
+      expect(ready.map((n) => n.userId)).toContain(itm.user.id);
       const approvals = await owner.approval.findMany({ where: { subjectId: detail.body.requests[0].id } });
       expect(approvals).toHaveLength(1);
       expect(approvals[0]).toMatchObject({ status: 'APPROVED', decidedById: hr.user.id });

@@ -172,6 +172,17 @@ function Timeline({ d }: { d: EmployeeDetail }) {
                     </>
                   )}
                 </p>
+                {e.type === 'JOINER' && e.status !== 'CANCELLED' && (e.requests ?? []).length === 0 && (
+                  <p className="text-warning-fg">No kit request was made. The kit for this department and employment type has no items.</p>
+                )}
+                {(e.requests ?? []).map((r) => (
+                  <p key={r.id} className="flex flex-wrap items-center gap-2 text-fg-muted">
+                    <Link href={`/requests/${r.id}`} className="hover:underline">
+                      Request {r.number}
+                    </Link>
+                    <StatusBadge value={r.status} />
+                  </p>
+                ))}
               </div>
             </li>
           ))}

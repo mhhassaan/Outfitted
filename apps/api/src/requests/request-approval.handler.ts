@@ -3,6 +3,7 @@ import { ApprovalNotifier } from '../approvals/approval-notifier';
 import { ApprovalSubjectHandler, ApprovalSubjectInfo, ApprovalSubjectRegistry, DecisionContext } from '../approvals/approval-subject';
 import { ClockService } from '../common/clock.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RequestReadyNotifier } from './request-ready-notifier';
 import { summaryOf } from './request-view';
 
 /**
@@ -19,6 +20,7 @@ export class RequestApprovalHandler implements ApprovalSubjectHandler, OnModuleI
     private readonly clock: ClockService,
     private readonly registry: ApprovalSubjectRegistry,
     private readonly notifier: ApprovalNotifier,
+    private readonly ready: RequestReadyNotifier,
   ) {}
 
   onModuleInit(): void {
@@ -103,6 +105,8 @@ export class RequestApprovalHandler implements ApprovalSubjectHandler, OnModuleI
       entityType: 'request',
       entityId: info.id,
     });
+    // The people who fulfil the lines hear of it now. A request that is already in fulfilment (urgent) told them at submit.
+    if (r.status === 'PENDING_APPROVAL') await this.ready.notifyReady(info.id);
   }
 
   async onRejected(info: ApprovalSubjectInfo, ctx: DecisionContext): Promise<void> {

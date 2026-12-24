@@ -5,6 +5,7 @@ import { LicensesModule } from '../licenses/licenses.module';
 import { LicenseSeatPortAdapter } from '../licenses/license-seat-port';
 import { RequestApprovalHandler } from './request-approval.handler';
 import { RequestCosts } from './request-costs.service';
+import { RequestReadyNotifier } from './request-ready-notifier';
 import { RequestsSystem } from './request-system.service';
 import { RequestFulfilment } from './request-fulfilment.service';
 import { LICENSE_SEAT_PORT, STOCK_ISSUE_PORT, UnboundStockIssuePort } from './request-ports';
@@ -27,9 +28,10 @@ import { RequestsService } from './requests.service';
     RequestTypesService,
     RequestFulfilment,
     RequestsSystem,
+    RequestReadyNotifier,
     { provide: STOCK_ISSUE_PORT, useClass: UnboundStockIssuePort },
     { provide: LICENSE_SEAT_PORT, useExisting: LicenseSeatPortAdapter },
   ],
-  exports: [RequestsService, RequestsSystem, RequestFulfilment, RequestApprovalHandler, RequestCosts, STOCK_ISSUE_PORT, LICENSE_SEAT_PORT],
+  exports: [RequestReadyNotifier, RequestsService, RequestsSystem, RequestFulfilment, RequestApprovalHandler, RequestCosts, STOCK_ISSUE_PORT, LICENSE_SEAT_PORT],
 })
 export class RequestsModule {}
