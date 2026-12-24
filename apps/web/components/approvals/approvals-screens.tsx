@@ -1,6 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { MetaLine } from '@/components/ui/meta-line';
 import Link from 'next/link';
 import { Suspense, useMemo, useState } from 'react';
 import { ClearFilters, DataTable, SearchFilter, type Column } from '@/components/data-table';
@@ -70,17 +71,15 @@ function Row({ row, meId, tab, onAction }: { row: ApprovalRow; meId?: string; ta
     <li className="flex flex-col gap-2 px-4 py-3 text-[13px] sm:flex-row sm:items-center sm:gap-4">
       <div className="min-w-0 flex-1">
         <SubjectCell row={row} />
-        <p className="mt-0.5 text-xs text-fg-muted">
-          {row.requester ? `From ${row.requester.name}` : null}
-          {row.stepCount ? ` - step ${row.stepOrder} of ${row.stepCount}` : ` - step ${row.stepOrder}`}
-          {row.delegatedToMe && row.approver ? ` - delegated by ${row.approver.name}` : ''}
-          {row.amount !== null && (
-            <>
-              {' - '}
-              <Money value={row.amount} />
-            </>
-          )}
-        </p>
+        <MetaLine
+          className="mt-0.5"
+          parts={[
+            ...(row.requester ? [{ label: 'From', value: row.requester.name, kind: 'person' as const }] : []),
+            { label: 'Step', value: row.stepCount ? `${row.stepOrder} of ${row.stepCount}` : String(row.stepOrder) },
+            ...(row.delegatedToMe && row.approver ? [{ label: 'Delegated by', value: row.approver.name }] : []),
+            ...(row.amount !== null ? [{ label: 'Amount', value: <Money value={row.amount} /> }] : []),
+          ]}
+        />
         {!live && row.comment && <p className="mt-0.5 max-w-[65ch] text-xs">{row.comment}</p>}
       </div>
       {live ? (

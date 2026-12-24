@@ -28,7 +28,7 @@ export default function SettingsHomePage() {
                   <a.icon className="size-4.5" aria-hidden />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{a.label}</span>
+                  <span className="block text-sm font-semibold capitalize">{a.label}</span>
                   <span className="mt-0.5 block max-w-[40ch] text-[13px] text-fg-muted">{a.description}</span>
                 </span>
               </Link>

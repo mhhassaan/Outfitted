@@ -597,3 +597,41 @@ time,
     animation: none;
   }
 }
+
+/* Supporting text under a row title (MetaLine). Each part is a span, so no separator character is needed.
+   Person and clock icons mark the parts. A late time (5 working days or more) uses the warning color.
+   Parts without an icon show their label with a colon. */
+.meta-line {
+  color: var(--fg-muted);
+  line-height: 1.25rem;
+}
+.meta-part {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  vertical-align: top;
+}
+.meta-part + .meta-part {
+  margin-left: 1rem;
+}
+.meta-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+  align-self: center;
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+}
+.meta-label {
+  color: var(--fg-subtle);
+}
+.meta-part[data-kind='person'] .meta-label,
+.meta-part[data-kind='time'] .meta-label {
+  display: none;
+}
+.meta-part:not([data-kind='person'], [data-kind='time']) .meta-label::after {
+  content: ':';
+}
+.meta-part[data-late],
+.meta-part[data-late] .meta-icon {
+  color: var(--warning-fg);
+}

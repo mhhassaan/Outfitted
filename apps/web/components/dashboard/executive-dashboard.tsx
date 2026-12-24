@@ -1,6 +1,7 @@
 'use client';
 
 import { Banknote, KeyRound, Landmark, Package, Siren, type LucideIcon } from 'lucide-react';
+import { MetaLine } from '@/components/ui/meta-line';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { DashboardMetric, DashboardPanel, DashboardRow } from '@outfitted/shared';
@@ -57,9 +58,9 @@ function ValueLink({ metric, loading, className }: { metric?: DashboardMetric; l
 
 function Kpi({ icon: Icon, label, sub, metric, loading, danger }: { icon: LucideIcon; label: string; sub: string; metric?: DashboardMetric; loading?: boolean; danger?: boolean }) {
   return (
-    <div className="relative flex h-24 min-w-0 items-start gap-3 bg-surface px-4 py-3.5">
-      <span className={cn('mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-control', danger ? 'bg-danger-bg text-danger-fg' : 'bg-accent-soft text-accent')}>
-        <Icon className="size-4" aria-hidden />
+    <div className="relative flex h-24 min-w-0 items-center gap-3.5 bg-surface px-4 py-3.5">
+      <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-card', danger ? 'bg-danger-bg text-danger-fg' : 'bg-accent-soft text-accent')}>
+        <Icon className="size-5" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
         <dt className="truncate text-[11.5px] text-fg-muted">{label}</dt>
@@ -124,11 +125,7 @@ function DecisionsCard({ panel, loading, onAction }: { panel?: DashboardPanel; l
                         {sentenceCase(row.label)}
                       </span>
                     )}
-                    {row.detail && (
-                      <p title={row.detail} className="truncate text-xs text-fg-muted">
-                        {row.detail}
-                      </p>
-                    )}
+                    {row.detail && <MetaLine text={row.detail} />}
                   </div>
                   {row.status && (
                     <span className="flex min-w-36 shrink-0 justify-end">
@@ -188,9 +185,7 @@ function GovernanceCard({ panels, loading }: { panels: Panels; loading?: boolean
           <li key={l.label} className={cn('relative flex min-h-[4.5rem] flex-1 items-center justify-between gap-3 px-4', i > 0 && 'border-t border-border')}>
             <div className="min-w-0">
               <p className="truncate text-[13px] font-medium">{l.label}</p>
-              <p className="truncate text-xs text-fg-muted" title={l.hint}>
-                {l.hint}
-              </p>
+              <MetaLine text={l.hint} />
             </div>
             <div className="shrink-0 whitespace-nowrap text-xl font-semibold tnum">{l.node}</div>
           </li>
