@@ -206,7 +206,15 @@ export class EmployeesService {
       this.db.employeeEvent.findMany({
         where: { userId: id },
         orderBy: [{ effectiveDate: 'desc' }, { createdAt: 'desc' }],
-        select: { id: true, type: true, status: true, effectiveDate: true, completedAt: true, createdAt: true },
+        select: {
+          id: true,
+          type: true,
+          status: true,
+          effectiveDate: true,
+          completedAt: true,
+          createdAt: true,
+          requestsByEmployeeEvent: { select: { id: true, number: true, kind: true, status: true }, orderBy: { number: 'asc' } },
+        },
       }),
     ]);
     if (id !== principal.userId) {
@@ -216,7 +224,13 @@ export class EmployeesService {
       ...(await this.view(row)),
       phone: row.phone,
       holdings,
-      events: events.map((e) => ({ ...e, effectiveDate: dateOnly(e.effectiveDate), completedAt: e.completedAt?.toISOString() ?? null, createdAt: e.createdAt.toISOString() })),
+      events: events.map(({ requestsByEmployeeEvent, ...e }) => ({
+        ...e,
+        requests: requestsByEmployeeEvent,
+        effectiveDate: dateOnly(e.effectiveDate),
+        completedAt: e.completedAt?.toISOString() ?? null,
+        createdAt: e.createdAt.toISOString(),
+      })),
     };
   }
 

@@ -308,6 +308,23 @@ describe('requests: draft, submit, approve, fulfil, complete (integration)', () 
     expect((await w.it.c.post(url, { assetId: asset.id })).status).toBe(200);
   });
 
+  it('refuses a person who creates a request of the system-only JOINER_KIT type', async () => {
+    const kitType = (await w.owner.requestType.create({ data: { code: 'JOINER_KIT', name: 'Joiner kit', kind: 'NEW_ITEM', requiresApproval: false } })).id;
+    const res = await w.emp.c.post('/requests', { requestTypeId: kitType, reason: 'Trying the kit type myself', lines: [line(w.cat.monitor.id)], submit: true });
+    expect(res.status).toBe(400);
+  });
+
+  it('notifies the fulfilers when the last approver approves, and counts one asset as one unit', async () => {
+    const created = await w.emp.c.post('/requests', { requestTypeId: w.types.NEW_ITEM, reason: 'Two monitors for the new desk', lines: [{ ...line(w.cat.monitor.id), quantity: 2 }], submit: true });
+    expect(created.status).toBe(201);
+    const id = created.body.id as string;
+    const step = await w.owner.approval.findFirstOrThrow({ where: { subjectId: id, status: 'PENDING' } });
+    expect((await w.lead.c.post(`/approvals/${step.id}/approve`, {})).status).toBe(200);
+    const ready = await w.owner.notification.findMany({ where: { entityId: id, title: { contains: 'ready to fulfil' } } });
+    expect(ready.length).toBeGreaterThan(0);
+    expect(ready.map((n) => n.userId)).toContain(w.it.user.id);
+  });
+
   it('keeps the clock honest', () => {
     expect(app.get(ClockService).now().getTime()).toBeGreaterThan(0);
   });

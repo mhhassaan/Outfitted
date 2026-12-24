@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { ApiError } from '../common/api-error';
 import { ClockService } from '../common/clock.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RequestReadyNotifier } from './request-ready-notifier';
 import { centsToDecimal, lineValueCents } from './request-rules';
 
 export interface SystemKitLine {
@@ -34,6 +35,7 @@ export class RequestsSystem {
     private readonly audit: AuditService,
     private readonly clock: ClockService,
     private readonly engine: ApprovalEngine,
+    private readonly ready: RequestReadyNotifier,
   ) {}
 
   private get db() {
@@ -108,6 +110,7 @@ export class RequestsSystem {
           estimatedValue: value,
         },
       });
+      await this.ready.notifyReady(req.id);
       return req;
     });
   }

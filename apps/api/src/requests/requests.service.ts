@@ -19,7 +19,7 @@ import { AuditActor, RequestContext } from '../common/request-context.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { RequestCosts } from './request-costs.service';
-import { FINAL_STATUSES, cancelDecision, lineProblems, requestValue } from './request-rules';
+import { FINAL_STATUSES, SYSTEM_ONLY_REQUEST_TYPES, cancelDecision, lineProblems, requestValue } from './request-rules';
 import { STOCK_ISSUE_PORT, StockIssuePort } from './request-ports';
 import { REQUEST_DETAIL_INCLUDE, REQUEST_LIST_INCLUDE, RequestDetailView, toRequestDetailView, toRequestListView } from './request-view';
 import type { CancelRequestBody, CreateRequestBody, LineCostBody, RequestLineBody, UpdateRequestBody } from './requests.dto';
@@ -321,6 +321,7 @@ export class RequestsService {
     const type = await this.db.requestType.findFirst({ where: { id: body.requestTypeId, archivedAt: null } });
     if (!type) throw ApiError.validation([{ field: 'requestTypeId', message: 'request type not found' }]);
     if (type.approvalSubject !== 'REQUEST') throw ApiError.validation([{ field: 'requestTypeId', message: 'this type is not a request type' }]);
+    if (SYSTEM_ONLY_REQUEST_TYPES.includes(type.code)) throw ApiError.validation([{ field: 'requestTypeId', message: 'only the system makes a request of this type (start a joiner event instead)' }]);
     await this.assertUrgent(body.urgent, body.urgentReason, type.allowUrgent);
     const who = await this.resolveRequester(body, principal);
     await this.assertTransferTarget(type.kind, who.requesterId, { beneficiaryId: body.beneficiaryId, toLocationId: body.toLocationId });

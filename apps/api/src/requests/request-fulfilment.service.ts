@@ -91,7 +91,8 @@ export class RequestFulfilment {
         if (line.cancelledAt) throw denied(ApiError.conflict('The line was cancelled', { lineId: line.id }));
         const open = Number(line.quantity) - Number(line.fulfilledQuantity);
         if (open <= 0) throw denied(ApiError.conflict('The line is already fulfilled', { lineId: line.id }));
-        const quantity = input.quantity ?? open;
+        // One asset is one unit: without a quantity, an asset hand over counts 1, not every open unit of the line.
+        const quantity = input.quantity ?? (input.assetId ? 1 : open);
         if (quantity > open) throw ApiError.validation([{ field: 'lines', message: `only ${open} left to fulfil on this line` }]);
         const linked = await this.fulfilLine(req, line, input, quantity, recipientId, principal);
         const updated = await this.db.requestLine.update({
@@ -268,6 +269,8 @@ export class RequestFulfilment {
   ): Promise<{ assetId?: string; returnStatus?: 'RETURNED' | 'RETURNED_DAMAGED'; refs: Record<string, unknown> }> {
     // A consumable item (a pen, paper) has no asset to hand over. It is issued from stock, whatever the request kind.
     let kind: string = req.kind;
+    // A software license line of a NEW_ITEM request (the joiner kit holds licenses) gives a seat, not an asset.
+    if (kind === 'NEW_ITEM' && line.softwareLicenseId && !line.itemModelId) kind = 'LICENSE';
     if ((kind === 'NEW_ITEM' || kind === 'REPLACEMENT') && line.itemModelId && !line.assetId) {
       const model = await this.db.itemModel.findUnique({ where: { id: line.itemModelId }, select: { isSerialised: true, category: { select: { kind: true } } } });
       if (model && !model.isSerialised && model.category.kind === 'CONSUMABLE') kind = 'CONSUMABLE';

@@ -328,7 +328,7 @@ export const requestsApi = {
       allowUrgent: r.allowUrgent === undefined ? true : bool(r.allowUrgent),
       description: str(r.description),
       formSchema: formFieldsOf(r.formSchema),
-    })).items,
+    })).items.filter((t) => t.code !== 'JOINER_KIT'),
 };
 
 // ---- approvals ----------------------------------------------------------------------------------------------------
