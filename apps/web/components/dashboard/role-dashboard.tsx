@@ -6,6 +6,9 @@ import { useState, type ReactNode } from 'react';
 import type { DashboardMetric, DashboardPanel } from '@outfitted/shared';
 import { Card, CardHeader, CardTitle, LinkButton } from '@/components/ui';
 import { cn, sentenceCase } from '@/lib/utils';
+import { useQuery } from '@tanstack/react-query';
+import { dashboardApi } from '@/lib/api/dashboard';
+import { TrendChart } from './trend-chart';
 import { DecisionDialog, DESTINATION, MetricValue, PANEL_ICON, ROLE_PANELS, StatusDistribution, SummaryRow, type Action } from './dashboard-panels';
 
 /**
@@ -20,7 +23,7 @@ import { DecisionDialog, DESTINATION, MetricValue, PANEL_ICON, ROLE_PANELS, Stat
  */
 
 type Kpi = { panel: string; metric: string; label: string; note: string };
-type Blueprint = { kpis: Kpi[]; side: string[]; bottom: string[] };
+type Blueprint = { kpis: Kpi[]; side: string[]; bottom: string[]; trends: string[] };
 
 const BLUEPRINTS: Record<string, Blueprint> = {
   SYSTEM_ADMIN: {
@@ -33,6 +36,7 @@ const BLUEPRINTS: Record<string, Blueprint> = {
     ],
     side: ['audit-activity', 'system'],
     bottom: ['assets', 'software', 'stock'],
+    trends: ['audit', 'requests'],
   },
   FINANCE: {
     kpis: [
@@ -44,6 +48,7 @@ const BLUEPRINTS: Record<string, Blueprint> = {
     ],
     side: ['purchase-exceptions', 'finance-approvals'],
     bottom: ['executive-overrides', 'assets'],
+    trends: ['spend', 'requests'],
   },
   IT_ASSET_MANAGER: {
     kpis: [
@@ -55,6 +60,7 @@ const BLUEPRINTS: Record<string, Blueprint> = {
     ],
     side: ['tickets', 'warranties'],
     bottom: ['assets', 'loans', 'software'],
+    trends: ['faults', 'requests'],
   },
   ADMIN_STORE: {
     kpis: [
@@ -66,6 +72,7 @@ const BLUEPRINTS: Record<string, Blueprint> = {
     ],
     side: ['pantry', 'bulk-issues'],
     bottom: ['stock', 'assets'],
+    trends: ['consumption', 'requests'],
   },
   HR: {
     kpis: [
@@ -76,6 +83,7 @@ const BLUEPRINTS: Record<string, Blueprint> = {
     ],
     side: ['clearances'],
     bottom: [],
+    trends: ['people'],
   },
   MANAGER: {
     kpis: [
@@ -86,6 +94,7 @@ const BLUEPRINTS: Record<string, Blueprint> = {
     ],
     side: ['my-loans'],
     bottom: [],
+    trends: ['requests'],
   },
   EMPLOYEE: {
     kpis: [
@@ -97,6 +106,7 @@ const BLUEPRINTS: Record<string, Blueprint> = {
     ],
     side: ['my-loans'],
     bottom: [],
+    trends: [],
   },
 };
 /** A user with several roles gets the merged plan. Earlier roles come first. */
@@ -115,6 +125,7 @@ function planFor(roleCodes: string[]): Blueprint {
     kpis: uniq(used.flatMap((c) => BLUEPRINTS[c].kpis), (k) => `${k.panel}/${k.metric}`).slice(0, 5),
     side: uniq([...used.flatMap((c) => BLUEPRINTS[c].side), ...personal], (x) => x),
     bottom: uniq(used.flatMap((c) => BLUEPRINTS[c].bottom), (x) => x),
+    trends: uniq(used.flatMap((c) => BLUEPRINTS[c].trends), (x) => x),
   };
 }
 
@@ -244,6 +255,8 @@ export function RoleDashboard({ panels, roleCodes, main, onDecision }: { panels:
   });
   const side = plan.side.map(visible).filter((p): p is DashboardPanel => !!p).slice(0, 2);
   const bottom = plan.bottom.map(visible).filter((p): p is DashboardPanel => !!p).slice(0, 3);
+  const trendData = useQuery({ queryKey: ['dashboard-trends', roleCodes], queryFn: ({ signal }) => dashboardApi.trends(signal), staleTime: 5 * 60_000 });
+  const charts = plan.trends.flatMap((id) => trendData.data?.series.find((x) => x.id === id) ?? []).slice(0, 2);
   const bottomCols = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3'][bottom.length];
   return (
     <div className="flex flex-col gap-4">
@@ -271,6 +284,13 @@ export function RoleDashboard({ panels, roleCodes, main, onDecision }: { panels:
           </div>
         )}
       </div>
+      {charts.length > 0 && (
+        <div className={cn('grid items-stretch gap-4', charts.length > 1 && 'lg:grid-cols-2')}>
+          {charts.map((series) => (
+            <TrendChart key={series.id} series={series} />
+          ))}
+        </div>
+      )}
       {bottom.length > 0 && (
         <div className={cn('grid items-stretch gap-4 md:grid-cols-2', bottomCols)}>
           {bottom.map((panel) => (

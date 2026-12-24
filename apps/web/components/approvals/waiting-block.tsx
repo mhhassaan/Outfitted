@@ -76,8 +76,8 @@ export function WaitingBlock({ className, slots = SLOTS, standalone = false }: {
   const look = (active && GROUP_LOOK[active.key]) || FALLBACK_LOOK;
   const shown = active ? active.items.slice(0, slots) : [];
   return (
-    <section aria-label="Waiting for me" className={cn('mb-4', className)} data-testid="waiting-block">
-      <Card className="flex flex-col overflow-hidden" style={{ height: 56 + 96 + slots * ROW_H + 1 + 40 + 2 }}>
+    <section aria-label="Waiting for me" className={cn('mb-4 h-full', className)} data-testid="waiting-block">
+      <Card className="flex h-full flex-col overflow-hidden" style={{ minHeight: 56 + 96 + slots * ROW_H + 1 + 40 + 2 }}>
         <CardHeader className="h-14 shrink-0">
           {!standalone && (
             <div className="flex min-w-0 items-center gap-2.5">
@@ -134,7 +134,7 @@ export function WaitingBlock({ className, slots = SLOTS, standalone = false }: {
                 );
               })}
             </div>
-            <ul role="tabpanel" className="shrink-0 border-t border-border" style={{ height: slots * ROW_H + 1 }}>
+            <ul role="tabpanel" className="flex-1 border-t border-border" style={{ minHeight: slots * ROW_H + 1 }}>
               {shown.map((i) => (
                 <WaitingRow key={`${active.key}-${i.id}`} item={i} openLabel={look.open} Icon={look.icon} />
               ))}
