@@ -598,25 +598,40 @@ time,
   }
 }
 
-/* Supporting text under a row title (MetaLine). Parts are spans; no separator glyph. */
+/* Supporting text under a row title (MetaLine). Each part is a span, so no separator character is needed.
+   Person and clock icons mark the parts. A late time (5 working days or more) uses the warning color.
+   Parts without an icon show their label with a colon. */
 .meta-line {
   color: var(--fg-muted);
+  line-height: 1.25rem;
+}
+.meta-part {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  vertical-align: top;
 }
 .meta-part + .meta-part {
-  margin-left: 0.75rem;
+  margin-left: 1rem;
+}
+.meta-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+  align-self: center;
+  flex-shrink: 0;
   color: var(--fg-subtle);
 }
-html[data-meta='b'] .meta-part + .meta-part {
-  margin-left: 0.5rem;
-  padding-left: 0.5rem;
-  border-left: 1px solid var(--border-strong);
+.meta-label {
+  color: var(--fg-subtle);
 }
-html[data-meta='c'] .meta-part + .meta-part {
-  margin-left: 0.5rem;
+.meta-part[data-kind='person'] .meta-label,
+.meta-part[data-kind='time'] .meta-label {
+  display: none;
 }
-html[data-meta='c'] .meta-part[data-kind='wait']::before {
-  content: 'waiting ';
+.meta-part:not([data-kind='person'], [data-kind='time']) .meta-label::after {
+  content: ':';
 }
-html[data-meta='c'] .meta-part[data-kind='wait'][data-kind]:first-letter {
-  text-transform: lowercase;
+.meta-part[data-late],
+.meta-part[data-late] .meta-icon {
+  color: var(--warning-fg);
 }
