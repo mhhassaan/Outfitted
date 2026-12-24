@@ -210,7 +210,9 @@ function RequestFormFields({ record, copy, source, departmentId }: { record?: Pu
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2">
-              <LinkButton href={href} variant="secondary">Cancel</LinkButton>
+              <LinkButton href={href} variant="secondary">
+                Cancel
+              </LinkButton>
               <Button type="submit" variant="primary" loading={form.formState.isSubmitting}>
                 {editing ? 'Save changes' : 'Create draft'}
               </Button>

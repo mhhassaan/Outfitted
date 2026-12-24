@@ -46,7 +46,14 @@ export class DashboardTrends {
   async forCaller(ctx: DashboardContext): Promise<TrendSeries[]> {
     const weeks = recentWeeks(ctx.now);
     const since = new Date(`${weeks[0]}T00:00:00Z`);
-    const built = await Promise.all([this.faults(ctx, weeks, since), this.requests(ctx, weeks, since), this.consumption(ctx, weeks, since), this.spend(ctx, weeks, since), this.people(ctx, weeks, since), this.audit(ctx, weeks, since)]);
+    const built = await Promise.all([
+      this.faults(ctx, weeks, since),
+      this.requests(ctx, weeks, since),
+      this.consumption(ctx, weeks, since),
+      this.spend(ctx, weeks, since),
+      this.people(ctx, weeks, since),
+      this.audit(ctx, weeks, since),
+    ]);
     return built.filter((s): s is TrendSeries => !!s);
   }
 
@@ -66,7 +73,14 @@ export class DashboardTrends {
       unit: 'count',
       keys,
       href: '/tickets',
-      points: bucket(weeks, keys, rows.flatMap((r) => [{ key: 'opened', at: r.openedAt }, { key: 'closed', at: r.closedAt }])),
+      points: bucket(
+        weeks,
+        keys,
+        rows.flatMap((r) => [
+          { key: 'opened', at: r.openedAt },
+          { key: 'closed', at: r.closedAt },
+        ]),
+      ),
     };
   }
 
@@ -88,7 +102,14 @@ export class DashboardTrends {
       title: scope === 'TEAM' ? 'Team requests per week' : 'Requests per week',
       unit: 'count',
       keys,
-      points: bucket(weeks, keys, rows.flatMap((r) => [{ key: 'submitted', at: r.submittedAt }, { key: 'completed', at: r.completedAt }])),
+      points: bucket(
+        weeks,
+        keys,
+        rows.flatMap((r) => [
+          { key: 'submitted', at: r.submittedAt },
+          { key: 'completed', at: r.completedAt },
+        ]),
+      ),
     };
   }
 
@@ -141,7 +162,11 @@ export class DashboardTrends {
       unit: 'count',
       keys,
       href: '/employees/events',
-      points: bucket(weeks, keys, rows.map((r) => ({ key: r.type === 'JOINER' ? 'joiners' : 'leavers', at: r.effectiveDate }))),
+      points: bucket(
+        weeks,
+        keys,
+        rows.map((r) => ({ key: r.type === 'JOINER' ? 'joiners' : 'leavers', at: r.effectiveDate })),
+      ),
     };
   }
 

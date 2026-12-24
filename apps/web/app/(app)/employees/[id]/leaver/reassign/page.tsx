@@ -180,7 +180,9 @@ function Checklist({ eventId }: { eventId: string }) {
         d.reports.length + d.departmentsHeaded.length + d.tickets.length + d.licenses.length + d.stockContacts.length + d.pendingApprovals.length + d.openRequests.length + d.reservations.length ===
           0 && <EmptyState title="No responsibilities to hand over" description="This person had no reports, departments, tickets, licenses or approvals." />}
       <div className="sticky bottom-3 flex flex-wrap justify-end gap-2 rounded-card border border-border bg-surface p-3 shadow-[var(--shadow-float)]">
-        <LinkButton href={`/clearances/${eventId}`} variant="secondary">Back to clearance</LinkButton>
+        <LinkButton href={`/clearances/${eventId}`} variant="secondary">
+          Back to clearance
+        </LinkButton>
         <Button variant="primary" disabled={nothing || badHead || d.open === 0} loading={m.isPending} onClick={() => m.mutate(body)}>
           Apply handover
         </Button>

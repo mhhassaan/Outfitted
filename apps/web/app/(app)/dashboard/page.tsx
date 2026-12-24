@@ -15,7 +15,10 @@ import { useCan, useSession } from '@/lib/session';
 export default function DashboardPage() {
   const { me } = useSession();
   const first = me?.user.name.trim().split(/\s+/)[0];
-  const initials = (me?.user.name.trim().split(/\s+/) ?? []).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
+  const initials = (me?.user.name.trim().split(/\s+/) ?? [])
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');
   // The role shown is the most senior one. Everybody is also an Employee, so that role only shows when it is the only one.
   const roleNames = me?.roles.map((r) => r.name) ?? [];
   const mainRole = me?.roles.find((r) => r.code !== 'EMPLOYEE')?.name ?? roleNames[0];

@@ -122,10 +122,19 @@ function planFor(roleCodes: string[]): Blueprint {
   const uniq = <T,>(items: T[], key: (item: T) => string) => [...new Map(items.map((i) => [key(i), i])).values()];
   const personal = lead.length ? BLUEPRINTS.EMPLOYEE.side : [];
   return {
-    kpis: uniq(used.flatMap((c) => BLUEPRINTS[c].kpis), (k) => `${k.panel}/${k.metric}`).slice(0, 5),
+    kpis: uniq(
+      used.flatMap((c) => BLUEPRINTS[c].kpis),
+      (k) => `${k.panel}/${k.metric}`,
+    ).slice(0, 5),
     side: uniq([...used.flatMap((c) => BLUEPRINTS[c].side), ...personal], (x) => x),
-    bottom: uniq(used.flatMap((c) => BLUEPRINTS[c].bottom), (x) => x),
-    trends: uniq(used.flatMap((c) => BLUEPRINTS[c].trends), (x) => x),
+    bottom: uniq(
+      used.flatMap((c) => BLUEPRINTS[c].bottom),
+      (x) => x,
+    ),
+    trends: uniq(
+      used.flatMap((c) => BLUEPRINTS[c].trends),
+      (x) => x,
+    ),
   };
 }
 
@@ -253,8 +262,14 @@ export function RoleDashboard({ panels, roleCodes, main, onDecision }: { panels:
     const metric = panel?.metrics?.find((m) => m.label === kpi.metric);
     return panel && metric ? [{ kpi, metric, panel }] : [];
   });
-  const side = plan.side.map(visible).filter((p): p is DashboardPanel => !!p).slice(0, 2);
-  const bottom = plan.bottom.map(visible).filter((p): p is DashboardPanel => !!p).slice(0, 3);
+  const side = plan.side
+    .map(visible)
+    .filter((p): p is DashboardPanel => !!p)
+    .slice(0, 2);
+  const bottom = plan.bottom
+    .map(visible)
+    .filter((p): p is DashboardPanel => !!p)
+    .slice(0, 3);
   const trendData = useQuery({ queryKey: ['dashboard-trends', roleCodes], queryFn: ({ signal }) => dashboardApi.trends(signal), staleTime: 5 * 60_000 });
   const charts = plan.trends.flatMap((id) => trendData.data?.series.find((x) => x.id === id) ?? []).slice(0, 2);
   const bottomCols = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3'][bottom.length];
