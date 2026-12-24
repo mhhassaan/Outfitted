@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus, ScanLine, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { WaitingBlock } from '@/components/approvals/waiting-block';
-import { DashboardPanels, DashboardSkeleton } from '@/components/dashboard/dashboard-panels';
+import { DashboardSkeleton } from '@/components/dashboard/dashboard-panels';
+import { RoleDashboard } from '@/components/dashboard/role-dashboard';
 import { ExecutiveDashboard } from '@/components/dashboard/executive-dashboard';
 import { ErrorState, PageHeader } from '@/components/ui';
 import { buttonVariants } from '@/components/ui/button';
@@ -35,7 +36,7 @@ export default function DashboardPage() {
   ) : query.isError && !query.data ? (
     <ErrorState error={query.error} onRetry={() => void query.refetch()} />
   ) : query.data ? (
-    <DashboardPanels panels={query.data.panels} lead={<WaitingBlock limit={4} className="mb-0" />} roleCodes={me?.roles.map((r) => r.code) ?? []} onDecision={() => void query.refetch()} />
+    <RoleDashboard panels={query.data.panels} main={<WaitingBlock limit={4} className="mb-0" />} roleCodes={me?.roles.map((r) => r.code) ?? []} onDecision={() => void query.refetch()} />
   ) : null;
   return (
     <div className="mx-auto max-w-[115rem]">
