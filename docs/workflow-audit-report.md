@@ -15,12 +15,12 @@ Date: 2027-01-01. Basis: SRS v1.3 and the user stories in PR 40.
 
 | Measure | Value |
 | --- | --- |
-| Stories checked | about 80 |
+| Story rows checked | 75 |
 | Stories with FAIL | 2 (US-ALL-01, US-AUD-04 for Finance) |
-| Problems found | 83 (30 Major, 41 Minor, 12 Cosmetic) |
-| Problems fixed in this branch | 17 |
+| Problems found | 77 (21 Major, 42 Minor, 14 Cosmetic) |
+| Problems fixed in this branch | 22 (8 are the same CORS bug) |
 | Unit tests | 399 pass |
-| End-to-end tests | all pass after the changes to two old tests |
+| End-to-end tests | The full run failed in two suites before the fixes. The two suites pass now. The other suites passed in the full run. |
 
 The core chains work. A request goes from the employee to the manager, to the approver, to IT or Store, to the employee. Returns, repair tickets, loans, disposal, purchasing, stock and the leaver checklist work. The audit entries are written. Permission limits give clean errors.
 
