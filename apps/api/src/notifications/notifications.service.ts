@@ -112,13 +112,14 @@ export class NotificationsService {
     };
   }
 
-  /** Replaces my opt-out list. Only opt-outs are stored, as `{TYPE: false}`; other keys of the JSON stay as they are. */
-  updatePreferences(userId: string, disabled: NotificationType[]) {
+  /** Saves my choices (same shape as `preferences`). Only opt-outs are stored, as `{TYPE: false}`; a type that is not listed keeps its choice, and other keys of the JSON stay as they are. */
+  updatePreferences(userId: string, items: { type: NotificationType; enabled: boolean }[]) {
     return this.prisma.runInTx(async () => {
       const db = this.prisma.client;
       const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { notificationPrefs: true } });
       const before = optedOutTypes(user.notificationPrefs).sort();
-      const after = [...new Set(disabled)].sort();
+      const listed = new Map(items.map((i) => [i.type, i.enabled]));
+      const after = OPTIONAL_NOTIFICATION_TYPES.filter((type) => (listed.has(type) ? !listed.get(type) : before.includes(type))).sort();
       const base = user.notificationPrefs && typeof user.notificationPrefs === 'object' && !Array.isArray(user.notificationPrefs) ? user.notificationPrefs : {};
       const kept = Object.fromEntries(Object.entries(base).filter(([key]) => !(OPTIONAL_NOTIFICATION_TYPES as readonly string[]).includes(key)));
       const next = { ...kept, ...Object.fromEntries(after.map((type) => [type, false])) };

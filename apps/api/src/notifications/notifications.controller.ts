@@ -48,11 +48,14 @@ export class NotificationsController {
 
   @Put('preferences')
   @Audited(AuditAction.NOTIFICATION_PREFERENCES_UPDATE)
-  @ApiOperation({ summary: 'Set the optional types I do not want to receive (FR-NTF-017)', description: 'The body lists all types that are off. Types not listed are on.' })
+  @ApiOperation({
+    summary: 'Save my notification choices (FR-NTF-017)',
+    description: 'The body has the same shape as the GET answer: `items[{type, enabled}]`. A type that is not listed stays as it is.',
+  })
   @ApiOkResponse({ description: 'The same shape as GET /notifications/preferences' })
   @ApiErrorResponses(400, 401)
   updatePreferences(@CurrentPrincipal() principal: Principal, @Body() body: UpdateNotificationPreferencesBody) {
-    return this.notifications.updatePreferences(principal.userId, body.disabled);
+    return this.notifications.updatePreferences(principal.userId, body.items);
   }
 
   @Post('read-all')

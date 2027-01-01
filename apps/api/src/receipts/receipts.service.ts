@@ -242,7 +242,7 @@ export class ReceiptsService {
       const rawReceived = dec(line.quantityReceived);
       const rawRejected = dec(line.quantityRejected ?? 0);
       if (rawReceived.lte(0) || rawRejected.isNegative() || rawRejected.gt(rawReceived)) fail(`${field}.quantityRejected`, 'Rejected quantity must be between zero and the delivered quantity');
-      if (rawRejected.gt(0) && (line.rejectionReason?.trim().length ?? 0) < 10) fail(`${field}.rejectionReason`, 'Give a reason of at least 10 characters for the rejected units');
+      if (rawRejected.gt(0) && (line.rejectionReason?.trim().length ?? 0) < 10) fail(`${field}.rejectionReason`, 'A reason is required for the rejected units. Use at least 10 characters.');
       if (line.inPacks && (!rawReceived.isInteger() || !rawRejected.isInteger())) fail(`${field}.quantityReceived`, 'Receive and reject whole packs');
       const received = rawReceived.mul(packSize);
       const rejected = rawRejected.mul(packSize);

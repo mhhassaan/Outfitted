@@ -397,7 +397,7 @@ export class AssetsService {
       };
       const errs: { field: string; message: string }[] = [];
       const needReason = (what: string) => {
-        if (!dto.reason || dto.reason.trim().length < 10) errs.push({ field: 'reason', message: `reason is required (10 to 1,000 characters) when ${what} changes` });
+        if (!dto.reason || dto.reason.trim().length < 10) errs.push({ field: 'reason', message: `A reason is required when ${what} changes. Use 10 to 1,000 characters.` });
       };
 
       if (dto.serial !== undefined) {

@@ -16,7 +16,7 @@ export default function NotificationPreferencesPage() {
   const dirty = draft !== null && (draft.size !== saved.size || [...draft].some((t) => !saved.has(t)));
 
   const save = useMutation({
-    mutationFn: () => notificationPreferencesApi.save([...off]),
+    mutationFn: () => notificationPreferencesApi.save((q.data?.items ?? []).map((i) => ({ type: i.type, enabled: !off.has(i.type) }))),
     onSuccess: (data) => {
       qc.setQueryData(notificationPreferencesKey, data);
       setDraft(null);

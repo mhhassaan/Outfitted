@@ -253,7 +253,7 @@ export class TicketsService {
         }
         if (next === 'CANCELLED') {
           const reason = dto.cancelReason?.trim();
-          if (!reason) throw ApiError.validation([{ field: 'cancelReason', message: 'a reason of 10 to 500 characters is required to cancel' }]);
+          if (!reason) throw ApiError.validation([{ field: 'cancelReason', message: 'A reason is required to cancel. Use 10 to 500 characters.' }]);
           target = await this.cancelEffects(t, asset, p.userId);
           set('cancelReason', reason, null);
         }

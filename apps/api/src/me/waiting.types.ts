@@ -1,8 +1,8 @@
 import type { Principal } from '../common/permissions';
 import type { WorkCalendar } from '../approvals/working-days';
 
-/** The eight sources of "Waiting for me" (FR-NTF-021, UI-022). The key is the property name of the response. */
-export const WAITING_KEYS = ['approvals', 'fulfilments', 'acknowledgements', 'clearances', 'reservationOffers', 'reclaimNotices', 'vendorReturns', 'contractsEnding'] as const;
+/** The nine sources of "Waiting for me" (FR-NTF-021, UI-022). The key is the property name of the response. */
+export const WAITING_KEYS = ['approvals', 'fulfilments', 'acknowledgements', 'clearances', 'reservationOffers', 'reclaimNotices', 'vendorReturns', 'contractsEnding', 'lossReviews'] as const;
 export type WaitingKey = (typeof WAITING_KEYS)[number];
 
 /** One thing that needs the caller's action. */

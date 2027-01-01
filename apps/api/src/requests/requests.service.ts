@@ -250,9 +250,10 @@ export class RequestsService {
       }
       if (l.assetId) {
         const a = assets.find((x) => x.id === l.assetId);
-        if (!a) errors.push({ field: `lines[${i}].assetId`, message: 'asset not found' });
-        else if ((kind === 'RETURN' || kind === 'TRANSFER') && a.currentHolderId !== requesterId)
-          errors.push({ field: `lines[${i}].assetId`, message: `Line ${i + 1}: the item is not held by the requester` });
+        // One message for an unknown item and for an item that someone else holds: it must not confirm that a tag exists.
+        const unavailable = `Line ${i + 1}: this item is not available for the request`;
+        if (!a) errors.push({ field: `lines[${i}].assetId`, message: unavailable });
+        else if ((kind === 'RETURN' || kind === 'TRANSFER') && a.currentHolderId !== requesterId) errors.push({ field: `lines[${i}].assetId`, message: unavailable });
       }
     });
     if (errors.length) throw ApiError.validation(errors);
@@ -312,7 +313,7 @@ export class RequestsService {
   private async assertUrgent(urgent: boolean | undefined, urgentReason: string | null | undefined, allowUrgent: boolean): Promise<void> {
     if (!urgent) return;
     if (!allowUrgent) throw ApiError.businessRule('URGENT_NOT_ALLOWED', 'This request type cannot be raised as urgent');
-    if (!urgentReason || urgentReason.trim().length < 10) throw ApiError.validation([{ field: 'urgentReason', message: 'an urgent request needs a reason of 10 to 500 characters' }]);
+    if (!urgentReason || urgentReason.trim().length < 10) throw ApiError.validation([{ field: 'urgentReason', message: 'A reason is required for an urgent request. Use 10 to 500 characters.' }]);
   }
 
   // ---------------------------------------------------------------------------------------------------- create, patch
@@ -493,7 +494,7 @@ export class RequestsService {
         throw new ApiError(decision.code, decision.message, { status: row.status }).withDenied({ action: 'request.cancel', entityType: 'request', entityId: id, input: { status: row.status } });
       }
       if (decision.reasonRequired && (!reason || reason.length < 10 || reason.length > 1000)) {
-        throw ApiError.validation([{ field: 'reason', message: 'a reason of 10 to 1,000 characters is required when a fulfiller cancels' }]);
+        throw ApiError.validation([{ field: 'reason', message: 'A reason is required to cancel. Use 10 to 1,000 characters.' }]);
       }
       if (reason && reason.length > 1000) throw ApiError.validation([{ field: 'reason', message: 'reason is at most 1,000 characters' }]);
       // Whichever update wins `WHERE status = <what we read>` stands; the other gets 409 (alternative flow 3).

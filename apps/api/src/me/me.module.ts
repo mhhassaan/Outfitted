@@ -6,6 +6,7 @@ import { ApprovalsWaitingSource } from './sources/approvals.source';
 import { ClearancesWaitingSource } from './sources/clearances.source';
 import { ContractsWaitingSource } from './sources/contracts.source';
 import { FulfilmentsWaitingSource } from './sources/fulfilments.source';
+import { LossReviewsWaitingSource } from './sources/loss-reviews.source';
 import { ReclaimNoticesWaitingSource } from './sources/reclaim.source';
 import { ReservationOffersWaitingSource } from './sources/reservations.source';
 import { VendorReturnsWaitingSource } from './sources/vendor-returns.source';
@@ -25,6 +26,7 @@ import { WaitingService } from './waiting.service';
     ReclaimNoticesWaitingSource,
     VendorReturnsWaitingSource,
     ContractsWaitingSource,
+    LossReviewsWaitingSource,
   ],
   exports: [WaitingService],
 })
