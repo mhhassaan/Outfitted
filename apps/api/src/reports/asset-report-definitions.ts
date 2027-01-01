@@ -124,7 +124,7 @@ export const assetReportDefinitions: ReportDefinition[] = [
   },
   {
     id: 'depreciation-schedule',
-    code: 'R6',
+    code: 'R6a',
     title: 'Depreciation schedule',
     area: 'Finance',
     filters: [year, category, asOf],
