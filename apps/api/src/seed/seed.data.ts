@@ -350,6 +350,37 @@ export const VENDORS: readonly VendorDef[] = [
 ];
 
 // ------------------------------------------------------------------------------------------ request types, rules (4.9.10)
+export interface SeedFormField {
+  key: string;
+  label: string;
+  type: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'boolean';
+  options?: string[];
+  required: boolean;
+}
+/** Type-specific questions (FR-REQ-001). All optional, so requests made through the API without them stay valid. */
+export const REQUEST_TYPE_FORMS: Readonly<Record<string, readonly SeedFormField[]>> = {
+  NEW_ITEM: [
+    { key: 'neededBy', label: 'Needed by', type: 'date', required: false },
+    { key: 'deskLocation', label: 'Desk or room where it will be used', type: 'text', required: false },
+  ],
+  SOFTWARE: [
+    { key: 'seatCount', label: 'Number of seats', type: 'number', required: false },
+    { key: 'neededBy', label: 'Needed by', type: 'date', required: false },
+  ],
+  LAPTOP_LOAN: [
+    { key: 'purpose', label: 'What the laptop is for', type: 'select', options: ['Travel', 'Client visit', 'Training', 'Temporary replacement', 'Other'], required: false },
+    { key: 'needsCharger', label: 'Needs a charger and bag', type: 'boolean', required: false },
+  ],
+  FAULT: [
+    { key: 'whatHappened', label: 'What is wrong', type: 'textarea', required: false },
+    { key: 'canStillWork', label: 'Can you still work with it', type: 'boolean', required: false },
+  ],
+  TRANSFER: [
+    { key: 'handoverDate', label: 'Hand-over date', type: 'date', required: false },
+    { key: 'note', label: 'Note for the receiver', type: 'text', required: false },
+  ],
+};
+
 export const REQUEST_TYPES = [
   { code: 'NEW_ITEM', name: 'New item', kind: 'NEW_ITEM', requiresApproval: true },
   { code: 'REPLACEMENT', name: 'Replacement', kind: 'REPLACEMENT', requiresApproval: true },
