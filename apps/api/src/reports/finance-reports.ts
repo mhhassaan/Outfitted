@@ -117,6 +117,7 @@ export const FINANCE_REPORTS: ReportDefinition[] = [
       column('method', 'Method'),
       column('bookValueAtDisposal', 'Book value at disposal', 'money', true),
       column('proceeds', 'Proceeds', 'money', true),
+      column('gainLoss', 'Gain or loss', 'money', true),
       currency,
       column('wipe', 'Wipe method'),
       column('approvedBy', 'Approved by'),
@@ -494,6 +495,8 @@ export class FinanceReports implements ReportProvider {
         method: r.method,
         bookValueAtDisposal: r.bookValueAtDisposal?.toFixed(2) ?? null,
         proceeds: r.proceeds.toFixed(2),
+        // Proceeds minus book value at disposal; a negative figure is a loss. Empty when no book value was recorded.
+        gainLoss: r.bookValueAtDisposal ? r.proceeds.minus(r.bookValueAtDisposal).toFixed(2) : null,
         currency: r.currency,
         wipe: r.dataWipeMethod,
         approvedBy: r.approvedBy?.name ?? null,
