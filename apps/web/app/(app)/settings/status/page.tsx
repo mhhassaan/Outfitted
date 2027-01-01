@@ -90,6 +90,9 @@ export default function SystemStatusPage() {
             <HealthCard icon={HardDrive} title="Upload disk free" value={diskSpace(data.uploadDiskFreeBytes)}>
               Attachment volume
             </HealthCard>
+            <HealthCard icon={Database} title="Database size" value={diskSpace(data.databaseSizeBytes)}>
+              {data.databaseSizeBytes == null ? (data.unavailable?.databaseSize ?? 'Size unavailable') : 'Current database'}
+            </HealthCard>
             <HealthCard icon={Database} title="Database disk free" value={diskSpace(data.databaseDiskFreeBytes)}>
               {data.databaseDiskFreeBytes == null ? (data.unavailable?.databaseDisk ?? 'Database volume') : 'Database volume'}
             </HealthCard>
@@ -103,7 +106,7 @@ export default function SystemStatusPage() {
             </HealthCard>
             <HealthCard icon={Workflow} title="Pending migrations" value={data.pendingMigrations == null ? 'Unavailable' : formatNumber(data.pendingMigrations)}>
               {data.pendingMigrations === 0
-                ? 'Database schema up to date'
+                ? `Database schema up to date${data.appliedMigrations != null ? ` · ${formatNumber(data.appliedMigrations)} applied` : ''}`
                 : data.pendingMigrations == null
                   ? (data.unavailable?.migrations ?? 'Migration status unavailable')
                   : plural(data.pendingMigrations, 'migration') + ' awaiting deployment'}

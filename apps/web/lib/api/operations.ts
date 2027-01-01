@@ -34,6 +34,7 @@ export interface SystemStatus {
   backupAgeHours: number | null;
   uploadDiskFreeBytes: number | null;
   databaseDiskFreeBytes: number | null;
+  databaseSizeBytes: number | null;
   failedJobs7d: number;
   auditChain: {
     ok: boolean;
@@ -42,8 +43,9 @@ export interface SystemStatus {
     verified: boolean | null;
   };
   pendingMigrations: number | null;
+  appliedMigrations: number | null;
   /** Why a value above is null: a clear reason per item. */
-  unavailable?: { backup?: string; databaseDisk?: string; migrations?: string };
+  unavailable?: { backup?: string; databaseDisk?: string; databaseSize?: string; migrations?: string };
   version: string;
   jobs: ScheduledJob[];
   demoResetEnabled: boolean;
