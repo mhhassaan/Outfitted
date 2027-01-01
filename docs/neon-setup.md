@@ -91,6 +91,7 @@ well over an hour from another continent.
 - Better, run the seed from a machine near the database (same region), for example a small cloud VM or Codespace.
 - `db:seed` allows 10-minute transactions (`DB_TX_TIMEOUT_MS`, `DB_TX_MAX_WAIT_MS`) and prints progress. A blank value in `.env` is the same as no value.
 - If the connection drops, `db:seed` does not stop. A transaction that lost its connection (Prisma `P2028`, `P1017`) runs again, up to 4 times (`DB_TX_RETRIES`). If a drop happens outside a transaction, the seed starts again, up to 4 runs. Work that is already done is skipped.
+- `npm run db:reset` empties the database in one short transaction. Then it seeds in many small transactions. If the seed stops, run `npm run db:seed` to continue (use the same `SEED_MODE`). The web demo reset still uses one transaction.
 - A re-run uses the seed mode of the first run. If you do not set `SEED_MODE`, the seed finds the mode in the database and tells you. If you set a different `SEED_MODE`, the seed stops before it writes anything and tells you which mode to use.
 - The asset step is resumable: after an interruption just run `npm run db:seed` again; registered assets,
   assignments, life events and printed label sheets are skipped. The stock history and request steps are
