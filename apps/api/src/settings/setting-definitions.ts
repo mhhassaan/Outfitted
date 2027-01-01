@@ -120,6 +120,9 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   d('retention.auditYears', 'number', 'retention', 7, 'Years the audit log is kept (BR-154).', { schema: z.number().int().min(1).max(50) }),
   d('security.twoPersonAdminChange', 'boolean', 'security', true, 'A change to the SYSTEM_ADMIN or SUPER_ADMIN role needs a second, different person to confirm (BR-165, BR-186).'),
   d('audit.reasonMinLength', 'number', 'security', 10, 'Minimum characters of a mandatory reason (BR-163).', { schema: z.number().int().min(10).max(1000) }),
+  d('database.planLimitGb', 'number', 'system', 0.5, 'Storage limit of the database plan, in GB, for a managed cloud database. The status screen shows the size against it. 0 means no limit.', {
+    schema: z.number().min(0).max(100000),
+  }),
   d('audit.breakResponseWorkingDays', 'number', 'security', 1, 'Working days to explain a broken audit chain (BR-174).', { schema: posInt }),
   d('retention.leaverAnonymiseYears', 'number', 'retention', 3, 'Years after the last working day before anonymisation (BR-152).', { schema: posInt }),
   d('retention.notificationReadDays', 'number', 'retention', 180, 'Days after reading before a notification is deleted. Unread ones go after 365 days.', { schema: posInt }),

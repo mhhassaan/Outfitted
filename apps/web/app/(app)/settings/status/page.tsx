@@ -84,6 +84,7 @@ export default function SystemStatusPage() {
             <HealthCard icon={CloudDownload} title="Latest database backup" value={data.backupAgeHours == null ? 'Unavailable' : `${sizeFormatter.format(data.backupAgeHours)} h old`}>
               <div className="flex flex-wrap items-center gap-2">
                 {data.lastBackupAt ? <DateText value={data.lastBackupAt} withTime className="whitespace-normal" /> : (data.unavailable?.backup ?? 'No backup recorded')}
+                {data.lastBackupAt == null && data.unavailable?.backup && <Badge tone="warning">Not monitored</Badge>}
                 {data.backupAgeHours != null && <Badge tone={data.backupAgeHours > 26 ? 'warning' : 'success'}>{data.backupAgeHours > 26 ? 'Overdue' : 'Current'}</Badge>}
               </div>
             </HealthCard>
@@ -91,11 +92,30 @@ export default function SystemStatusPage() {
               Attachment volume
             </HealthCard>
             <HealthCard icon={Database} title="Database size" value={diskSpace(data.databaseSizeBytes)}>
-              {data.databaseSizeBytes == null ? (data.unavailable?.databaseSize ?? 'Size unavailable') : 'Current database'}
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={data.databaseHost.type === 'CLOUD' ? 'info' : 'neutral'}>{data.databaseHost.label}</Badge>
+                {data.databaseSizeBytes == null && <span>{data.unavailable?.databaseSize ?? 'Size unavailable'}</span>}
+              </div>
             </HealthCard>
-            <HealthCard icon={Database} title="Database disk free" value={diskSpace(data.databaseDiskFreeBytes)}>
-              {data.databaseDiskFreeBytes == null ? (data.unavailable?.databaseDisk ?? 'Database volume') : 'Database volume'}
-            </HealthCard>
+            {data.databaseHost.type === 'CLOUD' ? (
+              <HealthCard
+                icon={Database}
+                title="Database plan usage"
+                value={
+                  data.databaseHost.usedPercent == null
+                    ? data.databaseHost.planLimitBytes == null
+                      ? 'No limit set'
+                      : 'Unavailable'
+                    : `${sizeFormatter.format(data.databaseHost.usedPercent)} % of limit`
+                }
+              >
+                {data.databaseHost.note}
+              </HealthCard>
+            ) : (
+              <HealthCard icon={Database} title="Database disk free" value={diskSpace(data.databaseDiskFreeBytes)}>
+                {data.databaseDiskFreeBytes == null ? (data.unavailable?.databaseDisk ?? 'Database volume') : data.databaseHost.note}
+              </HealthCard>
+            )}
             <HealthCard
               icon={ShieldCheck}
               title="Audit chain"

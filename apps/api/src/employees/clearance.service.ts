@@ -403,7 +403,7 @@ export class ClearanceService {
       const hr = await this.people.userIdsWithRoles([ROLE_HR]);
       await this.people.notify(
         hr,
-        'CLEARANCE_PENDING',
+        'CLEARANCE_COMPLETE',
         'Clearance complete',
         `${e.user.name} is cleared; the account closes the day after ${dateOnly(e.effectiveDate)}`,
         `done:${eventId}`,

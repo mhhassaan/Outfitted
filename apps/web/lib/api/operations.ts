@@ -35,6 +35,14 @@ export interface SystemStatus {
   uploadDiskFreeBytes: number | null;
   databaseDiskFreeBytes: number | null;
   databaseSizeBytes: number | null;
+  databaseHost: {
+    type: 'CLOUD' | 'OWN_SERVER';
+    label: string;
+    diskFreeReadable: boolean;
+    planLimitBytes: number | null;
+    usedPercent: number | null;
+    note: string;
+  };
   failedJobs7d: number;
   auditChain: {
     ok: boolean;

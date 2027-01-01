@@ -38,6 +38,7 @@ export const envSchema = z
     ENABLE_DB_RESET: bool.optional(),
     BACKUP_DIR: optionalString,
     DATABASE_VOLUME_DIR: optionalString,
+    DATABASE_HOST_TYPE: z.enum(['auto', 'cloud', 'own']).default('auto'),
 
     // Database (SRS 4.6.13). The retention jobs have their own restricted role.
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
@@ -122,6 +123,10 @@ export interface AppConfig {
   enableDbReset: boolean;
   backupDir: string;
   databaseVolumeDir?: string;
+  /** True when BACKUP_DIR is set in the environment (the default folder is only a guess). */
+  backupDirConfigured: boolean;
+  /** Where the database runs: a managed cloud service or our own server. `auto` detects it from the host name. */
+  databaseHostType: 'cloud' | 'own';
   port: number;
   logLevel: Env['LOG_LEVEL'];
   trustProxy: string | undefined;
@@ -157,6 +162,8 @@ export function buildConfig(env: Env): AppConfig {
     schedulerEnabled: env.SCHEDULER_ENABLED,
     enableDbReset: env.ENABLE_DB_RESET ?? env.NODE_ENV === 'demo',
     backupDir: resolve(env.BACKUP_DIR ?? '/backups'),
+    backupDirConfigured: !!env.BACKUP_DIR,
+    databaseHostType: detectHostType(env.DATABASE_HOST_TYPE, env.DATABASE_URL),
     databaseVolumeDir: env.DATABASE_VOLUME_DIR ? resolve(env.DATABASE_VOLUME_DIR) : undefined,
     port: env.API_PORT,
     logLevel: env.LOG_LEVEL,
@@ -202,4 +209,17 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(`Invalid environment:\n${lines.join('\n')}`);
   }
   return buildConfig(parsed.data);
+}
+
+const CLOUD_HOSTS =
+  /(\.neon\.tech|\.supabase\.(co|com)|\.rds\.amazonaws\.com|\.database\.azure\.com|\.postgres\.database\.azure\.com|\.render\.com|\.aivencloud\.com|\.cockroachlabs\.cloud|\.planetscale\.com|\.railway\.app|\.herokuapp\.com|\.cloud\.google\.com|\.timescale\.com|\.tembo\.io)$/i;
+
+/** DATABASE_HOST_TYPE=cloud|own wins. With `auto`, a known managed-service host name means cloud; everything else means our own server. */
+export function detectHostType(setting: 'auto' | 'cloud' | 'own', databaseUrl: string): 'cloud' | 'own' {
+  if (setting !== 'auto') return setting;
+  try {
+    return CLOUD_HOSTS.test(new URL(databaseUrl).hostname) ? 'cloud' : 'own';
+  } catch {
+    return 'own';
+  }
 }
