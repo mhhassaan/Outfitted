@@ -54,7 +54,7 @@ export function LicenseDetail({ id }: { id: string }) {
   const canPurchase = useCan('purchases.create');
   const canAssign = useCan('licenses.assign');
   const canRenew = useCan('licenses.renew');
-  const canAudit = useCan('audit.read');
+  const canAudit = useCan(['audit.read', 'licenses.manage']);
   const query = useQuery({ queryKey: ['licenses', 'detail', id], queryFn: () => licensesApi.get(id) });
   const l = query.data;
   const [dialog, setDialog] = useState<Open>(null);
