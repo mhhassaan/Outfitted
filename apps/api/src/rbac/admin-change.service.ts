@@ -473,7 +473,7 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
 
   private checkShape(input: ProposeAdminChangeInput): void {
     const fields: { field: string; message: string }[] = [];
-    if (!input.reason || input.reason.trim().length < 10 || input.reason.length > 1000) fields.push({ field: 'reason', message: 'reason is required (10 to 1,000 characters)' });
+    if (!input.reason || input.reason.trim().length < 10 || input.reason.length > 1000) fields.push({ field: 'reason', message: 'A reason is required. Use 10 to 1,000 characters.' });
     if (input.type === 'ROLE') {
       if (!input.roleCode || !(ADMIN_ROLE_CODES as readonly string[]).includes(input.roleCode)) fields.push({ field: 'roleCode', message: 'roleCode must be SYSTEM_ADMIN or SUPER_ADMIN' });
       if (input.change !== 'GRANT' && input.change !== 'REVOKE') fields.push({ field: 'change', message: 'change must be GRANT or REVOKE' });

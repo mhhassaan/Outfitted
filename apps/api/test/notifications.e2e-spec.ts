@@ -127,14 +127,15 @@ describe('Notification inbox (FR-NTF-003, FR-NTF-020)', () => {
     }
   });
   describe('preferences (FR-NTF-017)', () => {
-    const put = (disabled: unknown) => http().put(`${PATH}/preferences`).set('Origin', ORIGIN).set('x-test-principal', as()).send({ disabled });
+    const put = (items: unknown) => http().put(`${PATH}/preferences`).set('Origin', ORIGIN).set('x-test-principal', as()).send({ items });
+    const off = (...types: string[]) => types.map((type) => ({ type, enabled: false }));
     const dbNotifications = (userId = mine) => owner.notification.findMany({ where: { userId }, select: { type: true } });
     const insertRaw = (userId: string, type: 'LICENSE_UNUSED' | 'APPROVAL_NEEDED', key: string) =>
       owner.notification.createMany({ data: [{ userId, type, dedupeKey: key, title: 'Title', message: 'Message' }], skipDuplicates: true });
 
     it('requires authentication', async () => {
       await http().get(`${PATH}/preferences`).expect(401);
-      await http().put(`${PATH}/preferences`).set('Origin', ORIGIN).send({ disabled: [] }).expect(401);
+      await http().put(`${PATH}/preferences`).set('Origin', ORIGIN).send({ items: [] }).expect(401);
     });
 
     it('lists optional types as enabled and critical types apart', async () => {
@@ -147,7 +148,7 @@ describe('Notification inbox (FR-NTF-003, FR-NTF-020)', () => {
     });
 
     it('saves opt-outs, audits the change and skips the opted-out type but never a critical type', async () => {
-      const saved = await put(['LICENSE_UNUSED']).expect(200);
+      const saved = await put(off('LICENSE_UNUSED')).expect(200);
       expect(saved.body.items.find((i: { type: string }) => i.type === 'LICENSE_UNUSED').enabled).toBe(false);
       expect(saved.body.items.find((i: { type: string }) => i.type === 'LOW_STOCK').enabled).toBe(true);
 
@@ -159,16 +160,19 @@ describe('Notification inbox (FR-NTF-003, FR-NTF-020)', () => {
       expect((await insertRaw(other, 'LICENSE_UNUSED', 'pref-3')).count).toBe(1);
       expect((await dbNotifications()).map((n) => n.type)).toEqual(['APPROVAL_NEEDED']);
 
-      // Saving the same list again writes no second audit row. An empty list turns the type on again.
-      await put(['LICENSE_UNUSED']).expect(200);
+      // Saving the same choice again writes no second audit row. An empty list changes nothing. enabled: true turns the type on again.
+      await put(off('LICENSE_UNUSED')).expect(200);
       expect(await owner.auditLog.count({ where: { action: AuditAction.NOTIFICATION_PREFERENCES_UPDATE, entityId: mine } })).toBe(1);
       await put([]).expect(200);
+      expect((await insertRaw(mine, 'LICENSE_UNUSED', 'pref-3b')).count).toBe(0);
+      await put([{ type: 'LICENSE_UNUSED', enabled: true }]).expect(200);
       expect((await insertRaw(mine, 'LICENSE_UNUSED', 'pref-4')).count).toBe(1);
     });
 
     it('refuses a critical or unknown type and a list that is not an array', async () => {
-      await put(['APPROVAL_NEEDED']).expect(400);
-      await put(['NOT_A_TYPE']).expect(400);
+      await put(off('APPROVAL_NEEDED')).expect(400);
+      await put(off('NOT_A_TYPE')).expect(400);
+      await put([{ type: 'LICENSE_UNUSED' }]).expect(400);
       await put('LICENSE_UNUSED').expect(400);
     });
   });

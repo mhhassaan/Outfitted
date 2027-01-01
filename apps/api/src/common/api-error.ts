@@ -1,5 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import { ERROR_STATUS, ErrorCode } from './error-codes';
+import { plainServiceMessage } from './plain-message';
 
 /** Describes the DENIED audit row the exception filter writes after the business transaction rolled back. */
 export interface DeniedAuditHint {
@@ -32,7 +33,7 @@ export class ApiError extends HttpException {
   }
 
   static validation(fields: { field: string; message: string }[], message = 'Validation failed'): ApiError {
-    return new ApiError('VALIDATION_FAILED', message, { fields });
+    return new ApiError('VALIDATION_FAILED', message, { fields: fields.map((f) => ({ ...f, message: plainServiceMessage(f.field, f.message) })) });
   }
   static notFound(what = 'Record', details: Record<string, unknown> = {}): ApiError {
     return new ApiError('NOT_FOUND', `${what} not found`, details);

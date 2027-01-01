@@ -273,7 +273,7 @@ export class UsersService {
     const employmentChanged = employmentFields.some((f) => touched.has(f));
     const needsReason = employmentChanged || roleChange !== null;
     if (needsReason && (!dto.reason || dto.reason.trim().length < 10)) {
-      throw ApiError.validation([{ field: 'reason', message: 'reason is required (10 to 1,000 characters) when roles or employment details change' }]);
+      throw ApiError.validation([{ field: 'reason', message: 'A reason is required when roles or employment details change. Use 10 to 1,000 characters.' }]);
     }
     if (touched.size === 0 && !roleChange) return this.view(current);
 

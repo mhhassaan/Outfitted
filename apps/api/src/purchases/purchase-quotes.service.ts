@@ -118,7 +118,7 @@ export class PurchaseQuotesService implements OnModuleInit {
       if (!quote) throw ApiError.notFound('Current purchase quote');
       const note = body.reason?.trim();
       if (quote.amount.gt(candidates[0].amount) && (note?.length ?? 0) < 10) {
-        throw ApiError.businessRule('FR-PUR-026', 'Choosing a quote other than the lowest needs a reason of at least 10 characters');
+        throw ApiError.businessRule('FR-PUR-026', 'A reason is required to choose a quote that is not the lowest. Use at least 10 characters.');
       }
 
       const lines = await this.db.purchaseRequestLine.findMany({ where: { purchaseRequestId: id }, orderBy: [{ quantity: 'asc' }, { id: 'asc' }] });

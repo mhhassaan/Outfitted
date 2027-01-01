@@ -111,7 +111,7 @@ export class LabelsService {
     const assets = await this.assets(dto.ids);
     const reprints = assets.filter((a) => a.labelPrintCount > 0);
     if (reprints.length && (!dto.reprintReason || dto.reprintReason.trim().length < 10)) {
-      throw ApiError.validation([{ field: 'reprintReason', message: `a reason is required to reprint ${reprints.length} label(s) that were printed before` }]);
+      throw ApiError.validation([{ field: 'reprintReason', message: `A reason is required to print ${reprints.length} label(s) again.` }]);
     }
     const layout =
       dto.layout === 'A4-3x8'

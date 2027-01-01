@@ -258,10 +258,10 @@ export class ApprovalEngine {
     if (decision === 'REJECT') {
       const min = await this.rejectMinChars();
       if (!comment || comment.length < min || comment.length > 1000) {
-        throw ApiError.validation([{ field: 'comment', message: `a reason of ${min} to 1,000 characters is required to reject` }]);
+        throw ApiError.validation([{ field: 'comment', message: `A reason is required. Use ${min} to 1,000 characters.` }]);
       }
     } else if (comment && comment.length > 1000) {
-      throw ApiError.validation([{ field: 'comment', message: 'comment is at most 1,000 characters' }]);
+      throw ApiError.validation([{ field: 'comment', message: 'A comment must be 1,000 characters or less.' }]);
     }
     const denied = (e: ApiError, extra: Record<string, unknown> = {}) => e.withDenied({ action: 'approval.decide', entityType: 'approval', entityId: approvalId, input: { decision, ...extra } });
 
@@ -290,7 +290,7 @@ export class ApprovalEngine {
       }
       if (row.subjectType === 'WRITE_OFF' && decision === 'APPROVE') {
         const min = await this.settings.get<number>('audit.reasonMinLength');
-        if (!comment || comment.length < min) throw ApiError.validation([{ field: 'comment', message: `A write-off needs a reason of at least ${min} characters` }]);
+        if (!comment || comment.length < min) throw ApiError.validation([{ field: 'comment', message: `A reason is required. Use at least ${min} characters.` }]);
       }
       const executive = ent.mode === 'EXECUTIVE';
       // FR-NTF-019: once the step is decided, its "Approval needed" notices are resolved for every approver and delegate.
@@ -426,7 +426,7 @@ export class ApprovalEngine {
     const minReason = await this.settings.get<number>('audit.reasonMinLength');
     const text = (reason ?? '').trim();
     if (text.length < minReason || text.length > 1000) {
-      throw ApiError.validation([{ field: 'reason', message: `reason is required (${minReason} to 1,000 characters)` }]);
+      throw ApiError.validation([{ field: 'reason', message: `A reason is required. Use ${minReason} to 1,000 characters.` }]);
     }
     const denied = (e: ApiError, extra: Record<string, unknown> = {}) => e.withDenied({ action: 'approval.override', entityType: 'approval', entityId: approvalId, input: extra });
 
