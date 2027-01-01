@@ -131,9 +131,12 @@ export class AuditController {
   }
 
   @Get('custody')
-  @RequirePermission(Perm.AUDIT_READ)
-  @ApiOperation({ summary: 'Who held an asset on a date, or what a person held on a date, with the audit row that created each holding (FR-AUD-024)' })
-  custody(@Query() q: CustodyQuery) {
+  @RequirePermission(Perm.AUDIT_READ, Perm.AUDIT_READ_FINANCIAL)
+  @ApiOperation({
+    summary: 'Who held an asset on a date, or what a person held on a date, with the audit row that created each holding (FR-AUD-024). Finance-only holders may look up an asset, not a person.',
+  })
+  custody(@Query() q: CustodyQuery, @Req() req: Req_) {
+    assertCustodyScope(q, req);
     return this.views.custodyAudited(q);
   }
 
@@ -177,6 +180,12 @@ export class AuditController {
   }
 }
 
+/** Finance (audit.read.financial only) may ask who held an asset, not what a named person held (person-level review stays with audit.read). */
+function assertCustodyScope(q: CustodyQuery, req: Req_): void {
+  if (req.principal?.permissions.has(Perm.AUDIT_READ)) return;
+  if (q.userId) throw ApiError.forbidden('You can look up who held an asset. Looking up a person needs wider audit access.');
+}
+
 function stripUndefined(o: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 }
@@ -189,9 +198,10 @@ export class CustodyController {
   constructor(private readonly views: AuditViewsService) {}
 
   @Get()
-  @RequirePermission(Perm.AUDIT_READ)
-  @ApiOperation({ summary: 'Custody lookup: ?assetId=&date= or ?userId=&date= (FR-AUD-024)' })
-  custody(@Query() q: CustodyQuery) {
+  @RequirePermission(Perm.AUDIT_READ, Perm.AUDIT_READ_FINANCIAL)
+  @ApiOperation({ summary: 'Custody lookup: ?assetId=&date= or ?userId=&date= (FR-AUD-024). Finance-only holders may look up an asset, not a person.' })
+  custody(@Query() q: CustodyQuery, @Req() req: Req_) {
+    assertCustodyScope(q, req);
     return this.views.custodyAudited(q);
   }
 }
