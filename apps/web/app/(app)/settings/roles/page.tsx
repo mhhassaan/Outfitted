@@ -5,6 +5,7 @@ import { Copy, Lock, Plus, Power, Search, Trash2, Users } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
+import { RequireAccess } from '@/components/domain/require-access';
 import { Form, TextField, TextareaField } from '@/components/forms/form';
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Dialog, EmptyState, ErrorState, Field, PageHeader, ReasonDialog, Select, Skeleton, Textarea, notify, LinkButton } from '@/components/ui';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -439,8 +440,10 @@ function RolesInner() {
 
 export default function RolesPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-      <RolesInner />
-    </Suspense>
+    <RequireAccess perm={['roles.manage', 'settings.read']} title="Roles">
+      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+        <RolesInner />
+      </Suspense>
+    </RequireAccess>
   );
 }

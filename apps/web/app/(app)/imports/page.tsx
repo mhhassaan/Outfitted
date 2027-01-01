@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { Suspense } from 'react';
 import { DataTable, type Column } from '@/components/data-table';
-import { IMPORT_ENTITY_INFO } from '@/components/domain';
+import { IMPORT_ENTITY_INFO, RequireAccess } from '@/components/domain';
 import { Badge, DateText, PageHeader, Skeleton, StatusBadge, LinkButton } from '@/components/ui';
 import { listOptions } from '@/lib/api';
 import type { ImportBatch, ImportEntity } from '@/lib/api/master';
@@ -70,8 +70,10 @@ function Inner() {
 
 export default function ImportsPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-      <Inner />
-    </Suspense>
+    <RequireAccess perm={Object.values(IMPORT_ENTITY_INFO).flatMap((e) => e.perms)} title="Imports">
+      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+        <Inner />
+      </Suspense>
+    </RequireAccess>
   );
 }

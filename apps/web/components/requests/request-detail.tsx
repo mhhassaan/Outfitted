@@ -140,7 +140,7 @@ function AssetPick({ itemModelId }: { itemModelId: string | null }) {
 
 function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestDetail; line: RequestLine | null; open: boolean; onOpenChange: (o: boolean) => void }) {
   const refresh = useRefreshWorkflow();
-  const stores = useStockLocations();
+  const stores = useStockLocations(undefined, open);
   const remaining = line ? Math.max(1, line.quantity - line.fulfilledQuantity) : 1;
   const isLicense = line?.targetKind === 'license';
   return (

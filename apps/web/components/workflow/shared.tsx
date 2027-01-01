@@ -14,8 +14,8 @@ import { stockApi, type StockLocation } from '@/lib/api/stock';
 import { plural } from '@/lib/utils';
 
 /** Stock locations (stores and pantries) as select options. A handful of rows, loaded once. */
-export function useStockLocations(kind?: 'STORE' | 'PANTRY') {
-  const query = useQuery({ queryKey: ['stock', 'locations', kind ?? 'all'], queryFn: () => stockApi.locations(kind ? { 'filter[kind]': kind } : {}), staleTime: 60_000 });
+export function useStockLocations(kind?: 'STORE' | 'PANTRY', enabled = true) {
+  const query = useQuery({ queryKey: ['stock', 'locations', kind ?? 'all'], queryFn: () => stockApi.locations(kind ? { 'filter[kind]': kind } : {}), staleTime: 60_000, enabled });
   const options = useMemo(() => (query.data ?? []).map((l: StockLocation) => ({ value: l.id, label: l.name })), [query.data]);
   return { ...query, options };
 }
