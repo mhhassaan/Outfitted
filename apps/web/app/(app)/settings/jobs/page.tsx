@@ -15,6 +15,8 @@ import { useUrlState } from '@/lib/hooks/use-url-state';
 import { can, useSession } from '@/lib/session';
 import { plural } from '@/lib/utils';
 
+const CLOSE_JOBS = new Set(['monthly-depreciation', 'year-end-snapshot']);
+
 function RunJobDialog({ job, onClose }: { job: ScheduledJob; onClose: () => void }) {
   const [asOf, setAsOf] = useState('');
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -58,7 +60,14 @@ function RunJobDialog({ job, onClose }: { job: ScheduledJob; onClose: () => void
         }}
       >
         {job.allowAsOf && !result && (
-          <Field label="As-of date" hint={`Optional. Leave blank to use the current date in ${TIME_ZONE}.`}>
+          <Field
+            label="As-of date"
+            hint={
+              CLOSE_JOBS.has(job.name)
+                ? `Optional. Leave blank to use the current date in ${TIME_ZONE}. For a past period end, the close is built from each asset's recorded history as of that day.`
+                : `Optional. Leave blank to use the current date in ${TIME_ZONE}.`
+            }
+          >
             {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} type="date" value={asOf} onChange={(event) => setAsOf(event.target.value)} disabled={run.isPending} />}
           </Field>
         )}
