@@ -67,7 +67,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       statusCode: error.getStatus(),
       code: error.code,
       message: error.message,
-      details: { ...error.details, ...(requestId ? { requestId } : {}) },
+      details: { ...publicDetails(error), ...(requestId ? { requestId } : {}) },
     };
     res.status(body.statusCode).json(body);
   }
@@ -123,6 +123,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.logger.error(`denied audit row failed: ${(e as Error).message}`);
     }
   }
+}
+
+/** A 403 names no permission codes to the caller; the codes stay in the `access.denied` audit row (US-ALL-02). */
+function publicDetails(error: ApiError): Record<string, unknown> {
+  if (error.code !== 'FORBIDDEN') return error.details;
+  const { required: _required, ...rest } = error.details;
+  return rest;
 }
 
 function pick(o: Record<string, unknown>, keys: string[]): Record<string, unknown> {

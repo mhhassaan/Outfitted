@@ -143,7 +143,7 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
       const t = await person(app, owner, roles, ['EMPLOYEE'], 'Sue Super');
       const denied = await grant(sa1, t, 'SUPER_ADMIN');
       expect(denied.status).toBe(403);
-      expect(denied.body.details.required).toEqual(['superadmin.manage']);
+      expect(denied.body.details.required).toBeUndefined();
       const viaPut = await sa1.c.put(`/users/${t.user.id}/roles`, { roleIds: [roles.EMPLOYEE, roles.SUPER_ADMIN], reason: REASON });
       expect(viaPut.status).toBe(403);
       const p = await grant(su1, t, 'SUPER_ADMIN');
