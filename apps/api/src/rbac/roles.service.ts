@@ -17,6 +17,7 @@ const ROLE_INCLUDE = {
 type RoleRow = Prisma.RoleGetPayload<{ include: typeof ROLE_INCLUDE }>;
 
 const SCOPE_RANK = { OWN: 0, TEAM: 1, ALL: 2 } as const;
+const MAX_HOLDERS_LISTED = 20;
 
 /** Advisory lock key serialising every change of role permissions and holders (last-holder guards). */
 export const ROLE_GUARD_LOCK = 'role-permission-guard';
@@ -220,6 +221,21 @@ export class RolesService {
         throw ApiError.businessRule('SYSTEM_ROLE_IMMUTABLE', `${current.code} is a system role and cannot be deactivated`).withDenied(this.deniedHint(id, { deactivate: true }));
       }
       if (current.archivedAt) throw ApiError.conflict('The role is already deactivated');
+      // SYS-05: people who still hold the role would lose their access without notice.
+      const holders = await db.user.findMany({
+        where: { userRolesByUser: { some: { roleId: id } }, status: { not: 'INACTIVE' } },
+        select: { name: true, employeeCode: true },
+        orderBy: { employeeCode: 'asc' },
+        take: MAX_HOLDERS_LISTED,
+      });
+      if (holders.length > 0) {
+        const count = await db.user.count({ where: { userRolesByUser: { some: { roleId: id } }, status: { not: 'INACTIVE' } } });
+        throw new ApiError('IN_USE', `${current.code} still has ${count} active ${count === 1 ? 'user' : 'users'}: move them to another role before deactivating it`, {
+          activeUsers: count,
+          users: holders.map((u) => ({ name: u.name, employeeCode: u.employeeCode })),
+          truncated: count > holders.length,
+        }).withDenied(this.deniedHint(id, { deactivate: true, activeUsers: count }));
+      }
       for (const rp of current.rolePermissionsByRole) {
         if ((LAST_HOLDER_PERMISSIONS as readonly string[]).includes(rp.permission.code)) await this.assertNotLastHolder(id, rp.permission.code, 'deactivate');
       }

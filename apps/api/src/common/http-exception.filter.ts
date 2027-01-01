@@ -94,7 +94,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const e = exception as { status?: number; statusCode?: number; expose?: boolean; type?: string; message?: string };
     const status = e?.status ?? e?.statusCode;
     if (typeof status === 'number' && status >= 400 && status < 500 && e.expose) {
-      const code: ErrorCode = e.type === 'entity.too.large' ? 'FILE_TOO_LARGE' : (STATUS_TO_CODE[status] ?? 'VALIDATION_FAILED');
+      const code: ErrorCode = e.type === 'entity.too.large' ? 'PAYLOAD_TOO_LARGE' : (STATUS_TO_CODE[status] ?? 'VALIDATION_FAILED');
       return { error: new ApiError(code, e.type === 'entity.parse.failed' || exception instanceof SyntaxError ? 'Malformed JSON body' : (e.message ?? 'Bad request')) };
     }
 

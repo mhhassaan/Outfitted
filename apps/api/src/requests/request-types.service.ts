@@ -91,7 +91,7 @@ export class RequestTypesService {
           formSchema,
           requiresApproval: body.requiresApproval,
           approvalRuleId: body.approvalRuleId ?? null,
-          allowUrgent: body.allowUrgent,
+          allowUrgent: body.allowUrgent ?? true,
           description: body.description?.trim() || null,
         },
       });

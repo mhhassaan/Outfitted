@@ -216,6 +216,13 @@ describe('kits and request types (FR-CFG-020, FR-CFG-022)', () => {
       expect(list.body.items.find((t: { code: string }) => t.code === 'DESK-MOVE')).toMatchObject({ name: 'Desk move', allowUrgent: false });
     });
 
+    it('allowUrgent is optional on create and defaults to true', async () => {
+      const { allowUrgent: _omit, ...rest } = body({ code: 'URGENT-DEFAULT' });
+      const r = await sa.c.post('/request-types', rest);
+      expect(r.status).toBe(201);
+      expect(r.body.allowUrgent).toBe(true);
+    });
+
     it('is settings.manage only and validates code, form fields and the rule', async () => {
       expect((await emp.c.post('/request-types', body({ code: 'EMP-TRY' }))).status).toBe(403);
       expect((await itm.c.post('/request-types', body({ code: 'ITM-TRY' }))).status).toBe(403);
