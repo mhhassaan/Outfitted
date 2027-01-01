@@ -30,7 +30,7 @@ export class MeController {
     summary: 'The page banner for approvers: overdue approval steps only (FR-NTF-022)',
     description: 'A light version of GET /me/waiting for the banner on every page. It reads only the approval steps of the caller.',
   })
-  @ApiOkResponse({ description: '`showBanner`, `escalationDays` and `overdueApprovals`' })
+  @ApiOkResponse({ description: '`showBanner`, `escalationDays`, `reminderDays`, `overdueApprovals` (waiting at least reminderDays, not escalated) and `escalatedApprovals`' })
   @ApiErrorResponses(401)
   banner(@CurrentPrincipal() principal: Principal) {
     return this.waiting.bannerForCaller(principal);

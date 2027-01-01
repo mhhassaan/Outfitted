@@ -490,7 +490,9 @@ export const WAITING_TITLES: Record<string, string> = {
 export interface WaitingBanner {
   showBanner: boolean;
   escalationDays: number;
+  reminderDays: number;
   overdueApprovals: number;
+  escalatedApprovals: number;
 }
 
 export const waitingApi = {

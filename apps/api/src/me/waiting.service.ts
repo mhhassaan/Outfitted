@@ -61,8 +61,16 @@ export class WaitingService {
    */
   async bannerForCaller(principal: Principal): Promise<WaitingBanner> {
     const ctx = { ...(await this.context()), principal };
-    const [items, flag] = await Promise.all([this.approvals.collect(ctx), this.settings.get<boolean>('ntf.showBanner')]);
-    return { showBanner: flag !== false, escalationDays: ctx.escalationDays, overdueApprovals: items.filter((i) => i.overdue).length };
+    const [items, flag, reminderDays] = await Promise.all([this.approvals.collect(ctx), this.settings.get<boolean>('ntf.showBanner'), this.settings.get<number>('approval.reminderDays')]);
+    // FR-NTF-022: the banner starts at the reminder threshold, not the escalation threshold. Steps that already
+    // escalated are counted apart, because they no longer "escalate soon".
+    return {
+      showBanner: flag !== false,
+      escalationDays: ctx.escalationDays,
+      reminderDays,
+      overdueApprovals: items.filter((i) => !i.escalated && (i.ageDays ?? 0) >= reminderDays).length,
+      escalatedApprovals: items.filter((i) => i.escalated).length,
+    };
   }
 
   private async context(): Promise<Omit<WaitingContext, 'principal'>> {

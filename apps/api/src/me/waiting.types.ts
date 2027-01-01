@@ -58,5 +58,10 @@ export interface WaitingResponse extends Record<WaitingKey, WaitingItem[]> {
 export interface WaitingBanner {
   showBanner: boolean;
   escalationDays: number;
+  /** Setting approval.reminderDays: the banner shows once a step waited this long. */
+  reminderDays: number;
+  /** Steps waiting at least `reminderDays` that have not escalated yet. */
   overdueApprovals: number;
+  /** Steps that already went to the next approver and still wait for the caller. */
+  escalatedApprovals: number;
 }
