@@ -1,5 +1,5 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
-import { Observable, from, of } from 'rxjs';
+import { Observable, from } from 'rxjs';
 import { Request, Response } from 'express';
 
 interface Stored {
