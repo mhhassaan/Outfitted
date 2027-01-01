@@ -187,7 +187,11 @@ export class PurchasesService {
     const quotes = row.purchaseQuotesByPurchaseRequest.filter((quote) => quote.attachmentId && (!quote.validUntil || quote.validUntil >= today));
     const selected = quotes.find((quote) => quote.id === row.selectedQuoteId && quote.isSelected);
     if (row.selectedQuoteId && !selected) throw ApiError.validation([{ field: 'selectedQuoteId', message: 'select a current quote with its attachment' }]);
-    if (row.totalEstimate.gte(quoteThreshold) && !(quotes.length === 3 && selected) && (row.quoteExceptionReason?.trim().length ?? 0) < 10) {
+    if (
+      row.totalEstimate.gte(quoteThreshold) &&
+      !(quotes.length === 3 && new Set(quotes.map((quote) => quote.vendorId)).size === 3 && selected) &&
+      (row.quoteExceptionReason?.trim().length ?? 0) < 10
+    ) {
       throw new ApiError('QUOTES_REQUIRED', 'Attach three current quotes and select one, or provide a written exception of at least 10 characters', {
         threshold: quoteThreshold,
         quoteCount: quotes.length,
@@ -308,10 +312,24 @@ export class PurchasesService {
   private async prepareLines(body: PurchaseLineBody[]) {
     if (!body.length || body.length > 100) throw ApiError.validation([{ field: 'lines', message: 'provide 1 to 100 lines' }]);
     const [items, licenses] = await Promise.all([
-      this.db.itemModel.findMany({ where: { id: { in: body.flatMap((line) => (line.itemModelId ? [line.itemModelId] : [])) }, archivedAt: null }, include: { category: { select: { name: true } } } }),
+      this.db.itemModel.findMany({
+        where: { id: { in: body.flatMap((line) => (line.itemModelId ? [line.itemModelId] : [])) }, archivedAt: null },
+        include: { category: { select: { name: true, parentId: true } } },
+      }),
       this.db.softwareLicense.findMany({ where: { id: { in: body.flatMap((line) => (line.softwareLicenseId ? [line.softwareLicenseId] : [])) }, archivedAt: null } }),
     ]);
     const itemById = new Map(items.map((item) => [item.id, item]));
+    // The approval rule tests the root category (Laptop sits under IT), so walk up to it the same way.
+    const rootName = async (category: { name: string; parentId: string | null }) => {
+      let current = category;
+      for (let depth = 0; current.parentId && depth < 10; depth++) {
+        const parent = await this.db.category.findUnique({ where: { id: current.parentId }, select: { name: true, parentId: true } });
+        if (!parent) break;
+        current = parent;
+      }
+      return current.name;
+    };
+    const itRoots = await Promise.all(items.map(async (item) => ['IT', 'Software', 'Cloud'].includes(await rootName(item.category)) || ['IT', 'Software', 'Cloud'].includes(item.category.name)));
     const licenseIds = new Set(licenses.map((license) => license.id));
     const lines = body.map((line, i) => {
       const field = `lines[${i}]`;
@@ -337,7 +355,7 @@ export class PurchasesService {
     });
     return {
       lines,
-      categories: licenses.length > 0 || items.some((item) => ['IT', 'Software', 'Cloud'].includes(item.category.name)),
+      categories: licenses.length > 0 || itRoots.some(Boolean),
       ...totals(lines.map((line) => ({ ...line, unitPrice: line.estimatedUnitCost }))),
     };
   }
