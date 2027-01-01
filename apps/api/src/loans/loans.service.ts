@@ -194,7 +194,8 @@ export class LoansService {
       if (a.status === 'IN_REPAIR') m.inRepair += 1;
       else if (a.status === 'ON_LOAN') m.onLoan += 1;
       else if (live?.status === 'RESERVED') m.held += 1;
-      else if (!a.disposalPending && !a.lossReviewPending) {
+      else if (!a.disposalPending && !a.lossReviewPending && (await this.rules.isWiped(a.id, a.itemModel.category.requiresDataWipe))) {
+        // IT-04: a device whose last return has no wipe record cannot be checked out (BR-216), so it is not offered.
         m.available += 1;
         m.availableAssets.push({ id: a.id, tag: a.tag, condition: a.condition });
       }
