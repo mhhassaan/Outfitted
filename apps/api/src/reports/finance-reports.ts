@@ -92,7 +92,14 @@ export const FINANCE_REPORTS: ReportDefinition[] = [
     code: 'R23',
     title: 'Purchases',
     area: 'Finance',
-    filters: [select('status', 'Status', Object.values(PurchaseRequestStatus)), vendor, category, ...period, financialYear],
+    filters: [
+      select('status', 'Status', Object.values(PurchaseRequestStatus)),
+      vendor,
+      category,
+      ...period,
+      financialYear,
+      filter('includeCommitments', 'Include requests not yet received, rejected, cancelled or draft (default: no, spend only)', 'boolean'),
+    ],
     columns: [
       column('request', 'Request', 'number'),
       column('vendor', 'Vendor'),
@@ -248,6 +255,9 @@ function dates(f: Filters, dateOnly = false): Period {
   if (gte && lt && gte >= lt) invalid('to', 'must be on or after the start date');
   return { gte, lt };
 }
+
+/** R23 lists real spend unless the caller names a status or asks for commitments (draft, rejected, cancelled, not yet received). */
+export const isSpendOnly = (status: string | undefined, includeCommitments: string | undefined) => !status && includeCommitments !== 'true';
 
 function fiscalYear(f: Filters): Period {
   if (!f.financialYear) return {};
@@ -534,6 +544,8 @@ export class FinanceReports implements ReportProvider {
     const vendorId = id(f, 'vendorId');
     const categoryId = id(f, 'categoryId');
     const status = option(f, 'status', Object.values(PurchaseRequestStatus));
+    // Spend only, by default: a request counts once goods are posted against its order. Asking for a status, or for commitments, lifts this.
+    const spendOnly = isSpendOnly(status, f.includeCommitments);
     const year = fiscalYear(f);
     const period = dates(f, true);
     const purchaseDate = Prisma.sql`coalesce(g.invoice_date, (g.received_at AT TIME ZONE 'Asia/Karachi')::date)`;
@@ -545,6 +557,12 @@ export class FinanceReports implements ReportProvider {
       LEFT JOIN vendors v ON v.id = coalesce(o.vendor_id, p.vendor_id)
       WHERE ${scopeSql(scope, principal.userId, Prisma.sql`p.requester_id`)}
       ${status ? Prisma.sql`AND p.status = ${status}::purchase_request_status` : Prisma.empty}
+      ${
+        spendOnly
+          ? Prisma.sql`AND p.status NOT IN ('DRAFT', 'REJECTED', 'CANCELLED')
+        AND EXISTS (SELECT 1 FROM goods_receipts g WHERE g.purchase_order_id = o.id AND g.status = 'POSTED')`
+          : Prisma.empty
+      }
       ${vendorId ? Prisma.sql`AND v.id = ${vendorId}::uuid` : Prisma.empty}
       ${
         categoryId
