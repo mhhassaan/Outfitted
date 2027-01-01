@@ -42,6 +42,8 @@ export interface SystemStatus {
     verified: boolean | null;
   };
   pendingMigrations: number | null;
+  /** Why a value above is null: a clear reason per item. */
+  unavailable?: { backup?: string; databaseDisk?: string; migrations?: string };
   version: string;
   jobs: ScheduledJob[];
   demoResetEnabled: boolean;

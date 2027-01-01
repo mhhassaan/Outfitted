@@ -173,6 +173,10 @@ export class RolesService {
           this.deniedHint(id, { removeProtected: lockedAway }),
         );
       }
+      // SYS-05: a system role keeps some permissions; emptying it would lock out everyone who holds it.
+      if (current.isSystem && next.size === 0 && have.size > 0) {
+        throw ApiError.businessRule('SYSTEM_ROLE_NOT_EMPTY', `${current.code} is a system role: its permissions cannot all be removed`).withDenied(this.deniedHint(id, { emptyPermissions: true }));
+      }
       for (const code of removed) await this.assertNotLastHolder(id, code, 'edit');
 
       const sameMeta = (name === undefined || name === current.name) && (dto.description === undefined || (dto.description.trim() || null) === current.description);

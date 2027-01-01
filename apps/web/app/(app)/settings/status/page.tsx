@@ -83,7 +83,7 @@ export default function SystemStatusPage() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <HealthCard icon={CloudDownload} title="Latest database backup" value={data.backupAgeHours == null ? 'Unavailable' : `${sizeFormatter.format(data.backupAgeHours)} h old`}>
               <div className="flex flex-wrap items-center gap-2">
-                {data.lastBackupAt ? <DateText value={data.lastBackupAt} withTime className="whitespace-normal" /> : 'No backup recorded'}
+                {data.lastBackupAt ? <DateText value={data.lastBackupAt} withTime className="whitespace-normal" /> : (data.unavailable?.backup ?? 'No backup recorded')}
                 {data.backupAgeHours != null && <Badge tone={data.backupAgeHours > 26 ? 'warning' : 'success'}>{data.backupAgeHours > 26 ? 'Overdue' : 'Current'}</Badge>}
               </div>
             </HealthCard>
@@ -91,7 +91,7 @@ export default function SystemStatusPage() {
               Attachment volume
             </HealthCard>
             <HealthCard icon={Database} title="Database disk free" value={diskSpace(data.databaseDiskFreeBytes)}>
-              Database volume
+              {data.databaseDiskFreeBytes == null ? (data.unavailable?.databaseDisk ?? 'Database volume') : 'Database volume'}
             </HealthCard>
             <HealthCard
               icon={ShieldCheck}
@@ -105,7 +105,7 @@ export default function SystemStatusPage() {
               {data.pendingMigrations === 0
                 ? 'Database schema up to date'
                 : data.pendingMigrations == null
-                  ? 'Migration status unavailable'
+                  ? (data.unavailable?.migrations ?? 'Migration status unavailable')
                   : plural(data.pendingMigrations, 'migration') + ' awaiting deployment'}
             </HealthCard>
             <HealthCard icon={CircleAlert} title="Failed job runs · Last 7 days" value={formatNumber(data.failedJobs7d)}>
