@@ -1,6 +1,9 @@
 import { Prisma } from '@prisma/client';
 import { computeDepreciation, money, repairOrReplace } from './depreciation';
 
+/** Statuses whose assets carry no book value: the books no longer hold them (BR-124). One list for the live report, the dashboard and the month close. */
+export const WRITTEN_OFF_STATUSES = ['DISPOSED', 'LOST', 'RETIRED'] as const;
+
 export const ASSET_INCLUDE = {
   itemModel: {
     include: {

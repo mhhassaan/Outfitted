@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
-import { ASSET_INCLUDE, dateOnly, depreciationOf } from '../assets/asset-view';
+import { ASSET_INCLUDE, dateOnly, depreciationOf, WRITTEN_OFF_STATUSES } from '../assets/asset-view';
 import { AuditAction } from '../audit/audit-actions';
 import { AuditService } from '../audit/audit.service';
 import { JobOptions, JobRunner } from '../common/job-runner';
@@ -43,7 +43,7 @@ export class SnapshotService {
       const register = existing
         ? []
         : await db.asset.findMany({
-            where: { status: { not: 'DISPOSED' }, OR: [{ purchaseDate: { lte: monthEnd } }, { purchaseDate: null }] },
+            where: { status: { notIn: [...WRITTEN_OFF_STATUSES] }, OR: [{ purchaseDate: { lte: monthEnd } }, { purchaseDate: null }] },
             include: ASSET_INCLUDE,
             orderBy: { id: 'asc' },
           });

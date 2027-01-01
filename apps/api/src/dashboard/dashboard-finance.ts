@@ -3,7 +3,7 @@ import type { DashboardPanel } from '@outfitted/shared';
 import { Prisma } from '@prisma/client';
 import { workingDaysBetween } from '../approvals/working-days';
 import { assetScopeWhere } from '../assets/asset-scope';
-import { ASSET_INCLUDE, depreciationOf } from '../assets/asset-view';
+import { ASSET_INCLUDE, depreciationOf, WRITTEN_OFF_STATUSES } from '../assets/asset-view';
 import { money } from '../assets/depreciation';
 import { licenseCost } from '../licenses/license-math';
 import { PrismaService } from '../prisma/prisma.service';
@@ -28,7 +28,7 @@ export class DashboardFinance {
     const [book, licenses, purchase] = await Promise.all([
       assets
         ? db.asset.findMany({
-            where: assetScopeWhere(assets, ctx.principal.userId),
+            where: { AND: [assetScopeWhere(assets, ctx.principal.userId), { status: { notIn: [...WRITTEN_OFF_STATUSES] } }] },
             select: {
               status: true,
               purchaseCost: true,

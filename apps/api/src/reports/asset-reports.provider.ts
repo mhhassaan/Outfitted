@@ -3,7 +3,7 @@ import { AssetCondition, AssetStatus, Prisma } from '@prisma/client';
 import { endOfLocalDay, localYmd } from '../approvals/working-days';
 import { accuracyPercent } from '../assets/asset-audits.service';
 import { assetScopeWhere } from '../assets/asset-scope';
-import { ASSET_INCLUDE, dateOnly, depreciationOf, effectiveLife, toDate } from '../assets/asset-view';
+import { ASSET_INCLUDE, dateOnly, depreciationOf, effectiveLife, toDate, WRITTEN_OFF_STATUSES } from '../assets/asset-view';
 import type { AssetRow } from '../assets/asset-view';
 import { firstCountedMonth, money } from '../assets/depreciation';
 import { requireScope, scopeWhere } from '../auth/scope';
@@ -495,7 +495,8 @@ export class AssetReportsProvider implements ReportProvider {
           return page(rows, paging);
         }
       }
-      const [rows, total] = await Promise.all([this.db.asset.findMany({ where: base, ...paging, orderBy: ORDER_BY_TAG, include: ASSET_INCLUDE }), this.db.asset.count({ where: base })]);
+      const live: Prisma.AssetWhereInput = { AND: [base, { status: { notIn: [...WRITTEN_OFF_STATUSES] } }] };
+      const [rows, total] = await Promise.all([this.db.asset.findMany({ where: live, ...paging, orderBy: ORDER_BY_TAG, include: ASSET_INCLUDE }), this.db.asset.count({ where: live })]);
       return {
         total,
         rows: rows.map((row) => {
