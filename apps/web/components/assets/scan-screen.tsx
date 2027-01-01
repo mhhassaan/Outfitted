@@ -188,12 +188,15 @@ export function ScanScreen() {
                           </dl>
                           {a.disposalPending && <DisposalPendingBadge />}
                           <div className="grid grid-cols-2 gap-2">
-                            <Link href={`/assets/${a.id}`} className="press inline-flex h-10 items-center justify-center gap-1.5 rounded-control bg-accent px-3 text-sm font-medium text-accent-fg">
+                            <Link
+                              href={`/assets/${a.id}`}
+                              className="press hit-slop inline-flex h-10 items-center justify-center gap-1.5 rounded-control bg-accent px-3 text-sm font-medium text-accent-fg"
+                            >
                               <Eye className="size-4" aria-hidden /> View
                             </Link>
                             <Link
                               href={`/tickets/new?assetId=${a.id}`}
-                              className="press inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-border-strong bg-surface px-3 text-sm font-medium"
+                              className="press hit-slop inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-border-strong bg-surface px-3 text-sm font-medium"
                             >
                               <Wrench className="size-4" aria-hidden /> Report fault
                             </Link>

@@ -75,7 +75,7 @@ export const requestRef = (n: number) => `REQ-${String(n).padStart(6, '0')}`;
 
 export function RequestLink({ id, number }: { id: string; number: number }) {
   return (
-    <Link href={`/requests/${id}`} className="font-mono text-[12.5px] text-accent hover:underline">
+    <Link href={`/requests/${id}`} className="hit-slop font-mono text-[12.5px] text-accent hover:underline">
       {requestRef(number)}
     </Link>
   );

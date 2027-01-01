@@ -125,7 +125,7 @@ export function MyItemsScreen() {
                 {!canReturn && !h.disposalPending && !h.lossReviewPending && h.status === 'ASSIGNED' && (
                   <Link
                     href={`/requests/new?type=RETURN&assetId=${h.assetId}&tag=${encodeURIComponent(h.tag)}&model=${encodeURIComponent(h.model)}`}
-                    className="press inline-flex h-10 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+                    className="press hit-slop inline-flex h-10 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
                   >
                     <RotateCcw className="size-4" aria-hidden /> Return
                   </Link>
@@ -133,7 +133,7 @@ export function MyItemsScreen() {
                 {canFault && (
                   <Link
                     href={`/tickets/new?assetId=${h.assetId}`}
-                    className="press inline-flex h-10 flex-1 shrink-0 items-center whitespace-nowrap justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+                    className="press hit-slop inline-flex h-10 flex-1 shrink-0 items-center whitespace-nowrap justify-center gap-1.5 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
                   >
                     <Wrench className="size-4" aria-hidden /> Report fault
                   </Link>
@@ -217,7 +217,7 @@ export function MyItemsScreen() {
                     {canFault && (
                       <Link
                         href={`/tickets/new?assetId=${l.assetId}`}
-                        className="press inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+                        className="press hit-slop inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
                       >
                         <Wrench className="size-4" aria-hidden /> Report fault
                       </Link>
@@ -238,7 +238,7 @@ export function MyItemsScreen() {
         title="My items"
         description={q.data ? (pending ? `${plural(pending, 'item')} waiting for your acknowledgement.` : `You hold ${plural(hw.length, 'item')}.`) : undefined}
         actions={
-          <Link href="/scan" className="press inline-flex h-10 items-center gap-1.5 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2">
+          <Link href="/scan" className="press hit-slop inline-flex h-10 items-center gap-1.5 rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2">
             <ScanLine className="size-4" aria-hidden /> Scan a label
           </Link>
         }
