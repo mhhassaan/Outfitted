@@ -2,8 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { locationOption, useLookup, userOption } from '@/components/assets/pickers';
 import { UnsavedChangesGuard } from '@/components/forms/form';
 import { Badge, Button, Card, CardBody, Combobox, ErrorState, Field, IconButton, Input, PageHeader, Select, Skeleton, Switch, Textarea, notify, type ComboboxOption } from '@/components/ui';
@@ -238,6 +238,22 @@ export function NewRequestScreen() {
 
   const kind = type?.kind ?? 'NEW_ITEM';
   const holderId = requester?.value ?? me?.user.id ?? '';
+  // EMP-06: "Return" on My items opens this form with the type and the item already filled in.
+  const params = useSearchParams();
+  const prefilled = useRef(false);
+  useEffect(() => {
+    const wanted = params.get('type');
+    const assetId = params.get('assetId');
+    if (prefilled.current || !wanted || !types.data) return;
+    const t = types.data.find((x) => x.code.toLowerCase() === wanted.toLowerCase());
+    if (!t) return;
+    prefilled.current = true;
+    setType(t);
+    if (assetId && t.kind === 'RETURN') {
+      setLines([{ key: nextKey(), target: 'asset', refId: assetId, label: params.get('tag') ?? 'Item', detail: params.get('model') ?? undefined, quantity: 1 }]);
+      setStep(2);
+    } else setStep(1);
+  }, [params, types.data]);
   const dirty = !sent && (!!type || lines.length > 0 || reason.length > 0);
   const typeOptions = useMemo(() => (types.data ?? []).map((t) => ({ value: t.id, label: t.name || sentenceCase(t.kind) })), [types.data]);
 

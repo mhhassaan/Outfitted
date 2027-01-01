@@ -122,6 +122,14 @@ export function MyItemsScreen() {
                     Return
                   </Button>
                 )}
+                {!canReturn && !h.disposalPending && !h.lossReviewPending && h.status === 'ASSIGNED' && (
+                  <Link
+                    href={`/requests/new?type=RETURN&assetId=${h.assetId}&tag=${encodeURIComponent(h.tag)}&model=${encodeURIComponent(h.model)}`}
+                    className="press inline-flex h-10 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-border-strong bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+                  >
+                    <RotateCcw className="size-4" aria-hidden /> Return
+                  </Link>
+                )}
                 {canFault && (
                   <Link
                     href={`/tickets/new?assetId=${h.assetId}`}
