@@ -138,14 +138,25 @@ describe('disposals and write-offs (integration)', () => {
     expect(await world.owner.approval.count({ where: { subjectId: reported.body.id } })).toBe(2);
   });
 
-  it('asks HR for a review when one holder reports a second loss within 12 months (LOSS_REVIEW_HR)', async () => {
-    const { it, emp, hr, owner } = world;
+  it('asks HR for a review when the second loss of one holder within 12 months is approved (LOSS_REVIEW_HR)', async () => {
+    const { it, emp, hr, lead, fin, owner } = world;
     const a = await assetOf();
     const b = await assetOf();
     for (const x of [a, b]) expect((await it.c.post(`/assets/${x.id}/assign`, { userId: emp.user.id, conditionOut: 'GOOD' })).status).toBe(201);
-    expect((await emp.c.post(`/assets/${a.id}/report-lost`, { reason })).status).toBe(201);
     const first = await owner.notification.count({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } });
-    expect((await emp.c.post(`/assets/${b.id}/report-lost`, { reason })).status).toBe(201);
+    const lossA = await emp.c.post(`/assets/${a.id}/report-lost`, { reason });
+    const lossB = await emp.c.post(`/assets/${b.id}/report-lost`, { reason });
+    expect(lossA.status).toBe(201);
+    expect(lossB.status).toBe(201);
+    // Reporting alone raises no flag, and neither does the first approval.
+    expect(await owner.notification.count({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } })).toBe(first);
+    const approve = async (id: string) => {
+      expect((await lead.c.post(`/disposals/${id}/decision`, { decision: 'APPROVE', comment: 'Manager reviewed the loss documentation' })).status).toBe(200);
+      expect((await fin.c.post(`/disposals/${id}/decision`, { decision: 'APPROVE', comment: 'Finance reviewed the loss documentation' })).status).toBe(200);
+    };
+    await approve(lossA.body.id);
+    expect(await owner.notification.count({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } })).toBe(first);
+    await approve(lossB.body.id);
     const rows = await owner.notification.findMany({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } });
     expect(rows.length).toBe(first + 1);
     expect(rows[rows.length - 1].message).toMatch(/has \d+ losses in 12 months/);
