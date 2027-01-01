@@ -216,6 +216,8 @@ export class EmployeeEventsService {
       if (user.status === 'INACTIVE') throw ApiError.businessRule('BR-055', 'The person is inactive', { field: 'userId' });
       const open = await this.db.employeeEvent.findFirst({ where: { userId: user.id, type: body.type, status: { in: [...OPEN_EVENT_STATUSES] } }, select: { id: true } });
       if (open) throw ApiError.conflict(`An open ${body.type} event already exists for this person`, { eventId: open.id });
+      if (body.type === 'LEAVER' && user.id === principal.userId)
+        throw ApiError.businessRule('BR-055', 'You cannot start a leaver event for your own account; ask another HR colleague', { field: 'userId' });
       if (body.type === 'JOINER') return this.createJoiner(body, user, principal);
       if (body.type === 'LEAVER') return this.createLeaver(body, user, principal);
       return this.createMover(body, user, principal);
@@ -265,9 +267,12 @@ export class EmployeeEventsService {
       },
       include: EVENT_INCLUDE,
     });
+    // HR-07: a person who already started keeps the original start date; only a not-yet-started person gets the new one.
+    const effective = toDate(body.effectiveDate) as Date;
+    const alreadyStarted = user.joinedAt.getTime() < new Date(now.toISOString().slice(0, 10)).getTime();
     await this.db.user.update({
       where: { id: user.id },
-      data: { joinedAt: toDate(body.effectiveDate) as Date, floorLocationId: body.toFloorLocationId, deskLocationId: body.toDeskLocationId ?? null },
+      data: { ...(alreadyStarted ? {} : { joinedAt: effective }), floorLocationId: body.toFloorLocationId, deskLocationId: body.toDeskLocationId ?? null },
     });
     let request: { id: string; number: number } | null = null;
     if (kit.lines.length > 0) {
@@ -643,6 +648,14 @@ export class EmployeeEventsService {
           await this.db.user.update({ where: { id: user.id }, data: { status: 'ACTIVE', leftAt: null } });
           restored = true;
         }
+      }
+      if (e.type === 'JOINER') {
+        // HR-07: undo the floor and desk written when the joiner event was created.
+        const user = await this.db.user.findUniqueOrThrow({ where: { id: e.userId } });
+        await this.db.user.update({
+          where: { id: user.id },
+          data: { floorLocationId: e.fromFloorLocationId ?? user.floorLocationId, deskLocationId: user.deskLocationId === e.toDeskLocationId ? null : user.deskLocationId },
+        });
       }
       await this.db.employeeEvent.update({ where: { id }, data: { status: 'CANCELLED' } });
       await this.audit.record({

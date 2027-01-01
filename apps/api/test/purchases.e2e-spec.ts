@@ -7,6 +7,7 @@ import { World, buildWorld } from './requests-helpers';
 describe('purchase requests, quotes and orders (SRS 3.10)', () => {
   let w: World;
   let vendorId: string;
+  const vendorIds: string[] = [];
   let floorId: string;
   const exception = 'The only supplier with stock can deliver this week';
   let requestNumber = 0;
@@ -15,6 +16,7 @@ describe('purchase requests, quotes and orders (SRS 3.10)', () => {
     w = await buildWorld();
     const vendor = await w.owner.vendor.create({ data: { name: 'Purchase Test Vendor', paymentTerms: 'Net thirty days' } });
     vendorId = vendor.id;
+    for (const n of [2, 3, 4]) vendorIds.push((await w.owner.vendor.create({ data: { name: `Purchase Test Vendor ${n}`, paymentTerms: 'Net thirty days' } })).id);
     floorId = (await w.owner.location.findFirstOrThrow({ where: { type: 'FLOOR' } })).id;
     const department = { approverType: 'DEPT_HEAD' as const };
     const finance = { approverType: 'POSITION' as const, positionKey: 'FINANCE_HEAD' as const };
@@ -128,24 +130,24 @@ describe('purchase requests, quotes and orders (SRS 3.10)', () => {
       .post(route + '/submit')
       .expect(422)
       .expect(({ body }) => expect(body.code).toBe('QUOTES_REQUIRED'));
-    const quote = (ref: string, amount: string) =>
+    const quote = (ref: string, amount: string, vendor = vendorId) =>
       w.store.c.agent
         .post('/api/v1' + route + '/quotes')
         .set('Origin', ORIGIN)
-        .field('vendorId', vendorId)
+        .field('vendorId', vendor)
         .field('quoteRef', ref)
         .field('amount', amount)
         .attach('file', Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF'), { filename: 'quote.pdf', contentType: 'application/pdf' });
     const lowest = await quote('Q-1', '100500').expect(201);
-    const high = await quote('Q-2', '105000').expect(201);
-    const third = await quote('Q-3', '120000').expect(201);
-    await quote('Q-4', '125000').expect(409);
+    const high = await quote('Q-2', '105000', vendorIds[0]).expect(201);
+    const third = await quote('Q-3', '120000', vendorIds[1]).expect(201);
+    await quote('Q-4', '125000', vendorIds[2]).expect(409);
     await w.store.c.post(route + `/quotes/${high.body.id}/select`, {}).expect(422);
     await w.store.c
       .del(route + `/quotes/${third.body.id}`)
       .send({ reason: 'Supplier withdrew this quote' })
       .expect(204);
-    await quote('Q-4', '125000').expect(201);
+    await quote('Q-4', '125000', vendorIds[2]).expect(201);
     await w.store.c
       .post(route + `/quotes/${lowest.body.id}/select`, {})
       .expect(200)

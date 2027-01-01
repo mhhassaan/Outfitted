@@ -258,10 +258,10 @@ export class ApprovalEngine {
     if (decision === 'REJECT') {
       const min = await this.rejectMinChars();
       if (!comment || comment.length < min || comment.length > 1000) {
-        throw ApiError.validation([{ field: 'comment', message: `a reason of ${min} to 1,000 characters is required to reject` }]);
+        throw ApiError.validation([{ field: 'comment', message: `A reason is required. Use ${min} to 1,000 characters.` }]);
       }
     } else if (comment && comment.length > 1000) {
-      throw ApiError.validation([{ field: 'comment', message: 'comment is at most 1,000 characters' }]);
+      throw ApiError.validation([{ field: 'comment', message: 'A comment must be 1,000 characters or less.' }]);
     }
     const denied = (e: ApiError, extra: Record<string, unknown> = {}) => e.withDenied({ action: 'approval.decide', entityType: 'approval', entityId: approvalId, input: { decision, ...extra } });
 
@@ -284,14 +284,20 @@ export class ApprovalEngine {
       const ent = await this.entitlement(stepRows, principal, now);
       if (!ent) throw denied(ApiError.forbidden('You are not the approver of this step', { approvalId }));
       const required = handler.approveCodeFor ? handler.approveCodeFor(row.approverType) : handler.approveCode;
-      if (ent.mode !== 'EXECUTIVE' && required && !principal.permissions.has(required)) {
+      // A delegate acts in place of the delegator, who holds the code (FR-REQ-047), so only a direct approver needs it.
+      if (ent.mode !== 'EXECUTIVE' && ent.mode !== 'DELEGATE' && required && !principal.permissions.has(required)) {
         throw denied(ApiError.forbidden('Missing permission', { required: [required] }));
       }
       if (row.subjectType === 'WRITE_OFF' && decision === 'APPROVE') {
         const min = await this.settings.get<number>('audit.reasonMinLength');
-        if (!comment || comment.length < min) throw ApiError.validation([{ field: 'comment', message: `A write-off needs a reason of at least ${min} characters` }]);
+        if (!comment || comment.length < min) throw ApiError.validation([{ field: 'comment', message: `A reason is required. Use at least ${min} characters.` }]);
       }
       const executive = ent.mode === 'EXECUTIVE';
+      // FR-NTF-019: once the step is decided, its "Approval needed" notices are resolved for every approver and delegate.
+      await this.db.notification.updateMany({
+        where: { type: 'APPROVAL_NEEDED', entityType: 'approval', entityId: { in: stepRows.map((r) => r.id) }, readAt: null },
+        data: { readAt: now },
+      });
 
       const status: ApprovalStatus = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
       const updated = await this.db.$queryRaw<{ id: string }[]>`
@@ -305,6 +311,23 @@ export class ApprovalEngine {
         RETURNING a.id::text AS id`;
       if (updated.length === 0 || !info.pending) {
         const cur = await this.db.approval.findUnique({ where: { id: approvalId }, select: { status: true, stepOrder: true } });
+        if (cur && (cur.status === 'PENDING' || cur.status === 'ESCALATED') && info.pending) {
+          const live = await this.db.approval.findFirst({
+            where: { subjectType: row.subjectType, subjectId: row.subjectId, status: { in: ['PENDING', 'ESCALATED'] } },
+            orderBy: { stepOrder: 'asc' },
+            select: { stepOrder: true },
+          });
+          if (live && live.stepOrder < cur.stepOrder) {
+            throw denied(
+              ApiError.conflict(`This step is not active yet (waiting for step ${live.stepOrder})`, {
+                status: cur.status,
+                stepOrder: cur.stepOrder,
+                waitingForStep: live.stepOrder,
+                subjectStatus: info.status,
+              }),
+            );
+          }
+        }
         throw denied(ApiError.conflict('This step was already decided or is no longer the current step', { status: cur?.status, stepOrder: cur?.stepOrder, subjectStatus: info.status }));
       }
 
@@ -403,7 +426,7 @@ export class ApprovalEngine {
     const minReason = await this.settings.get<number>('audit.reasonMinLength');
     const text = (reason ?? '').trim();
     if (text.length < minReason || text.length > 1000) {
-      throw ApiError.validation([{ field: 'reason', message: `reason is required (${minReason} to 1,000 characters)` }]);
+      throw ApiError.validation([{ field: 'reason', message: `A reason is required. Use ${minReason} to 1,000 characters.` }]);
     }
     const denied = (e: ApiError, extra: Record<string, unknown> = {}) => e.withDenied({ action: 'approval.override', entityType: 'approval', entityId: approvalId, input: extra });
 

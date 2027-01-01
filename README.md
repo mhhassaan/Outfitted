@@ -82,6 +82,22 @@ Read [`docs/neon-setup.md`](docs/neon-setup.md). The steps are:
 | `DATABASE_RETENTION_URL` | `ims_retention`                      | The audit purge job and the actor-name anonymisation job. Nothing else uses it.         | Direct                                    |
 | `DATABASE_ADMIN_URL`     | PostgreSQL superuser                 | `npm run db:bootstrap` on a self-hosted server, one time. Neon does not need it.        | Not applicable                            |
 
+## System status screen
+
+Open Settings, then Status. The screen shows the health of the system. Each value has a fixed source.
+
+| Value                  | Source                                                                                                                                                                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Latest database backup | The API reads the newest file in the folder `BACKUP_DIR`. The backup tool (for example a nightly `pg_dump`) writes these files. The app does not make backups. If `BACKUP_DIR` is not set, the screen shows a warning and the backup is not monitored. |
+| Database size          | The API asks PostgreSQL with `pg_database_size()`.                                                                                                                                                                                                     |
+| Pending migrations     | The API compares the table `_prisma_migrations` with the migration folders that come with the app. It reads the table with `DATABASE_OWNER_URL`. If that variable is not set, it runs a schema check only and shows the reason.                        |
+| Database disk free     | Shown only for your own server. The API reads the free space of the folder `DATABASE_VOLUME_DIR`.                                                                                                                                                      |
+| Database plan usage    | Shown only for a managed cloud database. The screen shows the database size as a percent of the plan limit. An admin sets the limit in Settings (`database.planLimitGb`).                                                                              |
+
+The screen shows if the database is a managed cloud service (for example Neon) or our own server. The variable `DATABASE_HOST_TYPE` sets this. Use `cloud` or `own`. The default is `auto`. With `auto`, the API reads the host name in `DATABASE_URL`. A known cloud host name (for example `*.neon.tech`) means cloud. All other names mean our own server.
+
+A managed cloud provider runs the disk. The app cannot read free disk space there.
+
 ## Commands
 
 Run all commands from the repository root.

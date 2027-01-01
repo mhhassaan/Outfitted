@@ -590,8 +590,24 @@ export class AssignmentsService {
         where: { type: { in: ['ASSET_ASSIGNED', 'TRANSFER_RECEIVED'] }, entityId: a.id, userId: principal.userId, dismissedAt: null },
         data: { readAt: now, dismissedAt: now },
       });
+      // FR-ASG-006: a holder who receives the item damaged or incomplete raises a notice for IT.
+      if (dto.condition === 'DAMAGED' || dto.condition === 'MISSING_PARTS') {
+        const it = await this.db.user.findMany({ where: { status: { not: 'INACTIVE' }, userRolesByUser: { some: { role: { code: 'IT', archivedAt: null } } } }, select: { id: true } });
+        const what = dto.condition === 'DAMAGED' ? 'damaged' : 'missing parts';
+        for (const u of it) {
+          await this.notify(
+            u.id,
+            'TICKET_ASSIGNED',
+            'Asset received in poor condition',
+            `${a.user?.name ?? 'The holder'} reports ${a.asset.tag} as ${what}${dto.note ? `: ${dto.note}` : ''}. Open a ticket if it needs a repair.`,
+            `ack-condition:${a.id}`,
+            a.id,
+            `/assets/${a.assetId}`,
+          );
+        }
+      }
       await this.life.audit.record({
-        action: AuditAction.ASSET_UPDATE,
+        action: AuditAction.ASSET_ACKNOWLEDGE,
         entityType: 'assignment',
         entityId: a.id,
         after: { acknowledgedAt: now.toISOString(), conditionSeen: dto.condition ?? null, conditionOut: a.conditionOut, tag: a.asset.tag },

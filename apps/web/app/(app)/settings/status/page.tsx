@@ -83,16 +83,39 @@ export default function SystemStatusPage() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <HealthCard icon={CloudDownload} title="Latest database backup" value={data.backupAgeHours == null ? 'Unavailable' : `${sizeFormatter.format(data.backupAgeHours)} h old`}>
               <div className="flex flex-wrap items-center gap-2">
-                {data.lastBackupAt ? <DateText value={data.lastBackupAt} withTime className="whitespace-normal" /> : 'No backup recorded'}
+                {data.lastBackupAt ? <DateText value={data.lastBackupAt} withTime className="whitespace-normal" /> : (data.unavailable?.backup ?? 'No backup recorded')}
+                {data.lastBackupAt == null && data.unavailable?.backup && <Badge tone="warning">Not monitored</Badge>}
                 {data.backupAgeHours != null && <Badge tone={data.backupAgeHours > 26 ? 'warning' : 'success'}>{data.backupAgeHours > 26 ? 'Overdue' : 'Current'}</Badge>}
               </div>
             </HealthCard>
             <HealthCard icon={HardDrive} title="Upload disk free" value={diskSpace(data.uploadDiskFreeBytes)}>
               Attachment volume
             </HealthCard>
-            <HealthCard icon={Database} title="Database disk free" value={diskSpace(data.databaseDiskFreeBytes)}>
-              Database volume
+            <HealthCard icon={Database} title="Database size" value={diskSpace(data.databaseSizeBytes)}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={data.databaseHost.type === 'CLOUD' ? 'info' : 'neutral'}>{data.databaseHost.label}</Badge>
+                {data.databaseSizeBytes == null && <span>{data.unavailable?.databaseSize ?? 'Size unavailable'}</span>}
+              </div>
             </HealthCard>
+            {data.databaseHost.type === 'CLOUD' ? (
+              <HealthCard
+                icon={Database}
+                title="Database plan usage"
+                value={
+                  data.databaseHost.usedPercent == null
+                    ? data.databaseHost.planLimitBytes == null
+                      ? 'No limit set'
+                      : 'Unavailable'
+                    : `${sizeFormatter.format(data.databaseHost.usedPercent)} % of limit`
+                }
+              >
+                {data.databaseHost.note}
+              </HealthCard>
+            ) : (
+              <HealthCard icon={Database} title="Database disk free" value={diskSpace(data.databaseDiskFreeBytes)}>
+                {data.databaseDiskFreeBytes == null ? (data.unavailable?.databaseDisk ?? 'Database volume') : data.databaseHost.note}
+              </HealthCard>
+            )}
             <HealthCard
               icon={ShieldCheck}
               title="Audit chain"
@@ -103,9 +126,9 @@ export default function SystemStatusPage() {
             </HealthCard>
             <HealthCard icon={Workflow} title="Pending migrations" value={data.pendingMigrations == null ? 'Unavailable' : formatNumber(data.pendingMigrations)}>
               {data.pendingMigrations === 0
-                ? 'Database schema up to date'
+                ? `Database schema up to date${data.appliedMigrations != null ? ` · ${formatNumber(data.appliedMigrations)} applied` : ''}`
                 : data.pendingMigrations == null
-                  ? 'Migration status unavailable'
+                  ? (data.unavailable?.migrations ?? 'Migration status unavailable')
                   : plural(data.pendingMigrations, 'migration') + ' awaiting deployment'}
             </HealthCard>
             <HealthCard icon={CircleAlert} title="Failed job runs · Last 7 days" value={formatNumber(data.failedJobs7d)}>

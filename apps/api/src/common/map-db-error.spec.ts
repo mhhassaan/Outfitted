@@ -37,6 +37,7 @@ const table: Row[] = [
   ['one override', pgError('uq_approvals_one_override'), 409, 'CONFLICT', { field: 'subjectId' }],
   ['department name', pgError('uq_departments_name'), 409, 'CONFLICT', { field: 'name' }],
   ['role code', pgError('uq_roles_code'), 409, 'CONFLICT', { field: 'code' }],
+  ['prisma P2002 expression index', Object.assign(new Error('Unique constraint failed'), { code: 'P2002', meta: { target: ['lower(name::text)'] } }), 409, 'CONFLICT', { field: 'name' }],
   ['vendor name', pgError('uq_vendors_name'), 409, 'CONFLICT', { field: 'name' }],
   ['tag prefix', pgError('uq_categories_tag_prefix'), 409, 'CONFLICT', { field: 'tagPrefix' }],
   ['sku', pgError('uq_item_models_sku'), 409, 'CONFLICT', { field: 'sku' }],

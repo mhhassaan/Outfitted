@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OmitType } from '@nestjs/swagger';
 import { ReportLossBody } from '../disposals/disposals.dto';
-import { IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
 import { CONDITIONS, DATA_WIPE_METHODS } from './loans-permissions';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -20,7 +20,11 @@ export class CheckoutBody {
 }
 
 export class ExtendBody {
-  @ApiProperty({ minLength: 10, maxLength: 500 }) @IsString() @Length(10, 500) reason!: string;
+  @ApiProperty({ minLength: 10, maxLength: 500 })
+  @IsNotEmpty({ message: 'A reason is required' })
+  @IsString({ message: 'A reason must be text' })
+  @Length(10, 500, { message: 'A reason must be 10 to 500 characters' })
+  reason!: string;
 }
 
 export class AcknowledgeLoanBody {

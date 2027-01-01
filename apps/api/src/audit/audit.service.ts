@@ -304,7 +304,7 @@ export class AuditService implements OnModuleDestroy {
     }
     if (outcome === 'SUCCESS' && reasonRequired(action)) {
       if (text === null || text.trim().length < REASON_MIN) {
-        throw ApiError.validation([{ field: 'reason', message: `reason is required (${REASON_MIN} to ${REASON_MAX} characters)` }]);
+        throw ApiError.validation([{ field: 'reason', message: `A reason is required. Use ${REASON_MIN} to ${REASON_MAX} characters.` }]);
       }
     }
     return text;

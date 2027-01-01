@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { ClockService } from '../common/clock.service';
 import type { Principal } from '../common/permissions';
 import { EmployeeEventsService } from '../employees/employee-events.service';
+import { EmployeeLifecycleService } from '../employees/employee-lifecycle.service';
 import { dateOnly } from '../employees/people-permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import { SeedRecorder } from './seed-recorder.service';
@@ -25,6 +26,7 @@ export class SeedPeopleEventsService {
     private readonly clock: ClockService,
     private readonly rec: SeedRecorder,
     private readonly events: EmployeeEventsService,
+    private readonly lifecycle: EmployeeLifecycleService,
   ) {}
 
   private get db() {
@@ -120,6 +122,8 @@ export class SeedPeopleEventsService {
       );
       created.push('joiner');
     }
+    // HR-06: the contract-end notice for contractors inside the window exists right after the seed, not only after the 08:20 job.
+    await this.lifecycle.checkContracts(today);
     log(`seed: people events ${created.length ? `created (${created.join(', ')})` : 'already in place'}`);
   }
 }

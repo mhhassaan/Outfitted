@@ -24,8 +24,10 @@ export const REPORT_DESCRIPTIONS: Record<string, string> = {
   'repeat-faults': 'Find assets with recurring faults during a given period.',
   'approvals-turnaround': 'Compare decision times and the share completed within two working days.',
   'urgent-requests': 'Review urgent reasons, early fulfilment, and approval outcomes.',
-  'purchase-spend': 'Review net, sales tax, gross, fulfilment, and exceptions. Approval limits use the gross amount.',
-  purchases: 'Review net, sales tax, gross, fulfilment, and exceptions. Approval limits use the gross amount.',
+  'purchase-spend':
+    'Review net, sales tax, gross, fulfilment, and exceptions for purchases with goods received. Draft, rejected and cancelled requests and orders not yet received are left out unless you pick a status or include open commitments. Approval limits use the gross amount.',
+  purchases:
+    'Review net, sales tax, gross, fulfilment, and exceptions for purchases with goods received. Draft, rejected and cancelled requests and orders not yet received are left out unless you pick a status or include open commitments. Approval limits use the gross amount.',
   disposals: 'Review completed or pending disposals, proceeds, and approvals.',
   'register-accuracy': 'Compare physical audit results for missing and misplaced assets.',
   'team-equipment': 'Review the hardware and software seats held by direct reports.',
@@ -33,7 +35,7 @@ export const REPORT_DESCRIPTIONS: Record<string, string> = {
   'asset-ageing': 'Find older assets and those that have passed the end of their useful life.',
   'idle-assets': 'Find assets without a holder or recent movement.',
   'warranty-expired-in-use': 'Find assets still in use after their warranty ended.',
-  'department-spend': 'Compare purchase, software, and repair costs by department and financial year.',
+  'department-spend': 'Compare purchase, software, and repair costs by department and financial year. Purchases count posted goods receipts only, not open orders.',
   'holdings-sheet': 'Generate a printable PDF of one person’s assets, loans, and software seats, with signature lines.',
   'year-end-snapshot': 'Review the asset register, book value, and stock values recorded at 30 June.',
   'seat-reclaim-candidates': 'Find seats that have gone unused and check their reclaim notice status.',

@@ -418,6 +418,30 @@ time,
       transform: translate(-50%, -50%);
     }
   }
+
+  /*
+   * Touch devices (coarse pointer), any width: every button, link, tab and menu item gets the same invisible 44 px hit
+   * area, and text fields are 44 px tall. A mouse never matches, so the desktop layout does not change. :where() keeps
+   * the specificity at zero, so a utility class (absolute, fixed, a size) still wins.
+   */
+  @media (pointer: coarse) {
+    /* A control that already draws its own ::after (a stretched card link) keeps it. */
+    :where(a[href], button, [role='button'], [role='tab'], [role='menuitem'], summary, .hit-slop):not([class*='after:']) {
+      position: relative;
+    }
+    :where(a[href], button, [role='button'], [role='tab'], [role='menuitem'], summary, .hit-slop):not(:disabled, [class*='after:'])::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+    :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='hidden'], [type='file']), select, textarea) {
+      min-height: 44px;
+    }
+  }
 }
 
 /* Command menu: no open animation (used hundreds of times a day). */

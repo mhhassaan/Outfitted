@@ -5,6 +5,7 @@ import { Copy, Lock, Plus, Power, Search, Trash2, Users } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
+import { RequireAccess } from '@/components/domain/require-access';
 import { Form, TextField, TextareaField } from '@/components/forms/form';
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Dialog, EmptyState, ErrorState, Field, PageHeader, ReasonDialog, Select, Skeleton, Textarea, notify, LinkButton } from '@/components/ui';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -301,7 +302,7 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
         onOpenChange={(o) => !o && setDialog(null)}
         destructive={false}
         title={`Save changes to ${role.name}?`}
-        description="People holding this role get the new permissions at once. The change is written to the audit log."
+        description={`Affects ${plural(role.userCount, 'person', 'people')} holding this role, at once. The change is written to the audit log.`}
         confirmLabel="Save changes"
         loading={saving}
         onConfirm={save}
@@ -310,7 +311,7 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
         open={dialog === 'deactivate'}
         onOpenChange={(o) => !o && setDialog(null)}
         title={`Deactivate ${role.name}?`}
-        description="The role stops granting permissions. People and history stay."
+        description={`The role stops granting permissions to ${plural(role.userCount, 'person', 'people')}. People and history stay.`}
         confirmLabel="Deactivate role"
         loading={act.isPending}
         onConfirm={(reason) => act.mutate({ kind: 'deactivate', reason })}
@@ -319,7 +320,7 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
         open={dialog === 'delete'}
         onOpenChange={(o) => !o && setDialog(null)}
         title={`Delete ${role.name}?`}
-        description="Only a role nobody holds and nothing refers to can be deleted. This cannot be undone."
+        description={`Only a role nobody holds and nothing refers to can be deleted. Held by ${plural(role.userCount, 'person', 'people')} now. This cannot be undone.`}
         confirmLabel="Delete role"
         loading={act.isPending}
         onConfirm={(reason) => act.mutate({ kind: 'delete', reason })}
@@ -439,8 +440,10 @@ function RolesInner() {
 
 export default function RolesPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-      <RolesInner />
-    </Suspense>
+    <RequireAccess perm={['roles.manage', 'settings.read']} title="Roles">
+      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+        <RolesInner />
+      </Suspense>
+    </RequireAccess>
   );
 }

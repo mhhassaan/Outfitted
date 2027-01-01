@@ -1,5 +1,8 @@
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { UpdateNotificationPreferencesBody } from './notification-preferences.dto';
 import { CRITICAL_NOTIFICATION_TYPES, OPTIONAL_NOTIFICATION_TYPES, optedOutTypes } from './notification-preferences';
 
 describe('notification preferences (FR-NTF-017)', () => {
@@ -22,5 +25,19 @@ describe('notification preferences (FR-NTF-017)', () => {
     expect(optedOutTypes({ LICENSE_UNUSED: false, LOW_STOCK: true, APPROVAL_NEEDED: false, NOPE: false })).toEqual(['LICENSE_UNUSED']);
     expect(optedOutTypes(null)).toEqual([]);
     expect(optedOutTypes([])).toEqual([]);
+  });
+});
+
+describe('UpdateNotificationPreferencesBody', () => {
+  const check = async (body: object) => validate(plainToInstance(UpdateNotificationPreferencesBody, body), { whitelist: true, forbidNonWhitelisted: true });
+
+  it('takes the same items the GET answer returns', async () => {
+    expect(await check({ items: [{ type: 'LICENSE_UNUSED', enabled: false }] })).toEqual([]);
+  });
+
+  it('refuses a critical type, a missing flag and the old disabled list', async () => {
+    expect((await check({ items: [{ type: 'APPROVAL_NEEDED', enabled: false }] })).length).toBeGreaterThan(0);
+    expect((await check({ items: [{ type: 'LICENSE_UNUSED' }] })).length).toBeGreaterThan(0);
+    expect((await check({ disabled: ['LICENSE_UNUSED'] })).length).toBeGreaterThan(0);
   });
 });

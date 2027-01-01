@@ -187,6 +187,7 @@ export interface IssueBody {
   itemModelId: string;
   quantity: number;
   recipientUserId?: string;
+  recipientStockLocationId?: string;
   reference: string;
 }
 export interface BulkIssueBody {

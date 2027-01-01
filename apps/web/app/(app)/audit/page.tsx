@@ -8,6 +8,7 @@ import { karachiDate, karachiStart } from '@/components/domain/audit/format';
 import { ChainBanner } from '@/components/domain/audit/chain-banner';
 import { AuditNav } from '@/components/domain/audit/nav';
 import { readPaging, UrlPager } from '@/components/domain/audit/pager';
+import { RequireAccess } from '@/components/domain/require-access';
 import { PersonPicker } from '@/components/domain/people/shared';
 import { Button, Checkbox, EmptyState, ErrorState, Field, Input, PageHeader, ReasonDialog, Select, Skeleton, type ComboboxOption } from '@/components/ui';
 import { notify } from '@/components/ui/toaster';
@@ -268,8 +269,10 @@ function Screen() {
 
 export default function AuditPage() {
   return (
-    <Suspense>
-      <Screen />
-    </Suspense>
+    <RequireAccess perm={['audit.read', 'audit.read.financial']} title="Audit log">
+      <Suspense>
+        <Screen />
+      </Suspense>
+    </RequireAccess>
   );
 }

@@ -397,7 +397,7 @@ export class AssetsService {
       };
       const errs: { field: string; message: string }[] = [];
       const needReason = (what: string) => {
-        if (!dto.reason || dto.reason.trim().length < 10) errs.push({ field: 'reason', message: `reason is required (10 to 1,000 characters) when ${what} changes` });
+        if (!dto.reason || dto.reason.trim().length < 10) errs.push({ field: 'reason', message: `A reason is required when ${what} changes. Use 10 to 1,000 characters.` });
       };
 
       if (dto.serial !== undefined) {
@@ -741,7 +741,9 @@ export class AssetsService {
             h.eventType === 'STATUS_CHANGE'
               ? `Status ${h.fromStatus ?? '-'} to ${h.toStatus}`
               : h.eventType === 'HOLDER_CHANGE'
-                ? `Holder ${h.fromHolder?.name ?? '-'} to ${h.toHolder?.name ?? '-'}`
+                ? h.fromHolder
+                  ? `Holder changed from ${h.fromHolder.name} to ${h.toHolder?.name ?? 'nobody'}`
+                  : `Holder set to ${h.toHolder?.name ?? 'nobody'}`
                 : h.eventType === 'LOCATION_CHANGE'
                   ? `Location ${h.fromLocation?.name ?? '-'} to ${h.toLocation?.name ?? '-'}`
                   : h.eventType === 'CONDITION_CHANGE'

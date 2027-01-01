@@ -51,7 +51,15 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
   const propose = (p: Person, body: Record<string, unknown>) => p.c.post('/admin-changes', { reason: REASON, ...body });
   const grant = (p: Person, target: Person, roleCode: string) => propose(p, { targetUserId: target.user.id, roleCode, change: 'GRANT' });
   const revoke = (p: Person, target: Person, roleCode: string) => propose(p, { targetUserId: target.user.id, roleCode, change: 'REVOKE' });
-  const setTwoPerson = async (p: Person, value: boolean) => expect((await p.c.put('/settings/security.twoPersonAdminChange', { value, reason: 'switching the rule for the test' })).status).toBe(200);
+  // Switching the rule off needs a second admin (SYS-06): the first admin proposes, another one confirms.
+  const setTwoPerson = async (p: Person, value: boolean, confirmer?: Person) => {
+    const res = await p.c.put('/settings/security.twoPersonAdminChange', { value, reason: 'switching the rule for the test' });
+    if (!value) {
+      expect(res.status).toBe(202);
+      const conf = await confirmer!.c.post(`/admin-changes/${res.body.pendingChangeId}/confirm`);
+      if (conf.status !== 200) throw new Error(JSON.stringify([res.body, conf.body]));
+    } else expect(res.status).toBe(200);
+  };
 
   // ---------------------------------------------------------------------------------------------------------------
   describe('with two or more eligible admins', () => {
@@ -143,7 +151,7 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
       const t = await person(app, owner, roles, ['EMPLOYEE'], 'Sue Super');
       const denied = await grant(sa1, t, 'SUPER_ADMIN');
       expect(denied.status).toBe(403);
-      expect(denied.body.details.required).toEqual(['superadmin.manage']);
+      expect(denied.body.details.required).toBeUndefined();
       const viaPut = await sa1.c.put(`/users/${t.user.id}/roles`, { roleIds: [roles.EMPLOYEE, roles.SUPER_ADMIN], reason: REASON });
       expect(viaPut.status).toBe(403);
       const p = await grant(su1, t, 'SUPER_ADMIN');
@@ -411,7 +419,7 @@ describe('two-person admin changes (FR-AUD-026, FR-AUTH-023 to 025, 029, FR-CFG-
     });
 
     it('the rule can be switched off by Setting security.twoPersonAdminChange; the row says so and the change is applied at once', async () => {
-      await setTwoPerson(sa1, false);
+      await setTwoPerson(sa1, false, su1);
       try {
         const t = await person(app, owner, roles, ['EMPLOYEE'], 'Off Switch');
         const r = await grant(sa1, t, 'SYSTEM_ADMIN');

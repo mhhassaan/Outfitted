@@ -163,6 +163,17 @@ export class RequestFulfilment {
       const line = lines.find((l) => l.id === lineId);
       if (!line) throw ApiError.notFound('Request line');
       if (line.cancelledAt) throw denied(ApiError.conflict('The line is already cancelled', { lineId }));
+      if (line.itemModelId) {
+        // The same category limit as reserve and fulfil: a role cannot cancel a line it cannot fulfil.
+        const model = await this.db.itemModel.findUnique({ where: { id: line.itemModelId }, select: { categoryId: true, category: { select: { name: true } } } });
+        if (model) {
+          try {
+            assertCanManageCategory(principal, await this.life.managingRole(model.categoryId), model.category.name);
+          } catch (e) {
+            throw e instanceof ApiError ? denied(e) : e;
+          }
+        }
+      }
       if (Number(line.fulfilledQuantity) >= Number(line.quantity)) throw denied(ApiError.conflict('The line is already fulfilled', { lineId }));
       const stillOpen = lines.filter((l) => l.id !== lineId && !l.cancelledAt);
       const anyFulfilled = lines.some((l) => Number(l.fulfilledQuantity) > 0);

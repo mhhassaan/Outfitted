@@ -115,12 +115,13 @@ function Screen() {
       header: 'Reference',
       cell: (r) => (
         <span className="flex flex-wrap items-center gap-1">
-          <span className="max-w-[24ch] truncate">{r.reference ?? r.recipient ?? '-'}</span>
+          <span className="max-w-[24ch] truncate">{r.reference ?? '-'}</span>
           {r.reversesMovementId && <StatusBadge value="REVERSED" label="Reversal" />}
           {r.reversed && <StatusBadge value="REVERSED" />}
         </span>
       ),
     },
+    { key: 'recipient', header: 'Recipient', cell: (r) => r.recipient ?? '-' },
     { key: 'by', header: 'By', cell: (r) => r.performedBy?.name ?? '-' },
   ];
 

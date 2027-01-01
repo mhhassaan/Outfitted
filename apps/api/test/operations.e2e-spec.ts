@@ -41,6 +41,8 @@ describe('Operations console and job execution', () => {
     expect(history.body.items).toEqual([expect.objectContaining({ id: response.body.runId, triggeredBy: 'MANUAL' })]);
     const status = await w.sa.c.get('/admin/status').expect(200);
     expect(status.body.jobs).toContainEqual(expect.objectContaining({ name: 'warranty-ending', lastStatus: 'SUCCESS' }));
+    expect(status.body.databaseSizeBytes).toBeGreaterThan(0);
+    expect(status.body.uploadDiskFreeBytes).toEqual(expect.any(Number));
     await w.sa.c.get('/jobs/runs?from=2026-03-01&to=2026-02-01').expect(400);
   });
   it('runs scheduled work only once per minute and preserves the real trigger', async () => {

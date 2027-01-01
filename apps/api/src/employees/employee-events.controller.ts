@@ -119,9 +119,12 @@ export class EmployeeEventsController {
 
   @Post(':id/clear')
   @HttpCode(200)
-  @RequirePermission(PeoplePerm.CLEARANCE_SIGNOFF)
+  @RequirePermission(PeoplePerm.CLEARANCE_SIGNOFF, PeoplePerm.EMPLOYEES_MANAGE)
   @Audited(AuditAction.EMPLOYEE_LEAVER)
-  @ApiOperation({ summary: 'Complete the leaver clearance. 409 CLEARANCE_BLOCKED while lines are open, seats not revoked or a sign-off is missing; 409 DEPARTURE_OPEN while a handover is open' })
+  @ApiOperation({
+    summary:
+      'Complete the leaver clearance (HR may only try it: it shows the block list and never completes). 409 CLEARANCE_BLOCKED while lines are open, seats not revoked or a sign-off is missing; 409 DEPARTURE_OPEN while a handover is open',
+  })
   @ApiErrorResponses(401, 403, 404, 409)
   clear(@Param('id', ParseUUIDPipe) id: string, @CurrentPrincipal() principal: Principal) {
     return this.clearance.clear(id, principal);

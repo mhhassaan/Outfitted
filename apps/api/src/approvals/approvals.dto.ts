@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsISO8601, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { IsISO8601, IsNotEmpty, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
 
 export class ApproveBody {
   @ApiPropertyOptional({ maxLength: 1000 }) @IsOptional() @IsString() @MaxLength(1000) comment?: string;
@@ -7,15 +7,17 @@ export class ApproveBody {
 
 export class RejectBody {
   @ApiProperty({ minLength: 10, maxLength: 1000, description: 'Why the step is rejected; at least Setting approval.rejectMinChars characters. The requester sees it.' })
-  @IsString()
-  @MaxLength(1000)
+  @IsNotEmpty({ message: 'A reason is required' })
+  @IsString({ message: 'A reason must be text' })
+  @MaxLength(1000, { message: 'A reason must be 1,000 characters or less' })
   comment!: string;
 }
 
 export class OverrideBody {
   @ApiProperty({ minLength: 10, maxLength: 1000, description: 'Why the Super Admin approves ahead (Setting audit.reasonMinLength). Stored on the override row and the audit row.' })
-  @IsString()
-  @MaxLength(1000)
+  @IsNotEmpty({ message: 'A reason is required' })
+  @IsString({ message: 'A reason must be text' })
+  @MaxLength(1000, { message: 'A reason must be 1,000 characters or less' })
   reason!: string;
 }
 

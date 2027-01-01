@@ -88,7 +88,7 @@ describe('seed (small mode, NODE_ENV=test)', () => {
     expect(await n('SELECT count(*) AS n FROM departments WHERE default_kit_id IS NULL')).toBe(0);
     expect(await n("SELECT count(*) AS n FROM locations WHERE type = 'FLOOR'")).toBe(3);
     expect(await n("SELECT count(*) AS n FROM locations WHERE type = 'ROOM'")).toBe(9);
-    expect(await n("SELECT count(*) AS n FROM locations WHERE type = 'DESK'")).toBe(36);
+    expect(await n("SELECT count(*) AS n FROM locations WHERE type = 'DESK'")).toBe(48);
     expect(await n("SELECT count(*) AS n FROM categories WHERE kind = 'ASSET' AND id NOT IN (SELECT parent_id FROM categories WHERE parent_id IS NOT NULL)")).toBe(14);
     expect(await n('SELECT count(*) AS n FROM tag_sequences')).toBe(21);
     expect(await n("SELECT count(*) AS n FROM item_models WHERE category_id IN (SELECT id FROM categories WHERE kind = 'ASSET')")).toBe(20);

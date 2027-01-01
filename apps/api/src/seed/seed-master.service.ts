@@ -2,7 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { AuditAction } from '../audit/audit-actions';
 import { ClockService } from '../common/clock.service';
 import { SeedRecorder } from './seed-recorder.service';
-import { APPROVAL_RULES, CATEGORY_GROUPS, CATEGORY_LEAVES, CUSTOM_FIELDS, DEPARTMENTS, DESKS_PER_FLOOR, OFFICE_BOYS, REQUEST_TYPES, ROOMS_FULL, ROOMS_SMALL, pick } from './seed.data';
+import {
+  APPROVAL_RULES,
+  CATEGORY_GROUPS,
+  CATEGORY_LEAVES,
+  CUSTOM_FIELDS,
+  DEPARTMENTS,
+  DESKS_PER_FLOOR,
+  OFFICE_BOYS,
+  REQUEST_TYPES,
+  REQUEST_TYPE_FORMS,
+  ROOMS_FULL,
+  ROOMS_SMALL,
+  pick,
+} from './seed.data';
 import type { SeedMode } from './seed.options';
 
 export interface DeskRef {
@@ -182,6 +195,14 @@ export class SeedMasterService {
         () => this.rec.db.requestType.create({ data: { code: rt.code, name: rt.name, kind: rt.kind, requiresApproval: rt.requiresApproval, approvalSubject: 'REQUEST' }, select: { id: true } }),
         { action: MASTER, entityType: 'request_type', after: { code: rt.code, name: rt.name, kind: rt.kind, requiresApproval: rt.requiresApproval } },
       );
+      // EMP-05: a type that still has no questions gets the demo ones; a type an admin edited is left alone.
+      const form = REQUEST_TYPE_FORMS[rt.code];
+      if (form) {
+        await this.rec.db.requestType.updateMany({
+          where: { code: { equals: rt.code, mode: 'insensitive' }, archivedAt: null, formSchema: { equals: [] } },
+          data: { formSchema: form.map((f) => ({ ...f })) },
+        });
+      }
     }
   }
 

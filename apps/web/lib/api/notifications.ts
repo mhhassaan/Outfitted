@@ -62,5 +62,5 @@ export const notificationPreferencesKey = ['notifications', 'preferences'] as co
 
 export const notificationPreferencesApi = {
   get: () => api.get<NotificationPreferences>('/notifications/preferences'),
-  save: (disabled: string[]) => api.put<NotificationPreferences>('/notifications/preferences', { disabled }),
+  save: (items: NotificationPreferences['items']) => api.put<NotificationPreferences>('/notifications/preferences', { items }),
 };

@@ -51,6 +51,9 @@ const MEMO_KEY = 'settings.memo';
  * Writes: raw `INSERT ... ON CONFLICT (...) WHERE ...` against the two partial unique indexes
  * (uq_settings_global, uq_settings_category), in the caller's transaction, with a setting.update audit row.
  */
+/** Keys whose change needs a second administrator (BR-197): approver positions and the two-person switch itself. */
+const TWO_PERSON_KEYS = (key: string) => key.startsWith('approver.') || key === 'security.twoPersonAdminChange';
+
 @Injectable()
 export class SettingsService {
   constructor(
@@ -161,6 +164,8 @@ export class SettingsService {
     return this.prisma.runInTx(async () => {
       const db = this.prisma.client;
       if (def.valueType === 'userId') await this.assertActiveUser(checked.value as string, def.key);
+      // Seed and jobs have no user actor; every person-made change, including the confirm step, is checked again here.
+      if (def.key === 'approver.fallback' && this.ctx.actor?.type === 'USER') await this.assertCanApprove(checked.value as string, def.key);
       if (categoryId) {
         const c = await db.$queryRaw<{ n: number }[]>`SELECT 1 AS n FROM categories WHERE id = ${categoryId}::uuid`;
         if (c.length === 0) throw ApiError.validation([{ field: 'categoryId', message: 'category does not exist' }]);
@@ -209,19 +214,23 @@ export class SettingsService {
   async setOrPropose(input: SetSettingInput): Promise<SetOrProposeResult> {
     const def = this.definition(input.key);
     const actor = this.ctx.actor;
-    if (!def.key.startsWith('approver.') || actor?.type !== 'USER' || !actor.id) {
+    if (!TWO_PERSON_KEYS(def.key) || actor?.type !== 'USER' || !actor.id) {
       return { status: 'APPLIED', setting: await this.set(input) };
     }
     const categoryId = input.categoryId ?? null;
     if (categoryId) throw ApiError.validation([{ field: 'categoryId', message: `${def.key} cannot be overridden per category` }]);
     const checked = validateSettingValue(def, input.value);
     if (!checked.ok) throw ApiError.validation([{ field: 'value', message: checked.message }]);
+    // An unchanged value is a no-op, not a pending change.
+    const current = await this.resolve(def.key);
+    if (JSON.stringify(current.value) === JSON.stringify(checked.value)) return { status: 'APPLIED', setting: current };
     const pending = this.moduleRef.get(PendingAdminChangeService, { strict: false });
     return this.prisma.runInTx(async () => {
       if (def.valueType === 'userId') await this.assertActiveUser(checked.value as string, def.key);
+      if (def.key === 'approver.fallback') await this.assertCanApprove(checked.value as string, def.key);
       const change = await pending.propose({
         type: 'SETTING',
-        targetUserId: checked.value as string,
+        targetUserId: def.valueType === 'userId' ? (checked.value as string) : (actor.id as string),
         payload: { key: def.key, value: checked.value, categoryId: null },
         reason: input.reason,
         requestedById: actor.id as string,
@@ -254,6 +263,17 @@ export class SettingsService {
     const def = findDefinition(key);
     if (!def) throw ApiError.validation([{ field: 'key', message: `unknown setting ${key}` }]);
     return def;
+  }
+
+  /** BR-013: the fallback approver must be able to decide requests. */
+  private async assertCanApprove(userId: string, key: string): Promise<void> {
+    const rows = await this.prisma.client.$queryRaw<{ n: number }[]>`
+      SELECT 1 AS n FROM user_roles ur
+      JOIN roles r ON r.id = ur.role_id AND r.archived_at IS NULL
+      JOIN role_permissions rp ON rp.role_id = r.id
+      JOIN permissions p ON p.id = rp.permission_id AND p.code = 'requests.approve'
+      WHERE ur.user_id = ${userId}::uuid LIMIT 1`;
+    if (rows.length === 0) throw ApiError.businessRule('BR-013', `${key} must be a user who holds requests.approve`, { field: 'value' });
   }
 
   /** FR-MDS-013: an approver position must point at an active user. */

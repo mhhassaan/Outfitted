@@ -28,7 +28,7 @@ describe('GET /me/waiting/banner (FR-NTF-022)', () => {
       .get('/api/v1/me/waiting/banner')
       .set('x-test-principal', principalHeader({ userId, permissions: [] }))
       .expect(200);
-    expect(res.body).toEqual({ showBanner: true, escalationDays: expect.any(Number), overdueApprovals: 0 });
+    expect(res.body).toEqual({ showBanner: true, escalationDays: expect.any(Number), reminderDays: expect.any(Number), overdueApprovals: 0, escalatedApprovals: 0 });
   });
 
   it('reads one setting once for each request and sees a change in the next request', async () => {

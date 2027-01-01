@@ -16,6 +16,7 @@ export const FINANCIAL_ENTITY_TYPES = [
   'license_renewal',
   'disposal',
   'write_off',
+  'stock_adjustment',
   'year_end_snapshot',
   'report',
   'export',

@@ -34,6 +34,15 @@ export interface SystemStatus {
   backupAgeHours: number | null;
   uploadDiskFreeBytes: number | null;
   databaseDiskFreeBytes: number | null;
+  databaseSizeBytes: number | null;
+  databaseHost: {
+    type: 'CLOUD' | 'OWN_SERVER';
+    label: string;
+    diskFreeReadable: boolean;
+    planLimitBytes: number | null;
+    usedPercent: number | null;
+    note: string;
+  };
   failedJobs7d: number;
   auditChain: {
     ok: boolean;
@@ -42,6 +51,9 @@ export interface SystemStatus {
     verified: boolean | null;
   };
   pendingMigrations: number | null;
+  appliedMigrations: number | null;
+  /** Why a value above is null: a clear reason per item. */
+  unavailable?: { backup?: string; databaseDisk?: string; databaseSize?: string; migrations?: string };
   version: string;
   jobs: ScheduledJob[];
   demoResetEnabled: boolean;

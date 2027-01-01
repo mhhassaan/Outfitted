@@ -76,7 +76,13 @@ export class PurchaseOrdersService {
   private async writable(id: string, principal: Principal, permission = PURCHASE_CREATE) {
     const where = { AND: [{ id }, await this.access.orderWhere(principal, permission, false)] };
     const found = await this.db.purchaseOrder.findFirst({ where, select: { purchaseRequestId: true } });
-    if (!found) throw ApiError.notFound('Purchase order');
+    if (!found) {
+      // A reader who lacks the write permission is refused, not told the order does not exist.
+      if (await this.db.purchaseOrder.findFirst({ where: { AND: [{ id }, await this.access.orderWhere(principal)] }, select: { id: true } })) {
+        throw ApiError.forbidden('You do not have permission to change this purchase order');
+      }
+      throw ApiError.notFound('Purchase order');
+    }
     // Receipts, cancellations and short-close decisions use the same order then request lock order.
     await this.access.lockOrder(id);
     await this.access.lockRequest(found.purchaseRequestId);

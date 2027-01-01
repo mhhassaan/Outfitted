@@ -138,17 +138,35 @@ describe('disposals and write-offs (integration)', () => {
     expect(await world.owner.approval.count({ where: { subjectId: reported.body.id } })).toBe(2);
   });
 
-  it('asks HR for a review when one holder reports a second loss within 12 months (LOSS_REVIEW_HR)', async () => {
-    const { it, emp, hr, owner } = world;
+  it('asks HR for a review when the second loss of one holder within 12 months is approved (LOSS_REVIEW_HR)', async () => {
+    const { it, emp, hr, lead, fin, owner } = world;
     const a = await assetOf();
     const b = await assetOf();
     for (const x of [a, b]) expect((await it.c.post(`/assets/${x.id}/assign`, { userId: emp.user.id, conditionOut: 'GOOD' })).status).toBe(201);
-    expect((await emp.c.post(`/assets/${a.id}/report-lost`, { reason })).status).toBe(201);
     const first = await owner.notification.count({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } });
-    expect((await emp.c.post(`/assets/${b.id}/report-lost`, { reason })).status).toBe(201);
+    const lossA = await emp.c.post(`/assets/${a.id}/report-lost`, { reason });
+    const lossB = await emp.c.post(`/assets/${b.id}/report-lost`, { reason });
+    expect(lossA.status).toBe(201);
+    expect(lossB.status).toBe(201);
+    // Reporting alone raises no flag. The holder has one approved loss from the test above, so each approval here is a repeat loss.
+    expect(await owner.notification.count({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } })).toBe(first);
+    const approve = async (id: string) => {
+      expect((await lead.c.post(`/disposals/${id}/decision`, { decision: 'APPROVE', comment: 'Manager reviewed the loss documentation' })).status).toBe(200);
+      expect((await fin.c.post(`/disposals/${id}/decision`, { decision: 'APPROVE', comment: 'Finance reviewed the loss documentation' })).status).toBe(200);
+    };
+    await approve(lossA.body.id);
+    expect(await owner.notification.count({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } })).toBe(first + 1);
+    await approve(lossB.body.id);
     const rows = await owner.notification.findMany({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } });
-    expect(rows.length).toBe(first + 1);
+    expect(rows.length).toBe(first + 2);
     expect(rows[rows.length - 1].message).toMatch(/has \d+ losses in 12 months/);
+    // HR sees each open review in "Waiting for me". It leaves the list when HR marks the notice as read.
+    const open = async () => (await hr.c.get('/me/waiting')).body.lossReviews as { id: string; href: string }[];
+    const before = await open();
+    expect(before.length).toBeGreaterThanOrEqual(2);
+    expect(before[0].href).toBe(`/employees/${emp.user.id}`);
+    expect((await hr.c.post(`/notifications/${before[0].id}/read`)).status).toBe(200);
+    expect((await open()).map((i) => i.id)).not.toContain(before[0].id);
   });
 
   it('starts a write-off only when IT confirms a loan loss and cancels the open chain if the item turns up', async () => {

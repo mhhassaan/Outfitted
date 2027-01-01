@@ -22,7 +22,7 @@ export class CreateRequestTypeBody {
   @ApiPropertyOptional({ type: [FormFieldBody] }) @IsOptional() @IsArray() @ArrayMaxSize(MAX_FORM_FIELDS) @ValidateNested({ each: true }) @Type(() => FormFieldBody) formSchema?: FormFieldBody[];
   @ApiProperty() @IsBoolean() requiresApproval!: boolean;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_o, v) => v !== null) @IsUUID() approvalRuleId?: string | null;
-  @ApiProperty() @IsBoolean() allowUrgent!: boolean;
+  @ApiPropertyOptional({ default: true }) @IsOptional() @IsBoolean() allowUrgent?: boolean;
   @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @Length(0, 1000) description?: string | null;
 }
 

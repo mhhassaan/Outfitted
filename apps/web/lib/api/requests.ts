@@ -485,12 +485,15 @@ export const WAITING_TITLES: Record<string, string> = {
   reclaimNotices: 'Seat reclaim notices',
   vendorReturns: 'Vendor returns',
   contractsEnding: 'Contracts ending',
+  lossReviews: 'Loss reviews',
 };
 
 export interface WaitingBanner {
   showBanner: boolean;
   escalationDays: number;
+  reminderDays: number;
   overdueApprovals: number;
+  escalatedApprovals: number;
 }
 
 export const waitingApi = {

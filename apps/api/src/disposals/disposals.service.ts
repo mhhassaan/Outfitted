@@ -1,3 +1,4 @@
+import { AuditAction } from '../audit/audit-actions';
 import { Injectable } from '@nestjs/common';
 import { Disposal, Prisma } from '@prisma/client';
 import { ApprovalEngine } from '../approvals/approval-engine.service';
@@ -182,7 +183,6 @@ export class DisposalsService {
         })),
       );
     }
-    await this.flagRepeatLoss(row, holderId, asset);
     await this.life.audit.record({
       action: 'writeoff.request',
       entityType: 'disposal',
@@ -203,11 +203,11 @@ export class DisposalsService {
     return row;
   }
 
-  /** LOSS_REVIEW_HR (SRS 5.3): the second loss of one holder within 12 months asks HR for a review. */
+  /** LOSS_REVIEW_HR (SRS 5.3): when the second loss of one holder within 12 months is approved, HR is asked for a review. Only approved or completed losses count. */
   private async flagRepeatLoss(row: Disposal, holderId: string | null, asset: AssetRow): Promise<void> {
     if (!holderId) return;
     const since = new Date(this.clock.now().getTime() - 365 * 86_400_000);
-    const n = await this.db.disposal.count({ where: { method: 'WRITE_OFF', lossHolderId: holderId, createdAt: { gte: since }, status: { not: 'REJECTED' } } });
+    const n = await this.db.disposal.count({ where: { method: 'WRITE_OFF', lossHolderId: holderId, createdAt: { gte: since }, status: { in: ['APPROVED', 'COMPLETED'] } } });
     if (n < 2) return;
     const holder = await this.db.user.findUnique({ where: { id: holderId }, select: { name: true } });
     await this.notifier.notify(
@@ -217,7 +217,7 @@ export class DisposalsService {
         key: `LOSS_REVIEW:${holderId}:${asset.id}`,
         title: 'Loss review needed',
         message: `${holder?.name ?? 'An employee'} has ${n} losses in 12 months. HR review needed.`,
-        link: `/disposals/${row.id}`,
+        link: `/employees/${holderId}`,
         entityType: 'disposal',
         entityId: row.id,
       })),
@@ -340,6 +340,7 @@ export class DisposalsService {
       after: { status: 'APPROVED', assetStatus: next.status, approvedById: ctx.decidedById, override: ctx.override },
     });
     await this.notifyDecision(disposal, 'APPROVED');
+    if (isLoss) await this.flagRepeatLoss(disposal, disposal.lossHolderId, asset);
   }
 
   async rejected(id: string, ctx: DecisionContext) {
@@ -483,6 +484,21 @@ export class DisposalsService {
         refId: id,
         data: { ...CLEARED, lossReviewPending: false },
       });
+      if (disposal.method === 'WRITE_OFF') {
+        // HR-03: the loss is settled, so a MISSING clearance line for this asset no longer blocks the leaver.
+        const lines = await this.db.clearanceLine.findMany({ where: { assetId: asset.id, status: 'MISSING' }, select: { id: true, employeeEventId: true } });
+        for (const line of lines) {
+          await this.db.clearanceLine.update({ where: { id: line.id }, data: { status: 'ESCALATED_HR', note: 'Write-off completed', closedById: principal.userId, closedAt: completedAt } });
+          await this.life.audit.record({
+            action: AuditAction.ASSET_UPDATE,
+            entityType: 'asset',
+            entityId: asset.id,
+            reason: 'Write-off completed',
+            before: { clearanceStatus: 'MISSING' },
+            after: { clearanceLineId: line.id, clearanceStatus: 'ESCALATED_HR', disposalId: id, eventId: line.employeeEventId },
+          });
+        }
+      }
       await this.db.disposal.update({
         where: { id },
         data: {

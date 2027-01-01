@@ -67,14 +67,14 @@ export class UsersController {
   }
 
   @Post(':id/deactivate')
-  @RequirePermission(Perm.USERS_MANAGE)
+  @RequirePermission(Perm.EMPLOYEES_MANAGE, Perm.USERS_MANAGE)
   @HttpCode(200)
   @Audited(AuditAction.USER_DEACTIVATE)
   @ApiOperation({ summary: 'Deactivate a user (kept, never deleted); sessions are revoked. Refused for the last SYSTEM_ADMIN or SUPER_ADMIN.' })
   @ApiOkResponse({ type: UserResponse })
   @ApiErrorResponses(400, 401, 403, 404, 409)
-  deactivate(@Param('id', ParseUUIDPipe) id: string, @Body() body: DeactivateBody) {
-    return this.users.deactivate(id, body.reason);
+  deactivate(@Param('id', ParseUUIDPipe) id: string, @Body() body: DeactivateBody, @CurrentPrincipal() principal: Principal) {
+    return this.users.deactivate(id, body.reason, principal);
   }
 
   @Post(':id/reset-password')

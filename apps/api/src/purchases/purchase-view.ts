@@ -6,7 +6,7 @@ import type { Principal } from '../common/permissions';
 import { previousItemModelPrices } from '../master/item-models/item-model-price-history';
 import { canReadCost, MPerm } from '../master/master.util';
 import { PrismaService } from '../prisma/prisma.service';
-import { poNumber, totals } from './purchase-math';
+import { invoicedTotals, poNumber, totals } from './purchase-math';
 
 const vendor = { select: { id: true, name: true, taxNumber: true, address: true, paymentTerms: true, withholdingRate: true } } as const;
 const chronological = [{ createdAt: 'asc' as const }, { id: 'asc' as const }];
@@ -84,6 +84,7 @@ function orderView(row: OrderRow, shortCloseApprovals: ApprovalView[]) {
     ...orderHeader(header),
     lines,
     receipts,
+    invoiced: invoicedTotals(goodsReceiptsByPurchaseOrder),
     shortCloseApprovals,
     shortClosePending: shortCloseApprovals.some((approval) => LIVE_STATUSES.includes(approval.status)),
     outstandingGross: totals(

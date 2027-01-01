@@ -147,7 +147,7 @@ export const ROOMS_FULL: Record<number, string[]> = {
   3: ['Open Office A', 'Open Office B', 'Meeting Room 1', 'Meeting Room 2', 'Server Room', 'Huddle Room 1', 'Pantry', 'Lounge'],
 };
 /** Desks per floor: 36 and 150 in total. */
-export const DESKS_PER_FLOOR: Sized = { small: 12, full: 50 };
+export const DESKS_PER_FLOOR: Sized = { small: 16, full: 64 };
 
 // ------------------------------------------------------------------------------------------ categories (4.9.4)
 export interface CategoryDef {
@@ -350,6 +350,37 @@ export const VENDORS: readonly VendorDef[] = [
 ];
 
 // ------------------------------------------------------------------------------------------ request types, rules (4.9.10)
+export interface SeedFormField {
+  key: string;
+  label: string;
+  type: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'boolean';
+  options?: string[];
+  required: boolean;
+}
+/** Type-specific questions (FR-REQ-001). All optional, so requests made through the API without them stay valid. */
+export const REQUEST_TYPE_FORMS: Readonly<Record<string, readonly SeedFormField[]>> = {
+  NEW_ITEM: [
+    { key: 'neededBy', label: 'Needed by', type: 'date', required: false },
+    { key: 'deskLocation', label: 'Desk or room where it will be used', type: 'text', required: false },
+  ],
+  SOFTWARE: [
+    { key: 'seatCount', label: 'Number of seats', type: 'number', required: false },
+    { key: 'neededBy', label: 'Needed by', type: 'date', required: false },
+  ],
+  LAPTOP_LOAN: [
+    { key: 'purpose', label: 'What the laptop is for', type: 'select', options: ['Travel', 'Client visit', 'Training', 'Temporary replacement', 'Other'], required: false },
+    { key: 'needsCharger', label: 'Needs a charger and bag', type: 'boolean', required: false },
+  ],
+  FAULT: [
+    { key: 'whatHappened', label: 'What is wrong', type: 'textarea', required: false },
+    { key: 'canStillWork', label: 'Can you still work with it', type: 'boolean', required: false },
+  ],
+  TRANSFER: [
+    { key: 'handoverDate', label: 'Hand-over date', type: 'date', required: false },
+    { key: 'note', label: 'Note for the receiver', type: 'text', required: false },
+  ],
+};
+
 export const REQUEST_TYPES = [
   { code: 'NEW_ITEM', name: 'New item', kind: 'NEW_ITEM', requiresApproval: true },
   { code: 'REPLACEMENT', name: 'Replacement', kind: 'REPLACEMENT', requiresApproval: true },
@@ -386,7 +417,7 @@ export const APPROVAL_RULES: readonly RuleDef[] = [
   { name: 'CTO for software and cloud', subject: 'PURCHASE', additive: true, priority: 50, category: 'Software', steps: [P('CTO')] },
   { name: 'Disposal (resale, donation, scrap)', subject: 'DISPOSAL', priority: 100, steps: [P('FINANCE_HEAD')] },
   { name: 'Write-off of lost asset', subject: 'WRITE_OFF', priority: 100, steps: [{ type: 'LINE_MANAGER' }, P('FINANCE_HEAD')] },
-  { name: 'Stock adjustment', subject: 'STOCK_ADJUSTMENT', min: 5000, priority: 100, steps: [{ type: 'ROLE', role: 'ADMIN_STORE' }] },
+  { name: 'Stock adjustment', subject: 'STOCK_ADJUSTMENT', priority: 100, steps: [{ type: 'ROLE', role: 'ADMIN_STORE' }] },
   { name: 'License renewal', subject: 'LICENSE_RENEWAL', min: 500000, priority: 100, steps: [P('FINANCE_HEAD')] },
   { name: 'Close PO short', subject: 'PO_SHORT_CLOSE', min: 50000, priority: 100, steps: [P('FINANCE_HEAD')] },
 ];

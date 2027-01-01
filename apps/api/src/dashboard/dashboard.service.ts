@@ -11,7 +11,8 @@ import { DashboardOperations } from './dashboard-operations';
 import { DashboardPeople } from './dashboard-people';
 import { DashboardTrends } from './dashboard-trends';
 
-const CACHE_MS = 60_000;
+// Short, so dashboard figures stay close to the reports (US-CEO-01 "live figures that match the reports").
+const CACHE_MS = 10_000;
 const CACHE_CAPACITY = 500;
 
 type Entry = { data: Promise<DashboardResponse>; expiresAt: number };

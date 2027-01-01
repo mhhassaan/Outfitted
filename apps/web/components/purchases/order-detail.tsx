@@ -168,6 +168,25 @@ export function PurchaseOrderDetail({ id }: { id: string }) {
             ) : (
               <p className="text-[13px] text-fg-muted">No receipts recorded.</p>
             )}
+            {row.invoiced && (
+              <>
+                <dl className="grid grid-cols-2 gap-3 rounded-control border border-border bg-surface-2 p-3 sm:grid-cols-4">
+                  <Pair label="Invoiced net">
+                    <Money currency={row.currency} value={row.invoiced.net} />
+                  </Pair>
+                  <Pair label="Sales tax">
+                    <Money currency={row.currency} value={row.invoiced.salesTax} />
+                  </Pair>
+                  <Pair label="Withholding tax">
+                    <Money currency={row.currency} value={row.invoiced.withholdingTaxAmount} />
+                  </Pair>
+                  <Pair label="Net payable">
+                    <Money currency={row.currency} value={row.invoiced.netPayable} className="font-semibold" />
+                  </Pair>
+                </dl>
+                <p className="text-xs text-fg-muted">Taken from the posted receipts and their invoices. The order totals above are the amounts expected when the order was raised.</p>
+              </>
+            )}
           </PurchaseCard>
         </div>
         <div className="min-w-0 space-y-4">

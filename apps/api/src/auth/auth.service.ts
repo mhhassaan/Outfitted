@@ -304,11 +304,11 @@ export class AuthService {
     if (!u) throw ApiError.unauthenticated();
     if (!(await this.passwords.verify(u.password_hash, input.currentPassword))) {
       this.throttle.recordChangeFailure(principal.userId);
-      throw this.invalidCredentials();
+      throw new ApiError('INVALID_CREDENTIALS', 'The current password is not correct');
     }
     this.passwords.assertPolicy(input.newPassword, { email: u.email, name: u.name });
     if (input.newPassword === input.currentPassword) {
-      throw ApiError.validation([{ field: 'newPassword', message: 'new password must differ from the current one' }]);
+      throw ApiError.validation([{ field: 'newPassword', message: 'The new password must be different from the current password' }]);
     }
     const hash = await this.passwords.hash(input.newPassword);
     const now = this.clock.now();

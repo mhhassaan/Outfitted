@@ -14,8 +14,8 @@ import { stockApi, type StockLocation } from '@/lib/api/stock';
 import { plural } from '@/lib/utils';
 
 /** Stock locations (stores and pantries) as select options. A handful of rows, loaded once. */
-export function useStockLocations(kind?: 'STORE' | 'PANTRY') {
-  const query = useQuery({ queryKey: ['stock', 'locations', kind ?? 'all'], queryFn: () => stockApi.locations(kind ? { 'filter[kind]': kind } : {}), staleTime: 60_000 });
+export function useStockLocations(kind?: 'STORE' | 'PANTRY', enabled = true) {
+  const query = useQuery({ queryKey: ['stock', 'locations', kind ?? 'all'], queryFn: () => stockApi.locations(kind ? { 'filter[kind]': kind } : {}), staleTime: 60_000, enabled });
   const options = useMemo(() => (query.data ?? []).map((l: StockLocation) => ({ value: l.id, label: l.name })), [query.data]);
   return { ...query, options };
 }
@@ -75,7 +75,7 @@ export const requestRef = (n: number) => `REQ-${String(n).padStart(6, '0')}`;
 
 export function RequestLink({ id, number }: { id: string; number: number }) {
   return (
-    <Link href={`/requests/${id}`} className="font-mono text-[12.5px] text-accent hover:underline">
+    <Link href={`/requests/${id}`} className="hit-slop font-mono text-[12.5px] text-accent hover:underline">
       {requestRef(number)}
     </Link>
   );

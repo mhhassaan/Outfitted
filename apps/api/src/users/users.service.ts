@@ -93,10 +93,16 @@ export class UsersService {
       db.user.findMany({ where, include: USER_INCLUDE, orderBy: sort.map((s) => ({ [s.field]: s.direction })) as Prisma.UserOrderByWithRelationInput[], skip: paging.skip, take: paging.take }),
     ]);
     return toPage(
-      rows.map((r) => this.view(r)),
+      rows.map((r) => this.redact(this.view(r), principal)),
       total,
       paging,
     );
+  }
+
+  /** IT-09: a reader without employees.manage or users.manage gets a short record, without sign-in, lock and role details of others. */
+  private redact(v: UserResponse, principal: Principal): UserResponse {
+    if (v.id === principal.userId || principal.permissions.has(Perm.EMPLOYEES_MANAGE) || principal.permissions.has(Perm.USERS_MANAGE)) return v;
+    return { ...v, lastLoginAt: null, mustChangePassword: false, locked: false, lockedUntil: null, roles: [] };
   }
 
   /** One user inside the caller's scope; outside it the answer is 404, never 403 (NFR-SEC-11). */
@@ -107,7 +113,7 @@ export class UsersService {
       include: USER_INCLUDE,
     });
     if (!row) throw ApiError.notFound('User');
-    return this.view(row);
+    return this.redact(this.view(row), principal);
   }
 
   /** One user without a scope check, for admin flows that already hold users.manage (role assignment). */
@@ -145,7 +151,13 @@ export class UsersService {
 
     const employmentType = dto.employmentType ?? 'EMPLOYEE';
     this.checkContract(employmentType, dto.contractEndsAt ?? null, dto.joinedAt);
-    if (dto.managerId) await this.assertManager(dto.managerId, null);
+    // FR-AUTH-014: without a manager given, the department head becomes the line manager (when the department has one).
+    let managerId = dto.managerId ?? null;
+    if (!managerId && dto.departmentId) {
+      const dept = await this.prisma.client.department.findUnique({ where: { id: dto.departmentId }, select: { head: { select: { id: true, status: true } } } });
+      if (dept?.head && dept.head.status === 'ACTIVE') managerId = dept.head.id;
+    }
+    if (managerId) await this.assertManager(managerId, null);
 
     const temporary = this.passwords.generateTemporary();
     const hash = await this.passwords.hash(temporary);
@@ -161,7 +173,7 @@ export class UsersService {
           email: dto.email.trim().toLowerCase(),
           passwordHash: hash,
           departmentId: dto.departmentId ?? null,
-          managerId: dto.managerId ?? null,
+          managerId,
           floorLocationId: dto.floorLocationId,
           deskLocationId: dto.deskLocationId ?? null,
           jobTitle: dto.jobTitle ?? null,
@@ -199,10 +211,13 @@ export class UsersService {
       if (extra.length) throw ApiError.forbidden('You may only change your own phone number', { fields: extra });
     }
     if (dto.status === 'INACTIVE') {
+      // FR-ASG-047: an open departure checklist answers 409 DEPARTURE_OPEN before the hint to use the deactivate route.
+      await this.departure.assertDeactivationAllowed(id);
       throw ApiError.businessRule('USE_DEACTIVATE', 'Deactivate a user with POST /users/{id}/deactivate (with a reason)');
     }
     const current = await this.prisma.client.user.findUnique({ where: { id }, include: USER_INCLUDE });
     if (!current) throw ApiError.notFound('User');
+    if (id !== principal.userId) this.assertMayTouchPrivileged(current, principal);
 
     // Role set (FR-AUTH-026): same rules as create, plus a reason.
     let roleChange: { add: { id: string; code: string }[]; remove: { id: string; code: string }[] } | null = null;
@@ -258,7 +273,7 @@ export class UsersService {
     const employmentChanged = employmentFields.some((f) => touched.has(f));
     const needsReason = employmentChanged || roleChange !== null;
     if (needsReason && (!dto.reason || dto.reason.trim().length < 10)) {
-      throw ApiError.validation([{ field: 'reason', message: 'reason is required (10 to 1,000 characters) when roles or employment details change' }]);
+      throw ApiError.validation([{ field: 'reason', message: 'A reason is required when roles or employment details change. Use 10 to 1,000 characters.' }]);
     }
     if (touched.size === 0 && !roleChange) return this.view(current);
 
@@ -314,12 +329,21 @@ export class UsersService {
 
   // ---- deactivate --------------------------------------------------------------------------------------------------
 
-  async deactivate(id: string, reason: string): Promise<UserResponse> {
+  /** Only a holder of users.manage may change or deactivate a SYSTEM_ADMIN or SUPER_ADMIN account (HR has only employees.manage). */
+  private assertMayTouchPrivileged(target: UserWithRoles, principal: Principal): void {
+    if (principal.permissions.has(Perm.USERS_MANAGE)) return;
+    if (target.userRolesByUser.some((ur) => ur.role.code === 'SYSTEM_ADMIN' || ur.role.code === 'SUPER_ADMIN')) {
+      throw ApiError.forbidden('Only a system administrator can change this account', { required: [Perm.USERS_MANAGE] });
+    }
+  }
+
+  async deactivate(id: string, reason: string, principal: Principal): Promise<UserResponse> {
     const { row, revoked } = await this.prisma.runInTx(async () => {
       const db = this.prisma.client;
       const current = await db.user.findUnique({ where: { id }, include: USER_INCLUDE });
       if (!current) throw ApiError.notFound('User');
       if (current.status === 'INACTIVE') throw ApiError.conflict('User is already inactive');
+      this.assertMayTouchPrivileged(current, principal);
       // FR-AUTH-018, 024: never leave the system without an active SYSTEM_ADMIN or SUPER_ADMIN.
       await this.rails.assertNotLastActiveHolder(id, 'deactivate');
       // FR-ASG-047: a manager, department head or owner of open work hands it over first (409 DEPARTURE_OPEN).
@@ -348,7 +372,8 @@ export class UsersService {
       const db = this.prisma.client;
       const current = await db.user.findUnique({ where: { id }, include: USER_INCLUDE });
       if (!current) throw ApiError.notFound('User');
-      if (!current.lockedUntil || current.lockedUntil <= now) throw ApiError.conflict('The account is not locked');
+      // Idempotent: a user who is only throttled (not locked) is let through too, so the answer is 200 either way.
+      if (!current.lockedUntil || current.lockedUntil <= now) return current;
       const updated = await db.user.update({
         where: { id },
         data: { failedLoginCount: 0, lockedUntil: null, lockedAt: null, unlockedAt: now, unlockedById: principal.userId },
@@ -418,6 +443,10 @@ export class UsersService {
       return sessions;
     });
     this.afterSessionsRevoked(id, revoked);
+    // A new password starts clean: the sign-in throttle of the email (every IP) and of the account is cleared.
+    const email = await this.prisma.client.user.findUnique({ where: { id }, select: { email: true } });
+    this.throttle.clearAccount(id);
+    if (email) this.throttle.clearEmail(email.email.toLowerCase());
     return { status: 'DONE', ...(this.mailer.delivers ? {} : { temporaryPassword: temporary }) };
   }
 

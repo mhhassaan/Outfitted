@@ -83,7 +83,7 @@ async function parseError(res: Response): Promise<ApiError> {
   const message = limit
     ? `${limit.category} items are handled by the ${limit.managedBy.toLowerCase().replace(/_/g, ' ')} role. Ask someone with that role.`
     : forbidden
-      ? "You don't have access. Ask your admin."
+      ? 'You do not have access. Ask your admin.'
       : Array.isArray(b.message)
         ? b.message.join(', ')
         : (b.message ?? res.statusText ?? 'Request failed');

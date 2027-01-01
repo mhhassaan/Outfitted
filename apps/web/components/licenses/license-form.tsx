@@ -78,6 +78,7 @@ export function LicenseForm({ mode, license }: { mode: 'create' | 'edit'; licens
   const qc = useQueryClient();
   const canCost = useCan(['licenses.manage', 'licenses.renew', 'reports.finance', 'assets.cost.read']);
   const showCost = mode === 'create' || canCost;
+  const canSettings = useCan('settings.read');
   const cats = useQuery({ queryKey: ['lookup', 'categories', 'LICENSE'], queryFn: lookups.categories, staleTime: 5 * 60_000 });
   const depts = useQuery({ queryKey: ['lookup', 'departments'], queryFn: departmentsApi.all, staleTime: 5 * 60_000 });
   const fx = useQuery({
@@ -85,6 +86,7 @@ export function LicenseForm({ mode, license }: { mode: 'create' | 'edit'; licens
     queryFn: () => settingsApi.list().then((r) => String(r.items.find((s) => s.key === 'fx.usdToPkr')?.value ?? '')),
     staleTime: 60_000,
     retry: false,
+    enabled: canSettings,
   });
   const form = useApiForm(schema, { defaultValues: defaults(license, fx.data) });
   const [custom, setCustom] = useState<Record<string, unknown>>(license?.customFields ?? {});

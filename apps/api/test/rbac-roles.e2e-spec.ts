@@ -189,6 +189,20 @@ describe('role editor (FR-CFG-012, 029 to 031, FR-AUTH-012, NFR-SEC-31)', () => 
       expect((await sa.c.post(`/roles/${roles.HR}/clone`, { name: 'Hr Copy', reason: REASON })).status).toBe(409);
     });
 
+    it('refuses to deactivate a role that still has active users and names them (SYS-05)', async () => {
+      const role = await createRole('Busy Role', grants('settings.read'));
+      const holder = await person(app, owner, roles, ['EMPLOYEE'], 'Busy Holder');
+      await owner.$executeRaw`INSERT INTO user_roles (user_id, role_id) VALUES (${holder.user.id}::uuid, ${role.id}::uuid)`;
+      const r = await sa.c.post(`/roles/${role.id}/deactivate`, { reason: REASON });
+      expect(r.status).toBe(409);
+      expect(r.body.code).toBe('IN_USE');
+      expect(r.body.details.activeUsers).toBe(1);
+      expect(r.body.details.users).toHaveLength(1);
+      expect(r.body.details.users[0]).toHaveProperty('employeeCode');
+      expect(r.body.details.users[0].name).toContain('Busy Holder');
+      expect((await sa.c.get('/roles')).body.items.map((x: { id: string }) => x.id)).toContain(role.id);
+    });
+
     it('deactivates a custom role: it stops granting at once, holders stay, edits are refused', async () => {
       const role = await createRole('Short Lived', grants('settings.read'));
       const holder = await person(app, owner, roles, ['EMPLOYEE'], 'Holder');
@@ -196,10 +210,12 @@ describe('role editor (FR-CFG-012, 029 to 031, FR-AUTH-012, NFR-SEC-31)', () => 
       await app.get(RbacSeedService).assignRolesForSeed(holder.user.id, []); // no-op, exercises the empty path
       // the holder logs in again so the role is in the token world
       expect((await holder.c.get('/roles')).status).toBe(200);
+      // SYS-05: only a role without active users can go, so the holder leaves the company first
+      await owner.$executeRaw`UPDATE users SET status = 'INACTIVE' WHERE id = ${holder.user.id}::uuid`;
       const r = await sa.c.post(`/roles/${role.id}/deactivate`, { reason: REASON });
       expect(r.status).toBe(200);
       expect(r.body).toMatchObject({ archived: true, userCount: 1 });
-      expect((await holder.c.get('/roles')).status).toBe(403); // immediately, not after 60 seconds
+      expect([401, 403]).toContain((await holder.c.get('/roles')).status); // immediately, not after 60 seconds
       expect((await sa.c.post(`/roles/${role.id}/deactivate`, { reason: REASON })).status).toBe(409);
       expect((await sa.c.put(`/roles/${role.id}`, { permissions: grants('assets.read'), reason: REASON })).status).toBe(409);
       expect((await sa.c.get('/roles')).body.items.map((x: { id: string }) => x.id)).not.toContain(role.id);
@@ -298,7 +314,11 @@ describe('role editor (FR-CFG-012, 029 to 031, FR-AUTH-012, NFR-SEC-31)', () => 
       const guard = await createRole('Settings Keeper', grants('settings.manage', 'roles.manage'));
       const holder = await person(app, owner, roles, ['EMPLOYEE'], 'Keeper');
       await owner.$executeRaw`INSERT INTO user_roles (user_id, role_id) VALUES (${holder.user.id}::uuid, ${guard.id}::uuid)`;
-      // SYSTEM_ADMIN also grants both, so this one may go
+      // SYSTEM_ADMIN also grants both, so the last-holder guard does not block. A role with active holders cannot be deactivated at all (SYS-05).
+      const res = await sa.c.post(`/roles/${guard.id}/deactivate`, { reason: REASON });
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('IN_USE');
+      await owner.$executeRaw`DELETE FROM user_roles WHERE user_id = ${holder.user.id}::uuid AND role_id = ${guard.id}::uuid`;
       expect((await sa.c.post(`/roles/${guard.id}/deactivate`, { reason: REASON })).status).toBe(200);
     });
   });

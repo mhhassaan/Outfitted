@@ -123,6 +123,10 @@ export class VendorsService {
   async create(body: CreateVendorBody, p: Principal): Promise<VendorResponse> {
     const data = this.clean(body);
     const id = await this.prisma.runInTx(async () => {
+      const name = typeof data.name === 'string' ? data.name : null;
+      if (name && (await this.prisma.client.vendor.findFirst({ where: { name: { equals: name, mode: 'insensitive' }, archivedAt: null }, select: { id: true } }))) {
+        throw ApiError.conflict('A vendor with this name already exists', { field: 'name' });
+      }
       const row = await this.prisma.client.vendor.create({ data: data as Prisma.VendorUncheckedCreateInput });
       await this.audit.record({ action: AuditAction.MASTER_CREATE, entityType: 'vendor', entityId: row.id, after: pickKeys(row, SNAP) });
       return row.id;

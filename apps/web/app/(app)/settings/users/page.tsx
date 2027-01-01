@@ -194,7 +194,8 @@ function UsersInner() {
   const extra = { ...(status && { status }), ...(role && { role }), ...(emp && { employmentType: emp }), ...(locked && { locked }), ...(dept && { departmentId: dept }) };
   const query = useQuery(listOptions<UserRow>(['users'], '/users', list.params, extra));
   const depts = useQuery({ queryKey: ['departments', 'all'], queryFn: departmentsApi.all, staleTime: 60_000 });
-  const roles = useQuery({ queryKey: ['roles', 'all'], queryFn: rolesApi.list, staleTime: 60_000 });
+  const canListRoles = useCan(['roles.manage', 'settings.read']);
+  const roles = useQuery({ queryKey: ['roles', 'all'], queryFn: rolesApi.list, staleTime: 60_000, enabled: canListRoles });
   const [creating, setCreating] = useState(false);
   const [pw, setPw] = useState<{ name: string; password?: string } | null>(null);
   const [action, setAction] = useState<{ kind: ActionKind; user: UserRow } | null>(null);
