@@ -19,7 +19,7 @@ export function EmptyState({ title, description, action, icon }: { title: string
 
 /** The one wording for every denied screen: no role or permission names (Hassaan's rule). */
 export function NoAccess() {
-  return <EmptyState icon={<ShieldAlert aria-hidden />} title="You don't have access" description="Ask your admin." />;
+  return <EmptyState icon={<ShieldAlert aria-hidden />} title="You do not have access" description="Ask your admin." />;
 }
 
 /** UI-009: message, request id from `x-request-id`, and Retry. */

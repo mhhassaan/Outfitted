@@ -304,7 +304,7 @@ export class AuthService {
     if (!u) throw ApiError.unauthenticated();
     if (!(await this.passwords.verify(u.password_hash, input.currentPassword))) {
       this.throttle.recordChangeFailure(principal.userId);
-      throw this.invalidCredentials();
+      throw new ApiError('INVALID_CREDENTIALS', 'Current password is wrong');
     }
     this.passwords.assertPolicy(input.newPassword, { email: u.email, name: u.name });
     if (input.newPassword === input.currentPassword) {

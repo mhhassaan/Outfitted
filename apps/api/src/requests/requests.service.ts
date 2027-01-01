@@ -251,7 +251,8 @@ export class RequestsService {
       if (l.assetId) {
         const a = assets.find((x) => x.id === l.assetId);
         if (!a) errors.push({ field: `lines[${i}].assetId`, message: 'asset not found' });
-        else if ((kind === 'RETURN' || kind === 'TRANSFER') && a.currentHolderId !== requesterId) errors.push({ field: `lines[${i}].assetId`, message: `${a.tag} is not held by the requester` });
+        else if ((kind === 'RETURN' || kind === 'TRANSFER') && a.currentHolderId !== requesterId)
+          errors.push({ field: `lines[${i}].assetId`, message: `Line ${i + 1}: the item is not held by the requester` });
       }
     });
     if (errors.length) throw ApiError.validation(errors);

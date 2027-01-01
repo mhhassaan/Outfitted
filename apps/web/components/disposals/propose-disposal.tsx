@@ -56,7 +56,7 @@ export function ProposeDisposal() {
     <>
       <PageHeader title="Propose disposal" breadcrumbs={[{ label: 'Disposals', href: '/disposals' }, { label: 'Propose disposal' }]} />
       {!canPropose ? (
-        <EmptyState title="You don't have access" description="Ask your admin." />
+        <EmptyState title="You do not have access" description="Ask your admin." />
       ) : (
         <Card className="max-w-xl">
           <CardBody>

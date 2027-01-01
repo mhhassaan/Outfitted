@@ -20,7 +20,10 @@ export class CheckoutBody {
 }
 
 export class ExtendBody {
-  @ApiProperty({ minLength: 10, maxLength: 500 }) @IsString() @Length(10, 500) reason!: string;
+  @ApiProperty({ minLength: 10, maxLength: 500 })
+  @IsString({ message: 'A reason of 10 to 500 characters is required' })
+  @Length(10, 500, { message: 'A reason of 10 to 500 characters is required' })
+  reason!: string;
 }
 
 export class AcknowledgeLoanBody {
