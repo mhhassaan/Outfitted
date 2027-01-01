@@ -285,7 +285,7 @@ describe('master data (FR-MDS-001 to 017, FR-CFG-001 to 010)', () => {
       expect(ok).toEqual({ ram_gb: 16, color: 'Black' });
       await expect(validator.validate(laptop, 'ASSET', { color: 'Black' })).rejects.toMatchObject({
         code: 'VALIDATION_FAILED',
-        details: { fields: [{ field: 'customFields.ram_gb', message: 'is required' }] },
+        details: { fields: [{ field: 'customFields.ram_gb', message: 'Ram_gb is required' }] },
       });
       await expect(validator.validate(laptop, 'ASSET', { ram_gb: '16', color: 'Red', nope: 1 })).rejects.toMatchObject({
         details: {
@@ -377,7 +377,7 @@ describe('master data (FR-MDS-001 to 017, FR-CFG-001 to 010)', () => {
       expect((await itm.c.post('/item-models', { categoryId: consumable, name: 'Dup Sku', sku: 'paper-a4' })).status).toBe(409);
       expect((await itm.c.post('/item-models', { categoryId: consumable, name: 'Bad Vendor', preferredVendorId: '00000000-0000-4000-8000-000000000000' })).status).toBe(400);
       expect((await itm.c.post('/item-models', { categoryId: laptopCat, name: 'Missing RAM', customFields: { color: 'Black' } })).body.details.fields).toEqual(
-        expect.arrayContaining([expect.objectContaining({ field: 'customFields.color', message: 'unknown custom field' })]),
+        expect.arrayContaining([expect.objectContaining({ field: 'customFields.color', message: 'Unknown custom field' })]),
       );
       expect((await emp.c.post('/item-models', { categoryId: consumable, name: 'Employee Made' })).status).toBe(403);
       expect((await itm.c.get('/item-models/00000000-0000-4000-8000-000000000000')).status).toBe(404);

@@ -89,7 +89,7 @@ describe('CSV imports (FR-MDS-020 to 025)', () => {
       expect(missing.body.details.fields[0]).toMatchObject({ field: 'name' });
       const unknown = await post(itm, 'vendors', csv('name,colour', 'x,red'), true);
       expect(unknown.status).toBe(400);
-      expect(unknown.body.details.fields[0]).toMatchObject({ field: 'colour', message: 'unknown column' });
+      expect(unknown.body.details.fields[0]).toMatchObject({ field: 'colour', message: 'Unknown column' });
       expect((await post(itm, 'vendors', csv('name'), true)).status).toBe(400); // no data rows
       expect((await post(itm, 'vendors', Buffer.from([0x6e, 0x61, 0x6d, 0x65, 0x0a, 0xff, 0xfe, 0x41]), true)).status).toBe(400); // not UTF-8
       expect((await post(itm, 'vendors', Buffer.from('PK\u0003\u0004\u0000\u0000binary'), true, 'book.csv')).status).toBe(415);

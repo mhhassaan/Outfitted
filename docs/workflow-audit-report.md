@@ -18,8 +18,8 @@ Date: 2027-01-01. Basis: SRS v1.3 and the user stories in PR 40.
 | Story rows checked | 75 |
 | Stories with FAIL | 2 (US-ALL-01, US-AUD-04 for Finance) |
 | Problems found | 77 (21 Major, 42 Minor, 14 Cosmetic) |
-| Problems fixed in this branch | about 70 of 77 (see the tables) |
-| Unit tests | 401 pass |
+| Problems fixed in this branch | 75 of 77 (see the tables) |
+| Unit tests | 430 pass |
 | End-to-end tests | Full run: 601 pass, 1 skipped, 0 fail |
 
 The core chains work. A request goes from the employee to the manager, to the approver, to IT or Store, to the employee. Returns, repair tickets, loans, disposal, purchasing, stock and the leaver checklist work. The audit entries are written. Permission limits give clean errors.
@@ -58,21 +58,28 @@ Tests added or changed: a new unit test for the idempotency interceptor; the use
 
 Tests changed for the new behavior: stock, purchases, users, disposals, reports and admin-changes e2e specs, and the seed spec.
 
-## Open problems
+## Fixed in the third batch
 
-These stay open. Each has steps and a proposed fix in the role report.
+| ID | Change |
+| --- | --- |
+| STORE-06 | A manual stock issue needs a recipient: a person, a name, or a floor pantry. The issue form and the movement list show it. The audit row shows who or where. |
+| HR-12 | New notice type `CLEARANCE_COMPLETE` (migration `20270101130000_clearance_complete_notice`). A person can opt out of it. The critical `CLEARANCE_PENDING` stays. |
+| EMP-02 | HR "Waiting for me" has a loss-review list. It opens the employee page. "Mark reviewed" closes the item. |
+| EMP-03 | On touch screens, buttons, links, tabs, menu items and text fields have a 44 px touch area. The desktop layout does not change. Checkboxes and radio buttons are not changed. |
+| EMP-13 | Plain error messages. The notification preferences use the same shape to read and to save. |
+| SYS-05, SYS-08 | A role with active users cannot be deactivated. The 409 error lists up to 20 of them. `allowUrgent` is optional. An oversize JSON body gives `PAYLOAD_TOO_LARGE`. |
+| SYS-07 | The status screen shows if the database is a managed cloud service or our own server (`DATABASE_HOST_TYPE`, default `auto`). Cloud: size against the plan limit (`database.planLimitGb` in Settings). Own server: free disk space. Backup age from `BACKUP_DIR`, with a warning if it is not set. Pending migrations from `_prisma_migrations`. See the README. |
+| FIN-08 | The purchase order shows the withholding tax and the net amount. The spend reports show only real spend by default. One financial year format (`2025-26`). The back-dated close is built from history (status changes, audit edits of cost, salvage, life and dates, stock ledger). |
+
+## Open problems
 
 | ID | Reason |
 | --- | --- |
-| HR-12 | Needs a new notification type. This needs a migration. |
-| EMP-02 (part) | HR "waiting for me" has no loss-review item. The link works. |
-| EMP-03 (part) | Search inputs and the avatar are still under 44 px. |
-| EMP-13 (part) | One message change would change the API shape. |
-| STORE-06 | A manual issue still accepts no recipient. A required recipient broke the existing API contract and 9 tests. It needs a decision from you. |
-| STORE-09 | The tab is already hidden by permission. No fix needed. |
-| SYS-05 (part), SYS-08 (part) | Deactivating a role that still has holders is a design decision. Two small API inconsistencies stay. |
-| FIN-08 | Four small items are design choices. |
-| SYS-07 (part) | The status page shows the reason, not real disk and migration values. |
+| FIN-08 (part) | Stock value in a back-dated close uses the last priced movement, so it is approximate. A change of the useful life of a category is not tracked in history. |
+| EMP-03 (part) | Checkboxes and radio buttons have no larger touch area. |
+| SYS-07 (part) | Without `DATABASE_OWNER_URL` the migration check is a schema probe only. |
+| FIN-08 (part) | Four small items from the finance report are design choices. |
+| SYS-08 (part) | One small API inconsistency stays. |
 
 ## Not tested
 
