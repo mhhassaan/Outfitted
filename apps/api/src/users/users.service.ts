@@ -145,7 +145,13 @@ export class UsersService {
 
     const employmentType = dto.employmentType ?? 'EMPLOYEE';
     this.checkContract(employmentType, dto.contractEndsAt ?? null, dto.joinedAt);
-    if (dto.managerId) await this.assertManager(dto.managerId, null);
+    // FR-AUTH-014: without a manager given, the department head becomes the line manager (when the department has one).
+    let managerId = dto.managerId ?? null;
+    if (!managerId && dto.departmentId) {
+      const dept = await this.prisma.client.department.findUnique({ where: { id: dto.departmentId }, select: { head: { select: { id: true, status: true } } } });
+      if (dept?.head && dept.head.status === 'ACTIVE') managerId = dept.head.id;
+    }
+    if (managerId) await this.assertManager(managerId, null);
 
     const temporary = this.passwords.generateTemporary();
     const hash = await this.passwords.hash(temporary);
@@ -161,7 +167,7 @@ export class UsersService {
           email: dto.email.trim().toLowerCase(),
           passwordHash: hash,
           departmentId: dto.departmentId ?? null,
-          managerId: dto.managerId ?? null,
+          managerId,
           floorLocationId: dto.floorLocationId,
           deskLocationId: dto.deskLocationId ?? null,
           jobTitle: dto.jobTitle ?? null,
@@ -199,6 +205,8 @@ export class UsersService {
       if (extra.length) throw ApiError.forbidden('You may only change your own phone number', { fields: extra });
     }
     if (dto.status === 'INACTIVE') {
+      // FR-ASG-047: an open departure checklist answers 409 DEPARTURE_OPEN before the hint to use the deactivate route.
+      await this.departure.assertDeactivationAllowed(id);
       throw ApiError.businessRule('USE_DEACTIVATE', 'Deactivate a user with POST /users/{id}/deactivate (with a reason)');
     }
     const current = await this.prisma.client.user.findUnique({ where: { id }, include: USER_INCLUDE });
