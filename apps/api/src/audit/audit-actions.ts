@@ -38,6 +38,7 @@ const CATALOGUE = [
   // Assets, custody and licenses
   ['asset.create', 'N'],
   ['asset.update', 'N'],
+  ['asset.acknowledge', 'N'],
   ['asset.cost.update', 'Y'],
   ['asset.status.change', 'Y'],
   ['asset.correction', 'Y'],

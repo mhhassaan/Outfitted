@@ -82,7 +82,7 @@ export function TopBar({ me, onOpenNav, onOpenCommand }: { me: Me; onOpenNav: ()
             <button
               type="button"
               aria-label={`Account menu for ${me.user.name}`}
-              className="press ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-fg"
+              className="press hit-slop ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-fg"
             >
               {initials(me.user.name)}
             </button>

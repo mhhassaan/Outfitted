@@ -199,12 +199,12 @@ export class LicensesService {
   }
 
   /**
-   * Audit rows of the license, its seats and its renewals, oldest first (the History tab, FR-LIC-020). Needs audit.read on top of
-   * licenses.read, like the history of any other record.
+   * Audit rows of the license, its seats and its renewals, newest first (the History tab, FR-LIC-020). Needs audit.read or
+   * licenses.manage on top of licenses.read: the managing role may read the history of the licenses it manages.
    */
   async history(id: string, q: FlatQuery, principal: Principal) {
     await this.scoped(id, principal);
-    if (!principal.permissions.has('audit.read')) throw ApiError.forbidden('Missing permission', { required: ['audit.read'] });
+    if (!principal.permissions.has('audit.read') && !principal.permissions.has(LicPerm.MANAGE)) throw ApiError.forbidden('Missing permission', { required: ['audit.read'] });
     const paging = parsePagination(q);
     const [seats, renewals] = await Promise.all([
       this.db.licenseSeat.findMany({ where: { licenseId: id }, select: { id: true } }),

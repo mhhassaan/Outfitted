@@ -60,7 +60,7 @@ export class CheckJobs {
     const categoryDays = new Map(overrides.map((row) => [row.categoryId, Number(row.value)]));
     const maxDays = Math.max(companyDays, ...categoryDays.values());
     const eligible = await db.asset.findMany({
-      where: { status: { not: 'DISPOSED' }, warrantyEnd: { gte: today, lte: new Date(today.getTime() + maxDays * DAY_MS) } },
+      where: { status: { notIn: ['DISPOSED', 'RETIRED', 'LOST'] }, warrantyEnd: { gte: today, lte: new Date(today.getTime() + maxDays * DAY_MS) } },
       select: { id: true, tag: true, warrantyEnd: true, itemModel: { select: { categoryId: true } } },
     });
     const categoryRoles = new Map<string, string>();

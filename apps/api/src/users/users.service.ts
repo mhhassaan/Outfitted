@@ -93,10 +93,16 @@ export class UsersService {
       db.user.findMany({ where, include: USER_INCLUDE, orderBy: sort.map((s) => ({ [s.field]: s.direction })) as Prisma.UserOrderByWithRelationInput[], skip: paging.skip, take: paging.take }),
     ]);
     return toPage(
-      rows.map((r) => this.view(r)),
+      rows.map((r) => this.redact(this.view(r), principal)),
       total,
       paging,
     );
+  }
+
+  /** IT-09: a reader without employees.manage or users.manage gets a short record, without sign-in, lock and role details of others. */
+  private redact(v: UserResponse, principal: Principal): UserResponse {
+    if (v.id === principal.userId || principal.permissions.has(Perm.EMPLOYEES_MANAGE) || principal.permissions.has(Perm.USERS_MANAGE)) return v;
+    return { ...v, lastLoginAt: null, mustChangePassword: false, locked: false, lockedUntil: null, roles: [] };
   }
 
   /** One user inside the caller's scope; outside it the answer is 404, never 403 (NFR-SEC-11). */
@@ -107,7 +113,7 @@ export class UsersService {
       include: USER_INCLUDE,
     });
     if (!row) throw ApiError.notFound('User');
-    return this.view(row);
+    return this.redact(this.view(row), principal);
   }
 
   /** One user without a scope check, for admin flows that already hold users.manage (role assignment). */
@@ -145,7 +151,13 @@ export class UsersService {
 
     const employmentType = dto.employmentType ?? 'EMPLOYEE';
     this.checkContract(employmentType, dto.contractEndsAt ?? null, dto.joinedAt);
-    if (dto.managerId) await this.assertManager(dto.managerId, null);
+    // FR-AUTH-014: without a manager given, the department head becomes the line manager (when the department has one).
+    let managerId = dto.managerId ?? null;
+    if (!managerId && dto.departmentId) {
+      const dept = await this.prisma.client.department.findUnique({ where: { id: dto.departmentId }, select: { head: { select: { id: true, status: true } } } });
+      if (dept?.head && dept.head.status === 'ACTIVE') managerId = dept.head.id;
+    }
+    if (managerId) await this.assertManager(managerId, null);
 
     const temporary = this.passwords.generateTemporary();
     const hash = await this.passwords.hash(temporary);
@@ -161,7 +173,7 @@ export class UsersService {
           email: dto.email.trim().toLowerCase(),
           passwordHash: hash,
           departmentId: dto.departmentId ?? null,
-          managerId: dto.managerId ?? null,
+          managerId,
           floorLocationId: dto.floorLocationId,
           deskLocationId: dto.deskLocationId ?? null,
           jobTitle: dto.jobTitle ?? null,
@@ -199,6 +211,8 @@ export class UsersService {
       if (extra.length) throw ApiError.forbidden('You may only change your own phone number', { fields: extra });
     }
     if (dto.status === 'INACTIVE') {
+      // FR-ASG-047: an open departure checklist answers 409 DEPARTURE_OPEN before the hint to use the deactivate route.
+      await this.departure.assertDeactivationAllowed(id);
       throw ApiError.businessRule('USE_DEACTIVATE', 'Deactivate a user with POST /users/{id}/deactivate (with a reason)');
     }
     const current = await this.prisma.client.user.findUnique({ where: { id }, include: USER_INCLUDE });

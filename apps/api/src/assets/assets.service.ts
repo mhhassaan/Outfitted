@@ -741,7 +741,9 @@ export class AssetsService {
             h.eventType === 'STATUS_CHANGE'
               ? `Status ${h.fromStatus ?? '-'} to ${h.toStatus}`
               : h.eventType === 'HOLDER_CHANGE'
-                ? `Holder ${h.fromHolder?.name ?? '-'} to ${h.toHolder?.name ?? '-'}`
+                ? h.fromHolder
+                  ? `Holder changed from ${h.fromHolder.name} to ${h.toHolder?.name ?? 'nobody'}`
+                  : `Holder set to ${h.toHolder?.name ?? 'nobody'}`
                 : h.eventType === 'LOCATION_CHANGE'
                   ? `Location ${h.fromLocation?.name ?? '-'} to ${h.toLocation?.name ?? '-'}`
                   : h.eventType === 'CONDITION_CHANGE'

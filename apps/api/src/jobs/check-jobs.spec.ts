@@ -46,7 +46,7 @@ describe('CheckJobs', () => {
     await expect(check.run('warranty-ending', opts)).resolves.toMatchObject({ processed: 1, created: 1 });
     expect(db.asset.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { status: { not: 'DISPOSED' }, warrantyEnd: { gte: at(opts.asOf), lte: at('2027-01-20') } },
+        where: { status: { notIn: ['DISPOSED', 'RETIRED', 'LOST'] }, warrantyEnd: { gte: at(opts.asOf), lte: at('2027-01-20') } },
       }),
     );
     expect(db.user.findMany).toHaveBeenCalledWith(

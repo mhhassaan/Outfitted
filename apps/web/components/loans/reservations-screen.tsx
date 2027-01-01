@@ -70,7 +70,7 @@ function Screen() {
       header: 'Status',
       cell: (r) => (
         <span className="inline-flex flex-wrap items-center gap-1.5">
-          <StatusBadge value={r.status} />
+          <StatusBadge value={r.status} label={r.status === 'WAITING' ? 'Queued for your dates' : undefined} />
           {r.status === 'OFFERED' && r.heldAsset && (
             <Badge tone="info">
               {r.heldAsset.tag} held until <DateText value={r.expiresAt} />
