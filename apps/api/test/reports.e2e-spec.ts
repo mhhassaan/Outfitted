@@ -102,7 +102,7 @@ describe('reports catalogue, preview and downloads', () => {
 
   it('opens every catalogue report for a Super Admin', async () => {
     const catalogue = (await executive.c.get(REPORTS).expect(200)).body.data as ReportDefinition[];
-    expect(new Set(catalogue.map(({ code }) => code)).size).toBe(36);
+    expect(new Set(catalogue.map(({ code }) => code)).size).toBe(37);
     for (const report of catalogue.filter(({ format }) => format !== 'pdf')) {
       const query = report.id === 'year-end-snapshot' ? '&financialYear=2025-26' : '';
       const response = await executive.c.get(`${REPORTS}/${report.id}/rows?pageSize=1${query}`);

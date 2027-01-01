@@ -148,17 +148,17 @@ describe('disposals and write-offs (integration)', () => {
     const lossB = await emp.c.post(`/assets/${b.id}/report-lost`, { reason });
     expect(lossA.status).toBe(201);
     expect(lossB.status).toBe(201);
-    // Reporting alone raises no flag, and neither does the first approval.
+    // Reporting alone raises no flag. The holder has one approved loss from the test above, so each approval here is a repeat loss.
     expect(await owner.notification.count({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } })).toBe(first);
     const approve = async (id: string) => {
       expect((await lead.c.post(`/disposals/${id}/decision`, { decision: 'APPROVE', comment: 'Manager reviewed the loss documentation' })).status).toBe(200);
       expect((await fin.c.post(`/disposals/${id}/decision`, { decision: 'APPROVE', comment: 'Finance reviewed the loss documentation' })).status).toBe(200);
     };
     await approve(lossA.body.id);
-    expect(await owner.notification.count({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } })).toBe(first);
+    expect(await owner.notification.count({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } })).toBe(first + 1);
     await approve(lossB.body.id);
     const rows = await owner.notification.findMany({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } });
-    expect(rows.length).toBe(first + 1);
+    expect(rows.length).toBe(first + 2);
     expect(rows[rows.length - 1].message).toMatch(/has \d+ losses in 12 months/);
   });
 

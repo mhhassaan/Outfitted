@@ -18,9 +18,9 @@ Date: 2027-01-01. Basis: SRS v1.3 and the user stories in PR 40.
 | Story rows checked | 75 |
 | Stories with FAIL | 2 (US-ALL-01, US-AUD-04 for Finance) |
 | Problems found | 77 (21 Major, 42 Minor, 14 Cosmetic) |
-| Problems fixed in this branch | 22 (8 are the same CORS bug) |
-| Unit tests | 399 pass |
-| End-to-end tests | The full run failed in two suites before the fixes. The two suites pass now. The other suites passed in the full run. |
+| Problems fixed in this branch | about 70 of 77 (see the tables) |
+| Unit tests | 401 pass |
+| End-to-end tests | Full run: 601 pass, 1 skipped, 0 fail |
 
 The core chains work. A request goes from the employee to the manager, to the approver, to IT or Store, to the employee. Returns, repair tickets, loans, disposal, purchasing, stock and the leaver checklist work. The audit entries are written. Permission limits give clean errors.
 
@@ -45,30 +45,34 @@ The core chains work. A request goes from the employee to the manager, to the ap
 
 Tests added or changed: a new unit test for the idempotency interceptor; the user deactivate e2e test now checks that HR can deactivate a normal user and cannot deactivate a System Admin.
 
+## Fixed in the second batch
+
+| Area | IDs | Change |
+| --- | --- | --- |
+| Finance and reports | FIN-02, FIN-04, FIN-05, FIN-06, FIN-07, CEO-04, CEO-05, CEO-07 | Finance can look up custody by asset. One write-off filter (DISPOSED, LOST, RETIRED) for the book value report, the dashboard and the month close. Disposal report has a gain and loss column. License spend by department equals the license total. Clearer errors. IT can open R35. The schedule report is now R6a, so R6 is not listed twice. |
+| Approvals and access | MGR-03, MGR-04, MGR-05, EMP-09, EMP-10, EMP-12, CEO-03, CEO-08, CEO-09 | The banner uses the 2-day reminder threshold. The dialog text is correct. The repeat-loss flag fires when the loss is approved. The 403 body no longer lists permission codes. Eight pages check the permission before they call an API. Dashboard cache is 10 seconds. |
+| HR and employees | EMP-02, HR-02, HR-03, HR-04, HR-05, HR-06, HR-07, HR-11, HR-13, EMP-04, EMP-05, EMP-06, EMP-07, EMP-08, EMP-13, EMP-14 | HR loss notice links to the employee page. The seed has 64 vacant-capable desks per floor (full mode). Write-off closes the MISSING line. A JOINER event keeps `joinedAt`. A person cannot start a leaver event for self. Request types have form fields. My items has a Return button. The IT waiting list shows only what IT can fulfil. A DAMAGED receipt alerts IT. |
+| IT | IT-04, IT-05, IT-06, IT-07, IT-08, IT-09 | The loan pool hides assets that need a wipe. The warranty job skips RETIRED assets. IT can read license history. `interest-cohort` removed from the header. |
+| Store and purchasing | STORE-05, STORE-07, STORE-08, STORE-10, STORE-11 | The low-stock notice opens the item filter and refreshes the text. Rejected units need a reason. Three quotes need three vendors. The duplicate vendor error is clean. |
+| System Admin | SYS-02, SYS-03, SYS-04, SYS-05, SYS-06, SYS-07, SYS-08 (part) | The fallback approver must hold `requests.approve`. Unlock is idempotent and reset clears the sign-in throttle. The role dialog shows the number of affected users. A system role cannot be emptied. Switching off the two-person rule needs a second admin. The status page gives the reason for "Unavailable". |
+
+Tests changed for the new behavior: stock, purchases, users, disposals, reports and admin-changes e2e specs, and the seed spec.
+
 ## Open problems
 
-Each problem has steps, cause and fix in the role report. Reports are in `/mnt/project-files/audit/roles/`.
+These stay open. Each has steps and a proposed fix in the role report.
 
-### Major
-
-| ID | Problem | Proposed fix |
-| --- | --- | --- |
-| EMP-02 | The HR loss-review notice links to a page that HR cannot open. | Let HR read a write-off that has a loss review, or link to the employee page. |
-| FIN-02 | The Finance custody lookup gives 403 (needs `audit.read`). | Accept `audit.read.financial` on both custody routes. Update the SRS rows. |
-| HR-05 | The seed has no vacant desk. The joiner desk step cannot run. | Seed extra desks on each floor. |
-
-### Minor and cosmetic (short list)
-
-- Approvals: the banner uses the 4-day threshold, not 2 days (MGR-03). The dialog text is wrong for the lead (MGR-04).
-- Requests: request types have no form fields (EMP-05). My items has no Return button (EMP-06). The IT waiting list shows a return that IT cannot fulfil (EMP-07). A DAMAGED receipt raises no alert (EMP-08). A reservation shows WAITING while pool laptops are free (EMP-14).
-- Finance: the book value total includes disposed and lost assets (FIN-04). The disposal report has no gain or loss (FIN-05). License spend by department differs from the total by PKR 92.40 (FIN-07).
-- HR: the write-off does not close the MISSING line (HR-03). HR cannot try the clear action (HR-04). The contract notice waits for the daily job (HR-06). A JOINER event overwrites `joinedAt` (HR-07). A user can start a leaver event for itself (HR-11). A new user gets no manager (HR-13).
-- IT: the loan pool lists an asset that needs a wipe (IT-04). The warranty alert covers RETIRED assets (IT-05). IT gets 403 on license history (IT-06).
-- Store: the low-stock link does not filter the item (STORE-05). A manual issue has no recipient (STORE-06). Rejected units need no reason (STORE-07). Three quotes can come from one vendor (STORE-08). The Withholding tab shows for Store but the API refuses it (STORE-09).
-- System Admin: the fallback approver is not checked for `requests.approve` (SYS-02). Unlock does not clear the sign-in throttle (SYS-03). One admin can empty a system role or turn off the two-person rule (SYS-05, SYS-06). The status page shows "Unavailable" for backup, disk and migrations (SYS-07).
-- Screens: touch targets under 44 px on a phone (EMP-03). Admin screens open by URL for an employee but show no data (EMP-04). Some pages call an API that returns 403 (EMP-12, MGR-05, CEO-09). The 403 body lists permission codes (EMP-10).
-- Reports: IT cannot open R35 (CEO-04). System Admin sees extra reports and R6 is listed twice (CEO-05). Dashboard cache lags by up to 60 seconds (CEO-03).
-- Other: see the role reports for the cosmetic items.
+| ID | Reason |
+| --- | --- |
+| HR-12 | Needs a new notification type. This needs a migration. |
+| EMP-02 (part) | HR "waiting for me" has no loss-review item. The link works. |
+| EMP-03 (part) | Search inputs and the avatar are still under 44 px. |
+| EMP-13 (part) | One message change would change the API shape. |
+| STORE-06 | A manual issue still accepts no recipient. A required recipient broke the existing API contract and 9 tests. It needs a decision from you. |
+| STORE-09 | The tab is already hidden by permission. No fix needed. |
+| SYS-05 (part), SYS-08 (part) | Deactivating a role that still has holders is a design decision. Two small API inconsistencies stay. |
+| FIN-08 | Four small items are design choices. |
+| SYS-07 (part) | The status page shows the reason, not real disk and migration values. |
 
 ## Not tested
 

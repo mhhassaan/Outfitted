@@ -334,7 +334,7 @@ describe('users (integration)', () => {
       const n = await owner.$queryRaw<{ type: string }[]>`SELECT type::text AS type FROM notifications WHERE user_id = ${t.id}::uuid ORDER BY created_at`;
       expect(n.map((x) => x.type)).toEqual(['ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED']);
       expect(await auditCount('auth.account.unlock')).toBe(1);
-      expect((await sa.post(`/users/${t.id}/unlock`, { reason: 'unlock again for nothing' })).status).toBe(409);
+      expect((await sa.post(`/users/${t.id}/unlock`, { reason: 'unlock again for nothing' })).status).toBe(200); // idempotent (SYS-03)
       expect((await sa.post('/users/3f2b8f0e-0000-4000-8000-000000000000/unlock', { reason: 'unknown user id here' })).status).toBe(404);
     });
   });
