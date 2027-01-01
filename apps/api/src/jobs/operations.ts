@@ -73,6 +73,11 @@ export class Operations {
       this.db.jobRun.count({ where: { status: 'FAILED', startedAt: { gte: new Date(+now - 7 * 86400000), lte: now } } }),
     ]);
     const { migrations, auditChain } = ready.checks;
+    const unavailable: { backup?: string; databaseDisk?: string; migrations?: string } = {};
+    if (!lastBackupAt) unavailable.backup = 'No backup file was found in the configured backup folder.';
+    if (databaseDiskFreeBytes == null) unavailable.databaseDisk = this.config.databaseVolumeDir ? 'The database volume could not be read.' : 'No database volume is configured (DATABASE_VOLUME_DIR).';
+    if (migrations.pending == null)
+      unavailable.migrations = migrations.method === 'probe' ? 'The app role cannot read the migrations table, so only a schema probe ran.' : 'The migration check did not run.';
     const verified = (verification?.after as { ok?: boolean } | null)?.ok ?? null;
     return {
       jobs,
@@ -83,6 +88,7 @@ export class Operations {
       databaseDiskFreeBytes,
       auditChain: { ok: auditChain.ok && verified !== false, headSequence: auditChain.headSequence, verifiedAt: verification?.createdAt ?? null, verified },
       pendingMigrations: migrations.pending?.length ?? null,
+      unavailable,
       version: process.env.APP_VERSION ?? process.env.npm_package_version ?? '0.1.0',
       demoResetEnabled: this.resetEnabled(p),
     };
