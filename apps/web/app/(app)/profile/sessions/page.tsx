@@ -63,7 +63,7 @@ export default function SessionsPage() {
       <PageHeader
         title="My sessions"
         breadcrumbs={[{ label: 'My account', href: '/profile' }, { label: 'My sessions' }]}
-        description="Where you are signed in. Sign out of any you do not recognise, then change your password."
+
         actions={
           <Button disabled={otherCount === 0} onClick={() => setTarget('others')} leftIcon={<LogOut className="size-3.5" aria-hidden />}>
             Sign out of all other sessions

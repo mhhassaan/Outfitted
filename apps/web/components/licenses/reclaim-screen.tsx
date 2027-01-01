@@ -102,7 +102,7 @@ export function ReclaimScreen() {
       <PageHeader
         title="Unused seats"
         breadcrumbs={[{ label: 'Licenses', href: '/licenses' }, { label: 'Unused seats' }]}
-        description={query.data ? `${plural(query.data.total, 'seat')} to review. A notice gives the holder a week to say they still need it; after that IT gets a revoke task.` : undefined}
+        description={query.data ? `${plural(query.data.total, 'seat')} to review.` : undefined}
       />
       <DataTable
         caption="Unused seats"

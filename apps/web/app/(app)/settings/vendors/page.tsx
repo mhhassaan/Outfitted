@@ -49,7 +49,7 @@ export default function VendorsPage() {
     <>
       <PageHeader
         title="Vendors"
-        description="Suppliers and repair shops. Certificates, contracts and proofs are kept on each vendor."
+
         actions={
           manage && (
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => router.push('/settings/vendors/new')}>

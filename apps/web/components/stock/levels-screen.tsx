@@ -66,7 +66,7 @@ function Screen() {
     <>
       <PageHeader
         title="Stock"
-        description="Consumables on hand by store and pantry."
+
         actions={
           <>
             <Can perm="purchases.receive">

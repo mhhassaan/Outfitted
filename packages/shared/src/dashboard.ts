@@ -34,3 +34,18 @@ export interface DashboardResponse {
   asOf: string;
   panels: DashboardPanel[];
 }
+
+/** One chart of the dashboard: counts or amounts per week. `week` is the Monday of the week, as YYYY-MM-DD. */
+export interface TrendSeries {
+  id: string;
+  title: string;
+  unit: 'count' | 'pkr';
+  keys: { key: string; label: string }[];
+  points: { week: string; values: Record<string, number> }[];
+  href?: string;
+}
+
+export interface TrendsResponse {
+  asOf: string;
+  series: TrendSeries[];
+}

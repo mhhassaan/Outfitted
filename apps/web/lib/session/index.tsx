@@ -1,8 +1,10 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { authApi } from '@/lib/api/auth';
+import { startAuthTransition } from '@/lib/auth-transition';
 import type { Me, Scope } from '@/lib/api/types';
 
 export const ME_KEY = ['auth', 'me'] as const;
@@ -35,12 +37,15 @@ export function Can({ perm, scope, children, fallback = null }: { perm: string |
 
 export function useSignOut() {
   const qc = useQueryClient();
+  const router = useRouter();
   return useCallback(async () => {
+    startAuthTransition('out'); // the screen stays up until /login is in place
     try {
       await authApi.logout();
     } finally {
       qc.clear();
-      window.location.assign('/login');
+      router.replace('/login');
+      router.refresh();
     }
-  }, [qc]);
+  }, [qc, router]);
 }

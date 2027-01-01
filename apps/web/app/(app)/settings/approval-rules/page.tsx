@@ -104,7 +104,7 @@ export default function ApprovalRulesPage() {
     <>
       <PageHeader
         title="Approval rules"
-        description="Who approves what. A saved rule applies to requests submitted after a second administrator confirms it."
+
         actions={
           <div className="flex gap-2">
             <Button onClick={() => setSimulating(true)}>Simulate</Button>

@@ -96,7 +96,7 @@ function LeaverForm({ d }: { d: EmployeeDetail }) {
 export default function LeaverPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <FlowShell id={id} title="Start leaver" description="Set the last working day. Everything the person holds becomes a return line.">
+    <FlowShell id={id} title="Start leaver">
       {(d) => <LeaverForm d={d} />}
     </FlowShell>
   );

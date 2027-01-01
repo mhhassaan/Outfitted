@@ -16,7 +16,7 @@ export class FulfilmentsWaitingSource implements WaitingSource {
     if (!ctx.principal.permissions.has(REQUESTS_FULFIL)) return [];
     const rows = await this.prisma.client.request.findMany({
       where: { status: { in: ['APPROVED', 'IN_FULFILMENT'] }, kind: { notIn: ['LOAN', 'FAULT'] } },
-      include: { requester: { select: { name: true } } },
+      include: { requester: { select: { name: true } }, requestLinesByRequest: { select: { fulfilledQuantity: true } } },
       orderBy: [{ decidedAt: 'asc' }, { createdAt: 'asc' }],
       take: SOURCE_LIMIT,
     });
@@ -25,7 +25,7 @@ export class FulfilmentsWaitingSource implements WaitingSource {
         kind: 'fulfilments',
         id: r.id,
         label: `Fulfil request ${r.number}`,
-        detail: [r.requester.name, r.urgent ? 'Urgent' : null, r.status === 'IN_FULFILMENT' ? 'Partly fulfilled' : null].filter(Boolean).join(' - '),
+        detail: [r.requester.name, r.urgent ? 'Urgent' : null, r.requestLinesByRequest.some((l) => Number(l.fulfilledQuantity) > 0) ? 'Partly fulfilled' : null].filter(Boolean).join(' - '),
         href: `/requests/${r.id}`,
         since: r.decidedAt ?? r.submittedAt ?? r.createdAt,
         forceOverdue: r.urgent,

@@ -9,7 +9,7 @@ export interface DemoAccountsResponse {
   accounts: { name: string; email: string; role: string }[];
 }
 
-/** Demo accounts for the login page picker (SRS UI-023, R-31). Exists only when DEMO_MODE is on and NODE_ENV is not production. */
+/** Demo accounts for the quick login panel (SRS UI-023, R-31). Answers in every environment except production. The seed never creates demo users in production, so the list is empty there anyway. */
 @Injectable()
 export class DemoAccountsService {
   constructor(
@@ -18,7 +18,7 @@ export class DemoAccountsService {
   ) {}
 
   get enabled(): boolean {
-    return this.config.demoMode && !this.config.isProduction;
+    return !this.config.isProduction;
   }
 
   async list(): Promise<DemoAccountsResponse> {

@@ -206,10 +206,11 @@ describe('seed (small mode, NODE_ENV=test)', () => {
       (
         await owner.$queryRawUnsafe<{ code: string }[]>(`SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id JOIN users u ON u.id = ur.user_id WHERE u.email = '${email(e)}' ORDER BY 1`)
       ).map((r) => r.code);
-    expect(await roles('ceo')).toEqual(['MANAGER', 'SUPER_ADMIN']);
-    expect(await roles('finance.head')).toEqual(['FINANCE', 'MANAGER']);
-    expect(await roles('admin.head')).toEqual(['ADMIN_STORE', 'MANAGER']);
-    expect(await roles('sysadmin')).toEqual(['SYSTEM_ADMIN']);
+    // Every person also holds EMPLOYEE: the SRS gives requests.create to the other roles "through EMPLOYEE" (5.5).
+    expect(await roles('ceo')).toEqual(['EMPLOYEE', 'MANAGER', 'SUPER_ADMIN']);
+    expect(await roles('finance.head')).toEqual(['EMPLOYEE', 'FINANCE', 'MANAGER']);
+    expect(await roles('admin.head')).toEqual(['ADMIN_STORE', 'EMPLOYEE', 'MANAGER']);
+    expect(await roles('sysadmin')).toEqual(['EMPLOYEE', 'SYSTEM_ADMIN']);
     expect(await roles('employee')).toEqual(['EMPLOYEE']);
     expect(await n("SELECT count(*) AS n FROM users WHERE email LIKE '%@outfitted.demo'")).toBe(30);
     expect(await n('SELECT count(*) AS n FROM users WHERE must_change_password')).toBe(0);
@@ -306,7 +307,7 @@ describe('seed (small mode, NODE_ENV=test)', () => {
       const me = await agent.get('/api/v1/auth/me');
       expect(me.status).toBe(200);
       expect(me.body.user.email).toBe('ceo@outfitted.demo');
-      expect(me.body.roles.map((r: { code: string }) => r.code).sort()).toEqual(['MANAGER', 'SUPER_ADMIN']);
+      expect(me.body.roles.map((r: { code: string }) => r.code).sort()).toEqual(['EMPLOYEE', 'MANAGER', 'SUPER_ADMIN']);
       const ready = await request(app.getHttpServer()).get('/api/v1/health/ready');
       expect(ready.status).toBe(200);
       expect(ready.body.checks.auditChain.ok).toBe(true);

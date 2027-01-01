@@ -2,6 +2,7 @@
 
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
+import { changeTheme } from '@/lib/theme-transition';
 import { useEffect, useState } from 'react';
 import { DropdownMenu, IconButton } from '@/components/ui';
 
@@ -19,9 +20,9 @@ export function ThemeToggle() {
         </IconButton>
       }
       entries={[
-        { key: 'light', label: `Light${mark('light')}`, icon: <Sun />, onSelect: () => setTheme('light') },
-        { key: 'dark', label: `Dark${mark('dark')}`, icon: <Moon />, onSelect: () => setTheme('dark') },
-        { key: 'system', label: `System${mark('system')}`, icon: <Monitor />, onSelect: () => setTheme('system') },
+        { key: 'light', label: `Light${mark('light')}`, icon: <Sun />, onSelect: () => changeTheme(() => setTheme('light')) },
+        { key: 'dark', label: `Dark${mark('dark')}`, icon: <Moon />, onSelect: () => changeTheme(() => setTheme('dark')) },
+        { key: 'system', label: `System${mark('system')}`, icon: <Monitor />, onSelect: () => changeTheme(() => setTheme('system')) },
       ]}
     />
   );

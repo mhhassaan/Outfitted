@@ -26,9 +26,9 @@ export const REQUEST_DETAIL_INCLUDE = {
   requestLinesByRequest: {
     orderBy: { createdAt: 'asc' },
     include: {
-      itemModel: { select: { id: true, name: true, manufacturer: true, isSerialised: true } },
+      itemModel: { select: { id: true, name: true, manufacturer: true, isSerialised: true, categoryId: true, category: { select: { name: true, kind: true } } } },
       softwareLicense: { select: { id: true, name: true } },
-      asset: { select: { id: true, tag: true } },
+      asset: { select: { id: true, tag: true, itemModel: { select: { categoryId: true, category: { select: { name: true } } } } } },
     },
   },
   commentsByRequest: { orderBy: { createdAt: 'asc' }, include: { author: person } },

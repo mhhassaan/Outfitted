@@ -87,6 +87,8 @@ export interface EventSummary {
   effectiveDate: string;
   completedAt: string | null;
   createdAt: string;
+  /** Requests that the event made (the kit request of a joiner, the return request of a leaver). */
+  requests?: { id: string; number: number; kind: string; status: string }[];
 }
 
 export interface EmployeeDetail extends Employee {

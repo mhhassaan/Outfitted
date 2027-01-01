@@ -1,5 +1,6 @@
 'use client';
 
+import { LogoMark } from '@/components/brand/logo';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
@@ -57,12 +58,12 @@ export function NavList({ menu, compact, onNavigate }: { menu: MenuEntry[]; comp
         aria-label={compact ? m.label : undefined}
         className={cn(
           'flex h-8 items-center gap-2.5 rounded-control px-2.5 text-[13px] font-medium text-fg-muted transition-colors duration-100 hover:bg-surface-2 hover:text-fg',
-          'aria-[current=page]:bg-accent-soft aria-[current=page]:text-fg',
+          'aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-fg [&[aria-current=page]_svg]:text-accent',
           compact && 'justify-center px-0',
         )}
       >
         <Icon className="size-4 shrink-0" aria-hidden />
-        <span className={cn('truncate', compact && 'sr-only')}>{m.label}</span>
+        <span className={cn('truncate capitalize', compact && 'sr-only')}>{m.label}</span>
       </Link>
     );
     return compact ? (
@@ -83,7 +84,7 @@ export function NavList({ menu, compact, onNavigate }: { menu: MenuEntry[]; comp
         const expanded = compact || hasActive || open.includes(s.id);
         const panel = `nav-sec-${s.id}`;
         return (
-          <div key={s.id} className={cn(compact ? 'mt-1 border-t border-border pt-1' : 'mt-2')}>
+          <div key={s.id} className={cn(compact ? 'mt-1 border-t border-border pt-1' : 'mt-3.5')}>
             {!compact && (
               <button
                 type="button"
@@ -91,14 +92,15 @@ export function NavList({ menu, compact, onNavigate }: { menu: MenuEntry[]; comp
                 aria-controls={panel}
                 disabled={hasActive}
                 onClick={() => toggle(s.id)}
-                className="press flex h-7 w-full items-center justify-between rounded-control px-2.5 text-[11px] font-medium tracking-wide text-fg-subtle uppercase hover:text-fg disabled:cursor-default disabled:hover:text-fg-subtle"
+                className="press flex h-6 w-full items-center gap-2 rounded-control px-2.5 text-[11px] font-semibold tracking-wider text-fg-subtle uppercase hover:text-fg disabled:cursor-default disabled:hover:text-fg-subtle"
               >
                 <span>{s.label}</span>
-                <ChevronRight className={cn('size-3.5 transition-transform duration-150', expanded && 'rotate-90')} aria-hidden />
+                <span className="h-px flex-1 bg-border" aria-hidden />
+                <ChevronRight className={cn('size-3.5 shrink-0 transition-transform duration-150', expanded && 'rotate-90')} aria-hidden />
               </button>
             )}
             {expanded && (
-              <div id={panel} className="flex flex-col gap-0.5">
+              <div id={panel} className={cn('flex flex-col gap-0.5', !compact && 'mt-0.5')}>
                 {s.entries.map(item)}
               </div>
             )}
@@ -112,7 +114,7 @@ export function NavList({ menu, compact, onNavigate }: { menu: MenuEntry[]; comp
 export function Brand({ compact }: { compact?: boolean }) {
   return (
     <Link href="/dashboard" className="flex h-12 items-center gap-2 px-4 font-semibold tracking-tight" aria-label="Outfitted IMS, dashboard">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-accent text-xs text-accent-fg">O</span>
+      <LogoMark className="size-7 text-accent" />
       <span className={cn(compact && 'sr-only')}>Outfitted</span>
     </Link>
   );

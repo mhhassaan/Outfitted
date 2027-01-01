@@ -126,7 +126,7 @@ function Screen() {
 
   return (
     <>
-      <PageHeader title="Stock movements" description="The ledger. Rows are never edited; a mistake is undone by a reversal." />
+      <PageHeader title="Stock movements" />
       <StockNav />
       <DataTable
         caption="Stock movements"

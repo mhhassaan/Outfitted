@@ -66,7 +66,7 @@ function Screen() {
     <>
       <PageHeader
         title="Report a fault"
-        description="The asset is marked in repair as soon as you send this, so nobody else is given it."
+
         breadcrumbs={[{ label: 'Tickets', href: '/tickets' }, { label: 'Report a fault' }]}
       />
       <MaintenanceNav />

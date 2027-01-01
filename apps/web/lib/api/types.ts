@@ -20,6 +20,8 @@ export interface AuthUser {
   departmentId?: string | null;
   managerId?: string | null;
   jobTitle?: string | null;
+  departmentName?: string | null;
+  floorName?: string | null;
   lastLoginAt?: string | null;
 }
 

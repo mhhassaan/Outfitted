@@ -22,7 +22,7 @@ How to put Outfitted IMS on one office server (SRS 9.6, NFR-DEP). Read the runbo
    | `BACKUP_HOST_DIR` | folder of the backup disk, for example `/mnt/backup/ims` |
    | `SEED_MODE` | `none` (production never gets demo data) |
 
-   Build the web image with `NEXT_PUBLIC_API_URL=https://ims.company.com` so the browser calls the same address.
+   Build the web image with `NEXT_PUBLIC_API_URL=https://ims.company.com/api/v1` so the browser calls the same address.
 3. **Start**: `docker compose up -d --build`. The database container creates the three roles on its first start; `migrate` creates the tables; `api` and `web` then start.
 4. **Load the reference data and create the first administrator** (roles, permissions, settings; no demo data):
    ```bash

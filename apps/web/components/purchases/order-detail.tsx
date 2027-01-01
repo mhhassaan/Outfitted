@@ -89,8 +89,16 @@ export function PurchaseOrderDetail({ id }: { id: string }) {
                 Record receipt
               </LinkButton>
             )}
-            {mayReceive && row.status === 'PARTIALLY_RECEIVED' && <Button onClick={() => setDialog('short')}>Short close</Button>}
-            {mayCancel && <Button onClick={() => setDialog('cancel')}>Cancel order</Button>}
+            {mayReceive && row.status === 'PARTIALLY_RECEIVED' && (
+              <Button variant="caution" onClick={() => setDialog('short')}>
+                Short close
+              </Button>
+            )}
+            {mayCancel && (
+              <Button variant="danger" onClick={() => setDialog('cancel')}>
+                Cancel order
+              </Button>
+            )}
           </>
         }
       />
@@ -265,7 +273,9 @@ function EditOrderForm({ row }: { row: PurchaseOrder }) {
               </fieldset>
             ))}
             <div className="flex justify-end gap-2">
-              <LinkButton href={href}>Cancel</LinkButton>
+              <LinkButton href={href} variant="secondary">
+                Cancel
+              </LinkButton>
               <Button type="submit" variant="primary" loading={form.formState.isSubmitting}>
                 Save order
               </Button>

@@ -9,7 +9,7 @@ import {
   HandCoins,
   Inbox,
   KeyRound,
-  LayoutDashboard,
+  Gauge,
   LifeBuoy,
   Package,
   ScanLine,
@@ -28,7 +28,7 @@ import {
 
 /** Icon per menu key of the API (apps/api/src/auth/menu.ts). Unknown keys fall back to a dot-like icon. */
 export const NAV_ICONS: Record<string, LucideIcon> = {
-  dashboard: LayoutDashboard,
+  dashboard: Gauge,
   waiting: Inbox,
   'my-items': Laptop,
   'my-requests': ClipboardList,

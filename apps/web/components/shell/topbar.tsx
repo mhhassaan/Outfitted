@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut, Menu as MenuIcon, Search, User } from 'lucide-react';
+import { KeyRound, LogOut, Menu as MenuIcon, Search, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { NotificationBell } from '@/components/notifications/notification-bell';
@@ -39,7 +39,7 @@ export function TopBar({ me, onOpenNav, onOpenCommand }: { me: Me; onOpenNav: ()
   }, []);
   const canAssets = can(me, 'assets.read');
   return (
-    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-4 sm:px-6">
       <IconButton label="Open menu" className="sm:hidden" onClick={onOpenNav}>
         <MenuIcon className="size-4" aria-hidden />
       </IconButton>
@@ -89,7 +89,7 @@ export function TopBar({ me, onOpenNav, onOpenCommand }: { me: Me; onOpenNav: ()
           }
           entries={[
             { key: 'profile', label: me.user.name, icon: <User />, href: '/profile' },
-            { key: 'pw', label: 'Change password', href: '/profile/password' },
+            { key: 'pw', label: 'Change password', icon: <KeyRound />, href: '/profile/password' },
             'separator',
             { key: 'out', label: 'Sign out', icon: <LogOut />, onSelect: () => void signOut() },
           ]}

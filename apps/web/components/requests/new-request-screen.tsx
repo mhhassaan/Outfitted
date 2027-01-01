@@ -67,7 +67,16 @@ function LineAdder({ kind, holderId, self, existing, onAdd }: { kind: string; ho
 
   const items = useLookup(
     `req-catalogue-${kind}`,
-    async (q) => toPage(await api.get<unknown>('/item-models/catalogue', { q, page: 1, pageSize: 25, ...(kind === 'CONSUMABLE' ? { 'filter[kind]': 'CONSUMABLE' } : {}) }), catalogueItem),
+    async (q) =>
+      toPage(
+        await api.get<unknown>('/item-models/catalogue', {
+          q,
+          page: 1,
+          pageSize: 25,
+          ...(kind === 'CONSUMABLE' ? { 'filter[kind]': 'CONSUMABLE' } : kind === 'NEW_ITEM' || kind === 'REPLACEMENT' ? { 'filter[kind]': 'ASSET' } : {}),
+        }),
+        catalogueItem,
+      ),
     catalogueOption,
     active === 'item',
   );
@@ -152,6 +161,9 @@ function LineAdder({ kind, holderId, self, existing, onAdd }: { kind: string; ho
           Add to request
         </Button>
       </div>
+      {active === 'item' && (kind === 'NEW_ITEM' || kind === 'REPLACEMENT') && (
+        <p className="text-xs text-fg-subtle">Tagged equipment only. For pens, paper and other consumables, use the Consumable request type.</p>
+      )}
     </div>
   );
 }
@@ -305,11 +317,7 @@ export function NewRequestScreen() {
   return (
     <>
       <UnsavedChangesGuard dirty={dirty} />
-      <PageHeader
-        title="New request"
-        breadcrumbs={[{ label: 'My requests', href: '/my-requests' }, { label: 'New' }]}
-        description="Say what you need and why. Your manager and any other approvers are picked for you."
-      />
+      <PageHeader title="New request" breadcrumbs={[{ label: 'My requests', href: '/my-requests' }, { label: 'New' }]} />
       {types.isError ? (
         <ErrorState error={types.error} onRetry={() => void types.refetch()} />
       ) : (

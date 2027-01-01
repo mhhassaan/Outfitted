@@ -1,6 +1,8 @@
 import { assertFormComplete, cleanFormData } from './request-form';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma, RequestKind, RequestStatus } from '@prisma/client';
+import { AssetLifecycle } from '../assets/asset-lifecycle.service';
+import { canManageCategory } from '../assets/asset-scope';
 import { ApprovalEngine } from '../approvals/approval-engine.service';
 import { ApprovalNotifier } from '../approvals/approval-notifier';
 import { ApprovalQueries } from '../approvals/approval-queries.service';
@@ -17,7 +19,7 @@ import { AuditActor, RequestContext } from '../common/request-context.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { RequestCosts } from './request-costs.service';
-import { FINAL_STATUSES, cancelDecision, lineProblems, requestValue } from './request-rules';
+import { FINAL_STATUSES, SYSTEM_ONLY_REQUEST_TYPES, cancelDecision, lineProblems, requestValue } from './request-rules';
 import { STOCK_ISSUE_PORT, StockIssuePort } from './request-ports';
 import { REQUEST_DETAIL_INCLUDE, REQUEST_LIST_INCLUDE, RequestDetailView, toRequestDetailView, toRequestListView } from './request-view';
 import type { CancelRequestBody, CreateRequestBody, LineCostBody, RequestLineBody, UpdateRequestBody } from './requests.dto';
@@ -45,6 +47,7 @@ export class RequestsService {
     private readonly queries: ApprovalQueries,
     private readonly notifier: ApprovalNotifier,
     private readonly costs: RequestCosts,
+    private readonly life: AssetLifecycle,
     @Inject(STOCK_ISSUE_PORT) private readonly stock: StockIssuePort,
   ) {}
 
@@ -172,7 +175,23 @@ export class RequestsService {
   }
 
   async get(id: string, principal: Principal): Promise<RequestDetailView> {
-    return this.detailOf(await this.readable(id, principal));
+    const row = await this.readable(id, principal);
+    const view = await this.detailOf(row);
+    // Per line: can this person hand the item over? A category can be limited to one role (FR-AST-004). The screen hides the
+    // buttons the API would refuse.
+    const byId = new Map(row.requestLinesByRequest.map((l) => [l.id, l]));
+    const roleNames = new Map((await this.db.role.findMany({ select: { code: true, name: true } })).map((r) => [r.code, r.name]));
+    const lines = await Promise.all(
+      view.lines.map(async (l) => {
+        const src = byId.get(l.id);
+        const model = src?.asset?.itemModel ?? src?.itemModel ?? null;
+        const consumable = !src?.asset && !!src?.itemModel && !src.itemModel.isSerialised && src.itemModel.category.kind === 'CONSUMABLE';
+        if (!model || consumable) return { ...l, canHandle: true, managedBy: null as string | null, managedByName: null as string | null, consumable };
+        const role = await this.life.managingRole(model.categoryId);
+        return { ...l, canHandle: canManageCategory(principal, role), managedBy: role, managedByName: role ? (roleNames.get(role) ?? role) : null, consumable: false };
+      }),
+    );
+    return { ...view, lines };
   }
 
   private async detailOf(row: Awaited<ReturnType<RequestsService['readable']>>): Promise<RequestDetailView> {
@@ -302,6 +321,7 @@ export class RequestsService {
     const type = await this.db.requestType.findFirst({ where: { id: body.requestTypeId, archivedAt: null } });
     if (!type) throw ApiError.validation([{ field: 'requestTypeId', message: 'request type not found' }]);
     if (type.approvalSubject !== 'REQUEST') throw ApiError.validation([{ field: 'requestTypeId', message: 'this type is not a request type' }]);
+    if (SYSTEM_ONLY_REQUEST_TYPES.includes(type.code)) throw ApiError.validation([{ field: 'requestTypeId', message: 'only the system makes a request of this type (start a joiner event instead)' }]);
     await this.assertUrgent(body.urgent, body.urgentReason, type.allowUrgent);
     const who = await this.resolveRequester(body, principal);
     await this.assertTransferTarget(type.kind, who.requesterId, { beneficiaryId: body.beneficiaryId, toLocationId: body.toLocationId });

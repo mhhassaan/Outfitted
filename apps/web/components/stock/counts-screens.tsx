@@ -45,7 +45,7 @@ function Screen() {
     <>
       <PageHeader
         title="Stock counts"
-        description="Monthly counts per location. Differences become adjustments when you submit."
+
         actions={
           <Can perm="stock.count">
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>
@@ -154,7 +154,7 @@ export function StockCountDetailScreen({ id }: { id: string }) {
       <PageHeader
         title={`Count: ${c.stockLocation.name}, ${monthLabel(c.periodMonth)}`}
         breadcrumbs={[{ label: 'Stock', href: '/stock' }, { label: 'Counts', href: '/stock/counts' }, { label: monthLabel(c.periodMonth) }]}
-        description={editable ? 'Enter what you counted on the shelf. Leave a line empty if you did not count it.' : 'This count is closed. Differences went to adjustments.'}
+
         actions={
           editable && (
             <>

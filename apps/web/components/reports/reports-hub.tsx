@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, FileText, Search } from 'lucide-react';
+import { FileText, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, Card, EmptyState, ErrorState, Input, PageHeader, Skeleton } from '@/components/ui';
@@ -25,7 +25,7 @@ export function ReportsHub() {
 
   return (
     <>
-      <PageHeader title="Reports" description="Browse reports by area to view results, save filters, and export data." />
+      <PageHeader title="Reports" />
       {catalogue.isPending ? (
         <div role="status" className="space-y-4">
           <span className="sr-only">Loading reports</span>
@@ -87,7 +87,6 @@ export function ReportsHub() {
                             <h3 className="text-sm font-semibold">{report.title}</h3>
                             {REPORT_DESCRIPTIONS[report.id] && <p className="mt-1 text-[13px] leading-snug text-fg-muted">{REPORT_DESCRIPTIONS[report.id]}</p>}
                           </div>
-                          <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-fg-subtle group-hover:text-fg" aria-hidden />
                         </Link>
                       </li>
                     ))}

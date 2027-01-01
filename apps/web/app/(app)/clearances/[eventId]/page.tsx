@@ -123,20 +123,14 @@ export default function ClearancePage() {
             <Skeleton className="h-6 w-48" />
           )
         }
-        description={
-          e ? (
-            <>
-              Last working day <DateText value={e.effectiveDate} />. The account becomes inactive the day after clearance.
-            </>
-          ) : undefined
-        }
+
         actions={
           e && (
             <>
               <LinkButton href={`/employees/${e.user.id}`}>Open employee</LinkButton>
               {open && (
                 <Can perm="employees.manage">
-                  <Button variant="danger-ghost" onClick={() => setCancelOpen(true)}>
+                  <Button variant="danger" onClick={() => setCancelOpen(true)}>
                     Cancel leaver
                   </Button>
                 </Can>

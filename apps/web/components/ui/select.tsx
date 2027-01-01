@@ -29,7 +29,7 @@ export function Select({ value, onValueChange, options, placeholder = 'Select…
   return (
     <div className={cn('min-w-0', className ?? 'w-full')}>
       <BaseSelect.Root items={items} value={value} onValueChange={(v) => onValueChange(v as string | null)} disabled={disabled}>
-        <BaseSelect.Trigger id={id} aria-invalid={invalid || undefined} className={cn(controlClass, 'press flex h-8 items-center justify-between gap-2 px-2.5 text-left')} {...aria}>
+        <BaseSelect.Trigger id={id} aria-invalid={invalid || undefined} className={cn(controlClass, 'press flex h-8 items-center justify-between gap-2 px-2.5 text-left whitespace-nowrap')} {...aria}>
           <BaseSelect.Value placeholder={placeholder}>
             {(v: string | null) => (v ? (options.find((o) => o.value === v)?.label ?? v) : <span className="text-fg-subtle">{placeholder}</span>)}
           </BaseSelect.Value>

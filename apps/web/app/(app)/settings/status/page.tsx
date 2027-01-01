@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CircleAlert, CloudDownload, Database, HardDrive, RefreshCw, ShieldCheck, Workflow, type LucideIcon } from 'lucide-react';
+import { CircleAlert, CloudDownload, Database, HardDrive, RefreshCw, ShieldCheck, Workflow, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ScheduledJobs } from '@/components/operations/scheduled-jobs';
@@ -50,12 +50,12 @@ export default function SystemStatusPage() {
       <PageHeader
         title="System status"
         breadcrumbs={[{ label: 'Settings', href: '/settings' }, { label: 'System status' }]}
-        description="Backup freshness, storage, audit integrity and the scheduler."
+
         actions={
           <>
             {canRun && (
               <Link className={buttonVariants()} href="/settings/jobs">
-                Jobs console <ArrowRight className="size-3.5" aria-hidden />
+                Jobs console
               </Link>
             )}
             {allowed && (
@@ -111,7 +111,7 @@ export default function SystemStatusPage() {
             <HealthCard icon={CircleAlert} title="Failed job runs · Last 7 days" value={formatNumber(data.failedJobs7d)}>
               {canRun ? (
                 <Link href={{ pathname: '/settings/jobs', query: { tab: 'history', 'filter[status]': 'FAILED' } }} className="inline-flex items-center gap-1 text-accent hover:underline">
-                  View failed runs <ArrowRight className="size-3" aria-hidden />
+                  View failed runs
                 </Link>
               ) : data.failedJobs7d === 0 ? (
                 'No failed runs recorded'

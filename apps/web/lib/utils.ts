@@ -19,6 +19,10 @@ export function safeReturnTo(raw: string | null | undefined, fallback = '/dashbo
 
 /** Sentence case for enum values: IN_REPAIR -> "In repair". */
 export function sentenceCase(value: string): string {
-  const s = value.replace(/[_-]+/g, ' ').trim().toLowerCase();
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  // Words in capitals (PKR, SLA, NTN) stay as they are; the rest is lower case with a capital first letter.
+  const words = value.replace(/[_-]+/g, ' ').trim().split(/\s+/);
+  const out = words.map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase()));
+  const first = out[0] ?? '';
+  out[0] = /^[A-Z]{2,}$/.test(first) ? first : first.charAt(0).toUpperCase() + first.slice(1);
+  return out.join(' ');
 }

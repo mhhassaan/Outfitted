@@ -29,7 +29,7 @@ export function StockLocationsScreen() {
     <>
       <PageHeader
         title="Stock locations"
-        description="Stores and floor pantries that hold consumables. Each one sits at a floor or room."
+
         actions={
           <Can perm="settings.manage">
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>

@@ -1,0 +1,11 @@
+# Operations
+
+These notes are for the person who runs the system. For start order, backups and restore drills, see the [runbook](runbook.md). For deployment, see the [deployment guide](deployment-guide.md).
+
+Before you start the API, apply migrations with `npm run db:migrate`. Then run `npm run db:generate`.
+
+- **Scheduler.** The HTTP server starts the [job catalogue](../../apps/api/src/jobs/catalogue.ts) by default. The time zone is Asia/Karachi. To stop the timers, set `SCHEDULER_ENABLED=false`. Do this when you prepare a database or run an instance for manual use only. The CLI seed and the test contexts do not start timers.
+- **Jobs screen.** With the `jobs.run` permission, open [Settings → Jobs](../screenshots/phase-6b/jobs.png). It shows the last result, the next run and the history. In the API, use `GET /jobs`, `GET /jobs/runs` and `POST /jobs/{name}/run` with `{}`. Read the recorded result before you try again. The system can skip concurrent attempts. Financial closes also need `reports.finance`.
+- **Status screen.** With the `settings.read` permission, open [Settings → Status](../screenshots/phase-6b/status.png) or call `GET /api/v1/admin/status`. The backup check alerts the admins when `BACKUP_DIR` (default `/backups`) has no dump, or when the newest dump is more than 26 hours old. Schedule external backups and test restores separately. Set `DATABASE_VOLUME_DIR` only if the API can see a directory on the database file system. If a reading is not available, the screen shows a dash.
+- **Retention.** Before you enable retention, set `DATABASE_RETENTION_URL` for `ims_retention`. Keep `AUDIT_ANCHOR_PATH` and `AUDIT_ARCHIVE_DIR` outside the database volume. Review the retention settings before the first start.
+- **Demo reset (disposable demo only).** A System Admin with `jobs.run` can reset the seed in Settings. These conditions must be true: `NODE_ENV=demo`, `DEMO_MODE=true`, `ENABLE_DB_RESET=true`, and `SEED_MODE` is `small` or `full`. Make sure the owner URL and the application URL point to the same disposable database. Type `RESET DEMO` to confirm. The optional re-date control moves the seed scenarios to today. The reset deletes all data and sessions, seeds again and verifies the audit chain. Sign in again after the reset.
