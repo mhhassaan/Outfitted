@@ -146,6 +146,8 @@ export interface PurchaseOrder extends RecordRef {
   closedShortReason: string | null;
   closedShortValue: string | null;
   outstandingGross?: string;
+  /** Posted receipts added up: the actual invoice figures, null before a receipt. The totals above are what was expected when the order was raised. */
+  invoiced: { receiptCount: number; net: string; salesTax: string; gross: string; withholdingTaxAmount: string; netPayable: string } | null;
   shortClosePending: boolean;
   shortCloseApprovals: PurchaseApproval[];
   lines: OrderLine[];

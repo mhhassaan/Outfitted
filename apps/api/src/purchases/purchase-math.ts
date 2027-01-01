@@ -73,3 +73,24 @@ export function purchaseSearch(query: string, prefix: 'PR' | 'PO'): number | und
   const numeric = Number(value);
   return /^\d+$/.test(value) && numeric <= 2_147_483_647 ? numeric : undefined;
 }
+
+interface InvoicedReceipt {
+  status: string;
+  invoiceSubtotal: Prisma.Decimal | null;
+  invoiceTaxAmount: Prisma.Decimal | null;
+  withholdingTaxAmount: Prisma.Decimal;
+  netPayable: Prisma.Decimal;
+}
+
+/**
+ * What the posted goods receipts invoiced against an order: net, sales tax, withholding tax and the net payable to the vendor.
+ * The order header keeps the amounts expected when it was raised; these are the actual invoice figures. Null before any posted receipt.
+ */
+export function invoicedTotals(receipts: InvoicedReceipt[]) {
+  const posted = receipts.filter((receipt) => receipt.status === 'POSTED');
+  if (!posted.length) return null;
+  const sum = (pick: (receipt: InvoicedReceipt) => Prisma.Decimal | null) => posted.reduce((total, receipt) => total.add(pick(receipt) ?? ZERO), ZERO);
+  const net = sum((r) => r.invoiceSubtotal);
+  const salesTax = sum((r) => r.invoiceTaxAmount);
+  return { receiptCount: posted.length, net, salesTax, gross: net.add(salesTax), withholdingTaxAmount: sum((r) => r.withholdingTaxAmount), netPayable: sum((r) => r.netPayable) };
+}
