@@ -358,7 +358,8 @@ export class UsersService {
       const db = this.prisma.client;
       const current = await db.user.findUnique({ where: { id }, include: USER_INCLUDE });
       if (!current) throw ApiError.notFound('User');
-      if (!current.lockedUntil || current.lockedUntil <= now) throw ApiError.conflict('The account is not locked');
+      // Idempotent: a user who is only throttled (not locked) is let through too, so the answer is 200 either way.
+      if (!current.lockedUntil || current.lockedUntil <= now) return current;
       const updated = await db.user.update({
         where: { id },
         data: { failedLoginCount: 0, lockedUntil: null, lockedAt: null, unlockedAt: now, unlockedById: principal.userId },
@@ -428,6 +429,10 @@ export class UsersService {
       return sessions;
     });
     this.afterSessionsRevoked(id, revoked);
+    // A new password starts clean: the sign-in throttle of the email (every IP) and of the account is cleared.
+    const email = await this.prisma.client.user.findUnique({ where: { id }, select: { email: true } });
+    this.throttle.clearAccount(id);
+    if (email) this.throttle.clearEmail(email.email.toLowerCase());
     return { status: 'DONE', ...(this.mailer.delivers ? {} : { temporaryPassword: temporary }) };
   }
 
