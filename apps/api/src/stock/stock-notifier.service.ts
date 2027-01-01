@@ -64,6 +64,11 @@ export class StockNotifier {
     const users = await this.recipients(level.stockLocationId);
     const key = lowStockDedupeKey(level.itemModelId, level.stockLocationId, dayKey(now));
     const message = `${level.itemModel.name} at ${level.stockLocation.name} is low: ${level.quantity.toString()} left (reorder at ${point?.toString()}). Raise a purchase request.`;
+    const link = `/stock?filter[belowReorder]=true&filter[stockLocationId]=${level.stockLocationId}`;
+    // A second crossing on the same day hits the dedupe key: refresh the text of that notice so it shows the current level.
+    if (users.length) {
+      await this.db.notification.updateMany({ where: { userId: { in: users }, dedupeKey: key }, data: { message: message.slice(0, 500), link } });
+    }
     const res = users.length
       ? await this.db.notification.createMany({
           data: users.map((userId) => ({
@@ -71,7 +76,7 @@ export class StockNotifier {
             type: 'LOW_STOCK' as const,
             title: 'Low stock',
             message: message.slice(0, 500),
-            link: `/stock?itemModelId=${level.itemModelId}&stockLocationId=${level.stockLocationId}`,
+            link,
             entityType: 'stock_level',
             entityId: level.id,
             dedupeKey: key,

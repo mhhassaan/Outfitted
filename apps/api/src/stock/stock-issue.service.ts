@@ -114,6 +114,10 @@ export class StockIssueService implements StockIssuePort {
           recipientName = req.requester.name;
         }
       }
+      // FR-STK-007: a manual issue is traceable to a person.
+      if (!recipientUserId && !recipientName) {
+        throw ApiError.validation([{ field: 'recipientName', message: 'A recipient is needed: give recipientUserId or recipientName' }]);
+      }
       const m = await this.ledger.move({
         itemModelId: item.id,
         stockLocationId: loc.id,
