@@ -52,7 +52,11 @@ export class IssueBody {
   @ApiProperty(QTY_DOC) @Transform(asString) @IsString() @Matches(QTY) quantity!: string;
   @ApiPropertyOptional({ description: 'The person who receives the items.' }) @IsOptional() @IsUUID() recipientUserId?: string;
   @ApiPropertyOptional({ description: 'Recipient without an account, for example a department or a visitor.' }) @IsOptional() @IsString() @Length(1, 100) recipientName?: string;
-  @ApiPropertyOptional() @IsOptional() @IsUUID() requestId?: string;
+  @ApiPropertyOptional({ description: 'A floor pantry that receives the items, for stock used on a floor. Recorded as the recipient by its name.' })
+  @IsOptional()
+  @IsUUID()
+  recipientStockLocationId?: string;
+  @ApiPropertyOptional({ description: 'Needed when none of the three recipient fields is given.' }) @IsOptional() @IsUUID() requestId?: string;
   @ApiPropertyOptional({ maxLength: 120 }) @IsOptional() @IsString() @MaxLength(120) reference?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) note?: string;
 }

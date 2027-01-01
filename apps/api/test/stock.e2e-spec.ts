@@ -184,7 +184,7 @@ describe('consumable stock (integration, SRS 3.8)', () => {
       expect(ok.body.balanceAfter).toBe('1');
       expect(ok.body.recipient.id).toBe(emp.user.id);
       const before = await auditCount('stock.issue.denied');
-      const bad = await store.c.post('/stock/issue', { stockLocationId: sl.store, itemModelId: item.paper, quantity: '5' });
+      const bad = await store.c.post('/stock/issue', { stockLocationId: sl.store, itemModelId: item.paper, quantity: '5', recipientName: 'Front desk' });
       expect(bad.status).toBe(409);
       expect(bad.body.code).toBe('INSUFFICIENT_STOCK');
       expect(await level(item.paper, sl.store)).toBe('1');
@@ -193,9 +193,23 @@ describe('consumable stock (integration, SRS 3.8)', () => {
       expect(await n(`SELECT COUNT(*)::bigint AS n FROM stock_movements WHERE item_model_id='${item.paper}' AND type='ISSUE'`)).toBe(1);
     });
 
+    it('a manual issue needs a recipient: a person, a name or a floor pantry (FR-STK-007)', async () => {
+      await receive(store.c, sl.store, item.paper, '1', '1000');
+      const none = await store.c.post('/stock/issue', { stockLocationId: sl.store, itemModelId: item.paper, quantity: '1' });
+      expect(none.status).toBe(400);
+      expect(none.body.details.fields[0].field).toBe('recipientUserId');
+      const notPantry = await store.c.post('/stock/issue', { stockLocationId: sl.store, itemModelId: item.paper, quantity: '1', recipientStockLocationId: sl.store });
+      expect(notPantry.status).toBe(400);
+      expect(notPantry.body.details.fields[0].field).toBe('recipientStockLocationId');
+      const floor = await store.c.post('/stock/issue', { stockLocationId: sl.store, itemModelId: item.paper, quantity: '1', recipientStockLocationId: sl.p1 });
+      expect(floor.status).toBe(201);
+      const name = await owner.stockLocation.findUniqueOrThrow({ where: { id: sl.p1 } });
+      expect(floor.body.recipient.name).toBe(name.name);
+    });
+
     it('lets exactly one of two parallel issues of the last unit through', async () => {
       await receive(store.c, sl.p1, item.pens, '1', '500');
-      const body = { stockLocationId: sl.p1, itemModelId: item.pens, quantity: '1' };
+      const body = { stockLocationId: sl.p1, itemModelId: item.pens, quantity: '1', recipientName: 'Front desk' };
       const [a, b] = await Promise.all([store.c.post('/stock/issue', body), store2.c.post('/stock/issue', body)]);
       expect([a.status, b.status].sort()).toEqual([201, 409]);
       expect([a.body.code, b.body.code]).toContain('INSUFFICIENT_STOCK');
@@ -439,7 +453,7 @@ describe('consumable stock (integration, SRS 3.8)', () => {
       expect(self.body.code).toBe('SELF_APPROVAL');
       expect((await store.c.post(`/stock/adjustments/${adj.id}/decision`, { decision: 'REJECT', comment: 'short' })).status).toBe(400);
       // stock falls so the adjustment no longer fits: 31 - 20 is fine today, so drain first
-      const drain = await store.c.post('/stock/issue', { stockLocationId: sl.store, itemModelId: item.pens, quantity: '15' });
+      const drain = await store.c.post('/stock/issue', { stockLocationId: sl.store, itemModelId: item.pens, quantity: '15', recipientName: 'Front desk' });
       expect(drain.status).toBe(201);
       const refused = await fin.c.post(`/stock/adjustments/${adj.id}/decision`, { decision: 'APPROVE' });
       expect(refused.status).toBe(409);
@@ -567,7 +581,7 @@ describe('consumable stock (integration, SRS 3.8)', () => {
       const r1 = await store.c.post(`/stock/movements/${adj[0].id}/reverse`, { reasonCode: 'ISSUE_ERROR', note: 'Reverse an adjustment' });
       expect(r1.body.code).toBe('REVERSAL_NOT_ALLOWED');
       const rec = await receive(store.c, sl.p1, item.sugar, '3', '170');
-      await store.c.post('/stock/issue', { stockLocationId: sl.p1, itemModelId: item.sugar, quantity: '2' });
+      await store.c.post('/stock/issue', { stockLocationId: sl.p1, itemModelId: item.sugar, quantity: '2', recipientName: 'Front desk' });
       const r2 = await store.c.post(`/stock/movements/${rec[0].id}/reverse`, { reasonCode: 'RECEIPT_ERROR', note: 'Stock was already used' });
       expect(r2.status).toBe(409);
       expect(r2.body.code).toBe('INSUFFICIENT_STOCK');
@@ -652,7 +666,7 @@ describe('consumable stock (integration, SRS 3.8)', () => {
     });
 
     it('freezes the expected quantity and lists movements made during the count', async () => {
-      await store.c.post('/stock/issue', { stockLocationId: sl.p2, itemModelId: item.pens, quantity: '1' });
+      await store.c.post('/stock/issue', { stockLocationId: sl.p2, itemModelId: item.pens, quantity: '1', recipientName: 'Front desk' });
       const d = (await store.c.get(`/stock/counts/${countId}`)).body;
       const pens = d.lines.find((l: Json) => l.itemModel.id === item.pens);
       expect(pens.movedDuringCount.movements).toBe(1);
@@ -726,13 +740,13 @@ describe('consumable stock (integration, SRS 3.8)', () => {
         n(`SELECT COUNT(*)::bigint AS n FROM notifications WHERE type='LOW_STOCK' AND entity_id=(SELECT id FROM stock_levels WHERE item_model_id='${item.cups}' AND stock_location_id='${sl.p1}')`);
       await receive(store.c, sl.p1, item.cups, '14', '100');
       expect(await lowCount()).toBe(0);
-      expect((await store.c.post('/stock/issue', { stockLocationId: sl.p1, itemModelId: item.cups, quantity: '3' })).status).toBe(201); // 11, above the point of 10
+      expect((await store.c.post('/stock/issue', { stockLocationId: sl.p1, itemModelId: item.cups, quantity: '3', recipientName: 'Front desk' })).status).toBe(201); // 11, above the point of 10
       expect(await lowCount()).toBe(0);
-      expect((await store.c.post('/stock/issue', { stockLocationId: sl.p1, itemModelId: item.cups, quantity: '1' })).status).toBe(201); // 10, at the point
+      expect((await store.c.post('/stock/issue', { stockLocationId: sl.p1, itemModelId: item.cups, quantity: '1', recipientName: 'Front desk' })).status).toBe(201); // 10, at the point
       const holders = await n(`SELECT COUNT(DISTINCT u.id)::bigint AS n FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE r.code='ADMIN_STORE'`);
       expect(await lowCount()).toBe(holders);
       // same day again: no new alert
-      expect((await store.c.post('/stock/issue', { stockLocationId: sl.p1, itemModelId: item.cups, quantity: '1' })).status).toBe(201);
+      expect((await store.c.post('/stock/issue', { stockLocationId: sl.p1, itemModelId: item.cups, quantity: '1', recipientName: 'Front desk' })).status).toBe(201);
       expect(await lowCount()).toBe(holders);
       const lvl = await q<Json>(`SELECT low_stock_notified_at FROM stock_levels WHERE item_model_id='${item.cups}' AND stock_location_id='${sl.p1}'`);
       expect(lvl[0].low_stock_notified_at).not.toBeNull();

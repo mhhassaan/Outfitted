@@ -93,7 +93,13 @@ export class StockIssueService implements StockIssuePort {
       const loc = await this.ledger.activeLocation(body.stockLocationId);
       this.ledger.assertQuantity(item, body.quantity);
       if (loc.kind !== 'STORE' && loc.kind !== 'PANTRY') throw ApiError.validation([{ field: 'stockLocationId', message: 'not a stock location' }]);
-      let recipientName = body.recipientName ?? null;
+      let recipientName = body.recipientName?.trim() || null;
+      if (body.recipientStockLocationId) {
+        // A floor has no account: its pantry (a stock location) is the recipient and its name is what the audit row shows.
+        const floor = await this.db.stockLocation.findUnique({ where: { id: body.recipientStockLocationId }, select: { name: true, kind: true, archivedAt: true } });
+        if (!floor || floor.archivedAt || floor.kind !== 'PANTRY') throw ApiError.validation([{ field: 'recipientStockLocationId', message: 'choose an active floor pantry' }]);
+        if (!recipientName) recipientName = floor.name;
+      }
       if (body.recipientUserId) {
         const u = await this.db.user.findUnique({ where: { id: body.recipientUserId }, select: { name: true } });
         if (!u) throw ApiError.validation([{ field: 'recipientUserId', message: 'user not found' }]);
@@ -109,10 +115,13 @@ export class StockIssueService implements StockIssuePort {
         if (!req) throw ApiError.validation([{ field: 'requestId', message: 'request not found' }]);
         if (req.status !== 'APPROVED' && req.status !== 'IN_FULFILMENT') throw ApiError.validation([{ field: 'requestId', message: 'request is not approved or in fulfilment' }]);
         if (!req.requestLinesByRequest.length) throw ApiError.validation([{ field: 'requestId', message: 'request has no line for this item' }]);
-        if (!recipientUserId && !body.recipientName) {
+        if (!recipientUserId && !recipientName) {
           recipientUserId = req.requesterId;
           recipientName = req.requester.name;
         }
+      }
+      if (!recipientUserId && !recipientName) {
+        throw ApiError.validation([{ field: 'recipientUserId', message: 'choose who receives the stock: a person, a floor or a name' }]);
       }
       const m = await this.ledger.move({
         itemModelId: item.id,
@@ -137,6 +146,8 @@ export class StockIssueService implements StockIssuePort {
           quantity: body.quantity,
           balanceAfter: m.balanceAfter.toString(),
           recipient: recipientName,
+          recipientUserId,
+          recipientStockLocationId: body.recipientStockLocationId ?? null,
           requestId: body.requestId ?? null,
           reference: body.reference ?? null,
         },

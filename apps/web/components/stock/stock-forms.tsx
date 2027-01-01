@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { useFieldArray, useFormContext, type FieldValues } from 'react-hook-form';
+import { useFieldArray, useFormContext, useWatch, type FieldValues } from 'react-hook-form';
 import { z } from 'zod';
 import { UserField } from '@/components/assets/pickers';
 import { Form, SelectField, TextField, TextareaField } from '@/components/forms/form';
@@ -128,32 +128,57 @@ export function ReceiveScreen() {
 
 // ---- issue --------------------------------------------------------------------------------------------------------
 
-const issueSchema = z.object({
-  stockLocationId: requiredId('Choose where to issue from'),
-  itemModelId: requiredId('Choose an item'),
-  quantity: qty,
-  recipientUserId: z.string().optional(),
-  reference: z.string().trim().min(1, 'Enter a reference, for example a request number').max(200),
-});
+const issueSchema = z
+  .object({
+    stockLocationId: requiredId('Choose where to issue from'),
+    itemModelId: requiredId('Choose an item'),
+    quantity: qty,
+    recipientKind: z.enum(['PERSON', 'FLOOR']),
+    recipientUserId: z.string().optional(),
+    recipientStockLocationId: z.string().optional(),
+    reference: z.string().trim().min(1, 'Enter a reference, for example a request number').max(200),
+  })
+  .superRefine((v, ctx) => {
+    if (v.recipientKind === 'PERSON' && !v.recipientUserId) ctx.addIssue({ code: 'custom', path: ['recipientUserId'], message: 'Choose who receives the stock' });
+    if (v.recipientKind === 'FLOOR' && !v.recipientStockLocationId) ctx.addIssue({ code: 'custom', path: ['recipientStockLocationId'], message: 'Choose the floor pantry' });
+  });
+
+const RECIPIENT_KINDS = [
+  { value: 'PERSON', label: 'A person' },
+  { value: 'FLOOR', label: 'A floor pantry' },
+];
 
 export function IssueScreen() {
   const done = useDone();
   const stores = useStockLocations();
-  const form = useApiForm(issueSchema, { defaultValues: { stockLocationId: '', itemModelId: '', quantity: 1, recipientUserId: '', reference: '' } });
+  const pantries = useStockLocations('PANTRY');
+  const form = useApiForm(issueSchema, {
+    defaultValues: { stockLocationId: '', itemModelId: '', quantity: 1, recipientKind: 'PERSON', recipientUserId: '', recipientStockLocationId: '', reference: '' },
+  });
+  const kind = useWatch({ control: form.control, name: 'recipientKind' });
   return (
     <Shell title="Issue stock">
       <Form
         form={form}
         className="flex flex-col gap-3"
         onSubmit={async (v) => {
-          await stockApi.issue({ ...v, recipientUserId: v.recipientUserId || undefined } as never);
+          const { recipientKind, recipientUserId, recipientStockLocationId, ...rest } = v;
+          await stockApi.issue({
+            ...rest,
+            ...(recipientKind === 'PERSON' ? { recipientUserId: recipientUserId || undefined } : { recipientStockLocationId: recipientStockLocationId || undefined }),
+          } as never);
           await done('Stock issued');
         }}
       >
         <SelectField name="stockLocationId" label="Issue from" required placeholder="Choose a store" options={stores.options} />
         <ConsumableField name="itemModelId" label="Item" required />
         <TextField name="quantity" label="Quantity" type="number" inputMode="numeric" required className="max-w-32" />
-        <UserField name="recipientUserId" label="Recipient" hint="Optional." />
+        <SelectField name="recipientKind" label="Issue to" required options={RECIPIENT_KINDS} />
+        {kind === 'FLOOR' ? (
+          <SelectField name="recipientStockLocationId" label="Floor pantry" required placeholder="Choose a pantry" options={pantries.options} />
+        ) : (
+          <UserField name="recipientUserId" label="Person" required />
+        )}
         <TextField name="reference" label="Reference" required maxLength={200} />
         <div className="flex justify-end">
           <Button type="submit" variant="primary" loading={form.formState.isSubmitting}>
