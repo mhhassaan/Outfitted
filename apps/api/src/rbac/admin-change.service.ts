@@ -133,7 +133,7 @@ export class TwoPersonAdminChangeService extends PendingAdminChangeService {
             'Admin change waiting for confirmation',
             'An admin change needs a second person to confirm it within 48 hours.',
             row.id,
-            '/admin/changes',
+            '/settings/admin-changes',
           );
         }
         return this.proposed(row, 'PENDING', false);

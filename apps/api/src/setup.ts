@@ -26,12 +26,13 @@ export function setupApp(app: INestApplication): void {
   app.use(helmet({ referrerPolicy: { policy: 'same-origin' }, frameguard: { action: 'deny' } }));
   app.use(cookieParser(config.cookie.secret));
   app.use(`/${API_PREFIX}/auth`, noStore); // sign-in, session and profile responses are never cached by browsers or proxies
-  if (config.rateLimitPerMinute > 0) app.use(`/${API_PREFIX}`, rateLimit(config.rateLimitPerMinute));
   app.enableCors({
     origin: (origin: string | undefined, cb: (err: Error | null, allow?: boolean) => void) => cb(null, !origin || config.allowedOrigins.includes(origin.replace(/\/+$/, ''))),
     credentials: true,
     exposedHeaders: ['x-request-id', 'Retry-After'],
   });
+  // CORS first, so that a 429 answer also carries the CORS headers and the browser can read it.
+  if (config.rateLimitPerMinute > 0) app.use(`/${API_PREFIX}`, rateLimit(config.rateLimitPerMinute));
   app.useGlobalPipes(createValidationPipe());
   setupDocs(app, config);
 }

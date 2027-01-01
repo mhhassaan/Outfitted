@@ -284,7 +284,8 @@ export class ApprovalEngine {
       const ent = await this.entitlement(stepRows, principal, now);
       if (!ent) throw denied(ApiError.forbidden('You are not the approver of this step', { approvalId }));
       const required = handler.approveCodeFor ? handler.approveCodeFor(row.approverType) : handler.approveCode;
-      if (ent.mode !== 'EXECUTIVE' && required && !principal.permissions.has(required)) {
+      // A delegate acts in place of the delegator, who holds the code (FR-REQ-047), so only a direct approver needs it.
+      if (ent.mode !== 'EXECUTIVE' && ent.mode !== 'DELEGATE' && required && !principal.permissions.has(required)) {
         throw denied(ApiError.forbidden('Missing permission', { required: [required] }));
       }
       if (row.subjectType === 'WRITE_OFF' && decision === 'APPROVE') {
@@ -292,6 +293,11 @@ export class ApprovalEngine {
         if (!comment || comment.length < min) throw ApiError.validation([{ field: 'comment', message: `A write-off needs a reason of at least ${min} characters` }]);
       }
       const executive = ent.mode === 'EXECUTIVE';
+      // FR-NTF-019: once the step is decided, its "Approval needed" notices are resolved for every approver and delegate.
+      await this.db.notification.updateMany({
+        where: { type: 'APPROVAL_NEEDED', entityType: 'approval', entityId: { in: stepRows.map((r) => r.id) }, readAt: null },
+        data: { readAt: now },
+      });
 
       const status: ApprovalStatus = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
       const updated = await this.db.$queryRaw<{ id: string }[]>`

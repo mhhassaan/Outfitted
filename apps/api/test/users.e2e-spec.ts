@@ -268,7 +268,9 @@ describe('users (integration)', () => {
       const c = await loginAs(app, t, '10.45.0.1');
       expect((await c.get('/users')).status).toBe(200);
       expect((await sa.post(`/users/${t.id}/deactivate`, { reason: 'x' })).status).toBe(400);
-      expect((await hrc.post(`/users/${t.id}/deactivate`, { reason: 'left the company' })).status).toBe(403);
+      // HR holds employees.manage and may deactivate people (FR-AUTH-014), but not a system administrator account.
+      const sysAdminId = (await owner.userRole.findFirstOrThrow({ where: { roleId: roles.SYSTEM_ADMIN } })).userId;
+      expect((await hrc.post(`/users/${sysAdminId}/deactivate`, { reason: 'left the company' })).status).toBe(403);
       const res = await sa.post(`/users/${t.id}/deactivate`, { reason: 'left the company' });
       expect(res.status).toBe(200);
       expect(res.body.status).toBe('INACTIVE');

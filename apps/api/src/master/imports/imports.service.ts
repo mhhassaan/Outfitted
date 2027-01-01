@@ -301,7 +301,7 @@ export class ImportsService {
           title: rejected ? 'Import failed' : 'Import finished',
           message: `Import ${entity}: ${created} created, ${updated} updated, ${rejected} rejected.`.slice(0, 500),
           dedupeKey: `IMPORT_FINISHED:${batchId}`,
-          link: '/settings/imports',
+          link: '/imports',
           entityType: 'import_batch',
           entityId: batchId,
         },

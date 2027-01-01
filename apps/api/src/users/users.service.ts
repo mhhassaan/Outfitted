@@ -203,6 +203,7 @@ export class UsersService {
     }
     const current = await this.prisma.client.user.findUnique({ where: { id }, include: USER_INCLUDE });
     if (!current) throw ApiError.notFound('User');
+    if (id !== principal.userId) this.assertMayTouchPrivileged(current, principal);
 
     // Role set (FR-AUTH-026): same rules as create, plus a reason.
     let roleChange: { add: { id: string; code: string }[]; remove: { id: string; code: string }[] } | null = null;
@@ -314,12 +315,21 @@ export class UsersService {
 
   // ---- deactivate --------------------------------------------------------------------------------------------------
 
-  async deactivate(id: string, reason: string): Promise<UserResponse> {
+  /** Only a holder of users.manage may change or deactivate a SYSTEM_ADMIN or SUPER_ADMIN account (HR has only employees.manage). */
+  private assertMayTouchPrivileged(target: UserWithRoles, principal: Principal): void {
+    if (principal.permissions.has(Perm.USERS_MANAGE)) return;
+    if (target.userRolesByUser.some((ur) => ur.role.code === 'SYSTEM_ADMIN' || ur.role.code === 'SUPER_ADMIN')) {
+      throw ApiError.forbidden('Only a system administrator can change this account', { required: [Perm.USERS_MANAGE] });
+    }
+  }
+
+  async deactivate(id: string, reason: string, principal: Principal): Promise<UserResponse> {
     const { row, revoked } = await this.prisma.runInTx(async () => {
       const db = this.prisma.client;
       const current = await db.user.findUnique({ where: { id }, include: USER_INCLUDE });
       if (!current) throw ApiError.notFound('User');
       if (current.status === 'INACTIVE') throw ApiError.conflict('User is already inactive');
+      this.assertMayTouchPrivileged(current, principal);
       // FR-AUTH-018, 024: never leave the system without an active SYSTEM_ADMIN or SUPER_ADMIN.
       await this.rails.assertNotLastActiveHolder(id, 'deactivate');
       // FR-ASG-047: a manager, department head or owner of open work hands it over first (409 DEPARTURE_OPEN).

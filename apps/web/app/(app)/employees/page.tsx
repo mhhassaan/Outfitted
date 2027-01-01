@@ -100,7 +100,7 @@ function EmployeesScreen() {
             </Can>
             <Can perm="employees.manage">
               <LinkButton href="/employees/contracts">Contracts ending</LinkButton>
-              <LinkButton href="/settings/imports?kind=users" leftIcon={<Upload className="size-3.5" aria-hidden />}>
+              <LinkButton href="/imports/new?entity=users" leftIcon={<Upload className="size-3.5" aria-hidden />}>
                 Import CSV
               </LinkButton>
               <LinkButton href="/employees/new" variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />}>

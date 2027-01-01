@@ -386,7 +386,7 @@ export const APPROVAL_RULES: readonly RuleDef[] = [
   { name: 'CTO for software and cloud', subject: 'PURCHASE', additive: true, priority: 50, category: 'Software', steps: [P('CTO')] },
   { name: 'Disposal (resale, donation, scrap)', subject: 'DISPOSAL', priority: 100, steps: [P('FINANCE_HEAD')] },
   { name: 'Write-off of lost asset', subject: 'WRITE_OFF', priority: 100, steps: [{ type: 'LINE_MANAGER' }, P('FINANCE_HEAD')] },
-  { name: 'Stock adjustment', subject: 'STOCK_ADJUSTMENT', min: 5000, priority: 100, steps: [{ type: 'ROLE', role: 'ADMIN_STORE' }] },
+  { name: 'Stock adjustment', subject: 'STOCK_ADJUSTMENT', priority: 100, steps: [{ type: 'ROLE', role: 'ADMIN_STORE' }] },
   { name: 'License renewal', subject: 'LICENSE_RENEWAL', min: 500000, priority: 100, steps: [P('FINANCE_HEAD')] },
   { name: 'Close PO short', subject: 'PO_SHORT_CLOSE', min: 50000, priority: 100, steps: [P('FINANCE_HEAD')] },
 ];

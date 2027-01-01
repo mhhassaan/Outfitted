@@ -86,9 +86,11 @@ export class AuditViewsService {
       throw ApiError.forbidden('audit.read.financial covers financial entities only', { required: ['audit.read'] });
     }
     const p = parsePagination(q);
+    // Some older rows carry the class name (GoodsReceipt) instead of the snake_case name (goods_receipt). Read both.
+    const types = [type, type.replace(/(^|_)([a-z])/g, (_m, _u, c: string) => c.toUpperCase())];
     const [rows, count] = await Promise.all([
-      this.db.$queryRaw<AuditLogView[]>`${SELECT_ROWS} WHERE entity_type = ${type} AND entity_id = ${id}::uuid ORDER BY audit_logs.sequence ASC LIMIT ${p.take} OFFSET ${p.skip}`,
-      this.db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM audit_logs WHERE entity_type = ${type} AND entity_id = ${id}::uuid`,
+      this.db.$queryRaw<AuditLogView[]>`${SELECT_ROWS} WHERE entity_type = ANY(${types}::text[]) AND entity_id = ${id}::uuid ORDER BY audit_logs.sequence ASC LIMIT ${p.take} OFFSET ${p.skip}`,
+      this.db.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM audit_logs WHERE entity_type = ANY(${types}::text[]) AND entity_id = ${id}::uuid`,
     ]);
     const total = Number(count[0].n);
     if (total === 0) throw ApiError.notFound('Record history');
