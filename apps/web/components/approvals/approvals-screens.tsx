@@ -7,7 +7,7 @@ import { Suspense, useMemo, useState } from 'react';
 import { ClearFilters, DataTable, SearchFilter, type Column } from '@/components/data-table';
 import { LinkButton, PersonLink, SelectFilter } from '@/components/domain/people/shared';
 import { AgeText, ageInDays, ScreenSkeleton } from '@/components/workflow/shared';
-import { Badge, Button, Card, EmptyState, ErrorState, Money, PageHeader, Pagination, Select, StatusBadge, Tabs } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Money, NoAccess, PageHeader, Pagination, Select, StatusBadge, Tabs } from '@/components/ui';
 import { listQuery } from '@/lib/api';
 import { APPROVAL_SUBJECTS, approvalsApi, type ApprovalRow } from '@/lib/api/requests';
 import { useListParams, useUrlState } from '@/lib/hooks/use-url-state';
@@ -20,13 +20,14 @@ const subjectOptions = APPROVAL_SUBJECTS.map((s) => ({ value: s, label: sentence
 type Action = 'approve' | 'reject' | 'delegate' | 'override';
 
 function ActionDialogs({ target, onClose }: { target: { action: Action; row: ApprovalRow } | null; onClose: () => void }) {
+  const { me } = useSession();
   const row = target?.row;
   const common = row ? { approvalId: row.id, subject: row.subjectLabel, onOpenChange: (o: boolean) => !o && onClose() } : null;
   return (
     <>
       {common && row && (
         <>
-          <ApproveDialog writeOff={row.subjectType === 'WRITE_OFF'} {...common} open={target?.action === 'approve'} inPlaceOf={row.approver?.name} />
+          <ApproveDialog writeOff={row.subjectType === 'WRITE_OFF'} {...common} open={target?.action === 'approve'} inPlaceOf={row.approver?.id !== me?.user.id ? row.approver?.name : null} />
           <RejectDialog {...common} open={target?.action === 'reject'} />
           <DelegateDialog {...common} open={target?.action === 'delegate'} />
           <OverrideDialog {...common} open={target?.action === 'override'} requester={row.requester?.name} />
@@ -284,6 +285,18 @@ function AllPending() {
 }
 
 export function AllPendingScreen() {
+  const { isLoading } = useSession();
+  const allowed = useCan('approvals.decide.any');
+  // Check the permission first, so a user without it never sends the request that would answer 403.
+  if (isLoading) return <ScreenSkeleton />;
+  if (!allowed) {
+    return (
+      <>
+        <PageHeader title="All pending approvals" breadcrumbs={[{ label: 'Approvals', href: '/approvals' }, { label: 'All pending' }]} />
+        <NoAccess />
+      </>
+    );
+  }
   return (
     <Suspense>
       <AllPending />
