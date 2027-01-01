@@ -6,7 +6,7 @@ export function flattenValidationErrors(errors: ValidationError[], prefix = ''):
   for (const e of errors) {
     const field = prefix ? `${prefix}.${e.property}` : e.property;
     if (e.constraints) {
-      for (const message of Object.values(e.constraints)) out.push({ field, message });
+      for (const message of new Set(Object.values(e.constraints))) out.push({ field, message });
     }
     if (e.children?.length) out.push(...flattenValidationErrors(e.children, field));
   }

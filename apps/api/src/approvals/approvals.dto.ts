@@ -7,15 +7,15 @@ export class ApproveBody {
 
 export class RejectBody {
   @ApiProperty({ minLength: 10, maxLength: 1000, description: 'Why the step is rejected; at least Setting approval.rejectMinChars characters. The requester sees it.' })
-  @IsString()
-  @MaxLength(1000)
+  @IsString({ message: 'a reason of 10 to 1,000 characters is required to reject' })
+  @MaxLength(1000, { message: 'a reason of 10 to 1,000 characters is required to reject' })
   comment!: string;
 }
 
 export class OverrideBody {
   @ApiProperty({ minLength: 10, maxLength: 1000, description: 'Why the Super Admin approves ahead (Setting audit.reasonMinLength). Stored on the override row and the audit row.' })
-  @IsString()
-  @MaxLength(1000)
+  @IsString({ message: 'reason is required (10 to 1,000 characters)' })
+  @MaxLength(1000, { message: 'reason is required (10 to 1,000 characters)' })
   reason!: string;
 }
 

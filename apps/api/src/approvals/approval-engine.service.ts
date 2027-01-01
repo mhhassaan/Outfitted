@@ -311,6 +311,23 @@ export class ApprovalEngine {
         RETURNING a.id::text AS id`;
       if (updated.length === 0 || !info.pending) {
         const cur = await this.db.approval.findUnique({ where: { id: approvalId }, select: { status: true, stepOrder: true } });
+        if (cur && (cur.status === 'PENDING' || cur.status === 'ESCALATED') && info.pending) {
+          const live = await this.db.approval.findFirst({
+            where: { subjectType: row.subjectType, subjectId: row.subjectId, status: { in: ['PENDING', 'ESCALATED'] } },
+            orderBy: { stepOrder: 'asc' },
+            select: { stepOrder: true },
+          });
+          if (live && live.stepOrder < cur.stepOrder) {
+            throw denied(
+              ApiError.conflict(`This step is not active yet (waiting for step ${live.stepOrder})`, {
+                status: cur.status,
+                stepOrder: cur.stepOrder,
+                waitingForStep: live.stepOrder,
+                subjectStatus: info.status,
+              }),
+            );
+          }
+        }
         throw denied(ApiError.conflict('This step was already decided or is no longer the current step', { status: cur?.status, stepOrder: cur?.stepOrder, subjectStatus: info.status }));
       }
 

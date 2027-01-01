@@ -42,7 +42,13 @@ export class PurchaseAccess {
     const where = { AND: [{ id }, await this.requestWhere(principal, PURCHASE_CREATE), ...(ownerOnly ? [{ requesterId: principal.userId }] : [])] };
     const db = this.prisma.client;
     const exists = await db.purchaseRequest.findFirst({ where, select: { id: true } });
-    if (!exists) throw ApiError.notFound('Purchase request');
+    if (!exists) {
+      // A reader who lacks the write permission is refused, not told the request does not exist.
+      if (!ownerOnly && (await db.purchaseRequest.findFirst({ where: { AND: [{ id }, await this.requestWhere(principal)] }, select: { id: true } }))) {
+        throw ApiError.forbidden('You do not have permission to change this purchase request');
+      }
+      throw ApiError.notFound('Purchase request');
+    }
     await this.lockRequest(id);
     const row = await db.purchaseRequest.findFirst({ where });
     if (!row) throw ApiError.notFound('Purchase request');
