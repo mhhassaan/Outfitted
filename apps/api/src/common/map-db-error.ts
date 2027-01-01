@@ -158,7 +158,9 @@ export function mapDbError(err: unknown, onUnknown?: (name: string | null, err: 
   // Prisma P2002 on a column unique: field from meta.target
   if (e?.code === 'P2002') {
     const target = e.meta?.target;
-    const cols = Array.isArray(target) ? target.map(String) : typeof target === 'string' ? [target] : [];
+    // An expression index reports its expression, e.g. "lower(name::text)": show the plain column name instead.
+    const plain = (c: string) => /^lower\(\(?"?([a-z0-9_]+)"?(?:::[a-z ]+)?\)?\)$/i.exec(c)?.[1] ?? c;
+    const cols = (Array.isArray(target) ? target.map(String) : typeof target === 'string' ? [target] : []).map(plain);
     return {
       error: new ApiError('CONFLICT', 'A record with the same unique value already exists', {
         field: cols.length === 1 ? camel(cols[0]) : undefined,
