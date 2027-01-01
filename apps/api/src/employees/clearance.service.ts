@@ -379,6 +379,11 @@ export class ClearanceService {
       this.departure.assertNothingOpen(e.userId, await this.people.liveItems(e.userId));
       const missing = [...(e.itSignedAt ? [] : ['IT']), ...(e.adminSignedAt ? [] : ['ADMIN'])];
       if (missing.length) throw blocked({ missingSignoffs: missing });
+      // US-HR-02: HR may try to clear and see what blocks; only a signer completes the clearance.
+      if (!principal.permissions.has(PeoplePerm.CLEARANCE_SIGNOFF)) {
+        this.departure.assertNothingOpen(e.userId, await this.people.liveItems(e.userId));
+        throw ApiError.forbidden('Nothing blocks the clearance; IT or the administrator completes it', { required: [PeoplePerm.CLEARANCE_SIGNOFF] });
+      }
 
       const now = this.clock.now();
       await this.requests.endDelegationsOf(e.userId, now);
