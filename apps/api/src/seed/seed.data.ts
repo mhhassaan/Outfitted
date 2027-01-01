@@ -147,7 +147,7 @@ export const ROOMS_FULL: Record<number, string[]> = {
   3: ['Open Office A', 'Open Office B', 'Meeting Room 1', 'Meeting Room 2', 'Server Room', 'Huddle Room 1', 'Pantry', 'Lounge'],
 };
 /** Desks per floor: 36 and 150 in total. */
-export const DESKS_PER_FLOOR: Sized = { small: 12, full: 50 };
+export const DESKS_PER_FLOOR: Sized = { small: 16, full: 64 };
 
 // ------------------------------------------------------------------------------------------ categories (4.9.4)
 export interface CategoryDef {

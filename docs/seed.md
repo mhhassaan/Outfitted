@@ -10,8 +10,8 @@
 
 | Mode    | Default when                      | Content                                                                              |
 | ------- | --------------------------------- | ------------------------------------------------------------------------------------ |
-| `full`  | `NODE_ENV` is development or demo | All content, full counts: 150 users, 150 desks, 24 rooms, 60 item models, 15 vendors |
-| `small` | `NODE_ENV` is test                | Same shape, small counts: 30 users, 36 desks, 9 rooms, 50 item models, 8 vendors     |
+| `full`  | `NODE_ENV` is development or demo | All content, full counts: 150 users, 192 desks (64 per floor, so each floor keeps vacant desks), 24 rooms, 60 item models, 15 vendors |
+| `small` | `NODE_ENV` is test                | Same shape, small counts: 30 users, 48 desks, 9 rooms, 50 item models, 8 vendors     |
 | `none`  | Never. Production must set it.    | Reference data only. No people, vendors, consumables, desks or rooms.                |
 
 The seed is idempotent. It finds each row by its natural key (email, code, or name inside its parent) and skips rows that exist. If you run it twice, it creates nothing and writes no audit row. Production refuses `small` and `full`. Production fails if `SEED_MODE` is not set.
