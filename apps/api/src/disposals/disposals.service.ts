@@ -1,3 +1,4 @@
+import { AuditAction } from '../audit/audit-actions';
 import { Injectable } from '@nestjs/common';
 import { Disposal, Prisma } from '@prisma/client';
 import { ApprovalEngine } from '../approvals/approval-engine.service';
@@ -217,7 +218,7 @@ export class DisposalsService {
         key: `LOSS_REVIEW:${holderId}:${asset.id}`,
         title: 'Loss review needed',
         message: `${holder?.name ?? 'An employee'} has ${n} losses in 12 months. HR review needed.`,
-        link: `/disposals/${row.id}`,
+        link: `/employees/${holderId}`,
         entityType: 'disposal',
         entityId: row.id,
       })),
@@ -483,6 +484,21 @@ export class DisposalsService {
         refId: id,
         data: { ...CLEARED, lossReviewPending: false },
       });
+      if (disposal.method === 'WRITE_OFF') {
+        // HR-03: the loss is settled, so a MISSING clearance line for this asset no longer blocks the leaver.
+        const lines = await this.db.clearanceLine.findMany({ where: { assetId: asset.id, status: 'MISSING' }, select: { id: true, employeeEventId: true } });
+        for (const line of lines) {
+          await this.db.clearanceLine.update({ where: { id: line.id }, data: { status: 'ESCALATED_HR', note: 'Write-off completed', closedById: principal.userId, closedAt: completedAt } });
+          await this.life.audit.record({
+            action: AuditAction.ASSET_UPDATE,
+            entityType: 'asset',
+            entityId: asset.id,
+            reason: 'Write-off completed',
+            before: { clearanceStatus: 'MISSING' },
+            after: { clearanceLineId: line.id, clearanceStatus: 'ESCALATED_HR', disposalId: id, eventId: line.employeeEventId },
+          });
+        }
+      }
       await this.db.disposal.update({
         where: { id },
         data: {
