@@ -1,4 +1,4 @@
-import { allowAsOf, jobName, monthEnd, names, nextRun, validateAsOf } from './catalogue';
+import { allowAsOf, backDatedCloses, jobName, monthEnd, names, nextRun, validateAsOf } from './catalogue';
 
 describe('Karachi job calendar', () => {
   it('resolves local weekdays and month ends across leap years', () => {
@@ -13,7 +13,7 @@ describe('Karachi job calendar', () => {
     expect(() => jobName('constructor')).toThrow();
     const demo = { nodeEnv: 'demo', demoMode: true } as const;
     expect(() => validateAsOf('low-stock', demo, '2026-02-29')).toThrow();
-    for (const name of names) expect(allowAsOf(name, { nodeEnv: 'production', demoMode: false })).toBe(false);
+    for (const name of names) expect(allowAsOf(name, { nodeEnv: 'production', demoMode: false })).toBe(backDatedCloses.has(name));
     for (const name of ['anonymise-leavers', 'token-cleanup', 'audit-purge', 'notification-purge', 'import-cleanup', 'loan-ladder'] as const)
       expect(() => validateAsOf(name, demo, '2026-01-01')).toThrow();
   });

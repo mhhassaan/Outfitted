@@ -42,8 +42,11 @@ export function jobName(raw: string): JobName {
   return raw as JobName;
 }
 
+/** The period closes can be run for a past period end: they are built from the recorded history of each asset, not from today's register. */
+export const backDatedCloses = new Set<JobName>(['monthly-depreciation', 'year-end-snapshot']);
+
 export function allowAsOf(name: JobName, config: Pick<AppConfig, 'nodeEnv' | 'demoMode'>) {
-  return !realTimeOnly.has(name) && (config.nodeEnv === 'development' || config.nodeEnv === 'test' || (config.demoMode && config.nodeEnv !== 'production'));
+  return backDatedCloses.has(name) || (!realTimeOnly.has(name) && (config.nodeEnv === 'development' || config.nodeEnv === 'test' || (config.demoMode && config.nodeEnv !== 'production')));
 }
 
 export function validateAsOf(name: JobName, config: Pick<AppConfig, 'nodeEnv' | 'demoMode'>, value?: string) {
