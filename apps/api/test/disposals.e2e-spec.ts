@@ -160,6 +160,13 @@ describe('disposals and write-offs (integration)', () => {
     const rows = await owner.notification.findMany({ where: { userId: hr.user.id, type: 'LOSS_REVIEW_HR' } });
     expect(rows.length).toBe(first + 2);
     expect(rows[rows.length - 1].message).toMatch(/has \d+ losses in 12 months/);
+    // HR sees each open review in "Waiting for me". It leaves the list when HR marks the notice as read.
+    const open = async () => (await hr.c.get('/me/waiting')).body.lossReviews as { id: string; href: string }[];
+    const before = await open();
+    expect(before.length).toBeGreaterThanOrEqual(2);
+    expect(before[0].href).toBe(`/employees/${emp.user.id}`);
+    expect((await hr.c.post(`/notifications/${before[0].id}/read`)).status).toBe(200);
+    expect((await open()).map((i) => i.id)).not.toContain(before[0].id);
   });
 
   it('starts a write-off only when IT confirms a loan loss and cancels the open chain if the item turns up', async () => {

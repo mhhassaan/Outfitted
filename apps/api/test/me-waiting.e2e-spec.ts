@@ -47,9 +47,20 @@ describe('GET /me/waiting: what needs my action (FR-NTF-021, UI-022)', () => {
   it('needs a signed-in user and has the documented shape', async () => {
     expect((await client(app).get('/me/waiting')).status).toBe(401);
     const body = await waiting(w.other);
-    for (const k of ['approvals', 'acknowledgements', 'clearances', 'fulfilments', 'reservationOffers', 'reclaimNotices', 'vendorReturns', 'contractsEnding']) expect(body[k]).toEqual([]);
+    for (const k of ['approvals', 'acknowledgements', 'clearances', 'fulfilments', 'reservationOffers', 'reclaimNotices', 'vendorReturns', 'contractsEnding', 'lossReviews'])
+      expect(body[k]).toEqual([]);
     expect(body).toMatchObject({ total: 0, overdueCount: 0, escalationDays: 4 });
-    expect(Object.keys(body.counts).sort()).toEqual(['acknowledgements', 'approvals', 'clearances', 'contractsEnding', 'fulfilments', 'reclaimNotices', 'reservationOffers', 'vendorReturns']);
+    expect(Object.keys(body.counts).sort()).toEqual([
+      'acknowledgements',
+      'approvals',
+      'clearances',
+      'contractsEnding',
+      'fulfilments',
+      'lossReviews',
+      'reclaimNotices',
+      'reservationOffers',
+      'vendorReturns',
+    ]);
   });
 
   describe('approval steps: own, delegated, escalated', () => {

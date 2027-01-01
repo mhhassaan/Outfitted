@@ -8,6 +8,7 @@ import { ApprovalsWaitingSource } from './sources/approvals.source';
 import { ClearancesWaitingSource } from './sources/clearances.source';
 import { ContractsWaitingSource } from './sources/contracts.source';
 import { FulfilmentsWaitingSource } from './sources/fulfilments.source';
+import { LossReviewsWaitingSource } from './sources/loss-reviews.source';
 import { ReclaimNoticesWaitingSource } from './sources/reclaim.source';
 import { ReservationOffersWaitingSource } from './sources/reservations.source';
 import { VendorReturnsWaitingSource } from './sources/vendor-returns.source';
@@ -30,15 +31,16 @@ export class WaitingService {
     reclaim: ReclaimNoticesWaitingSource,
     vendorReturns: VendorReturnsWaitingSource,
     contracts: ContractsWaitingSource,
+    lossReviews: LossReviewsWaitingSource,
   ) {
-    this.sources = [this.approvals, fulfilments, acknowledgements, clearances, reservations, reclaim, vendorReturns, contracts];
+    this.sources = [this.approvals, fulfilments, acknowledgements, clearances, reservations, reclaim, vendorReturns, contracts, lossReviews];
   }
 
   async forCaller(principal: Principal, context?: Omit<WaitingContext, 'principal'>): Promise<WaitingResponse> {
     const ctx = { ...(context ?? (await this.context())), principal };
     const out = Object.fromEntries(WAITING_KEYS.map((k) => [k, [] as WaitingItem[]])) as Record<WaitingKey, WaitingItem[]>;
     // A few sources at a time: one after the other costs a network round trip for every read on a far database,
-    // and all eight at once could use the whole connection pool.
+    // and all nine at once could use the whole connection pool.
     const found = await mapLimit(this.sources, 3, async (source) => [source.key, (await source.collect(ctx)).sort(byAge)] as const);
     for (const [key, items] of found) out[key] = items;
     const counts = Object.fromEntries(WAITING_KEYS.map((k) => [k, out[k].length])) as Record<WaitingKey, number>;
@@ -56,7 +58,7 @@ export class WaitingService {
   }
 
   /**
-   * What the page banner needs (FR-NTF-022): only the approval source, not all eight. The banner sits on every page, so
+   * What the page banner needs (FR-NTF-022): only the approval source, not all nine. The banner sits on every page, so
    * it must stay cheap on a database that is far away.
    */
   async bannerForCaller(principal: Principal): Promise<WaitingBanner> {

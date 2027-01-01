@@ -1,10 +1,11 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MetaLine } from '@/components/ui/meta-line';
-import { CalendarClock, Check, ClipboardCheck, FileClock, Inbox, KeyRound, Package, PenLine, Undo2, type LucideIcon } from 'lucide-react';
+import { CalendarClock, Check, ClipboardCheck, FileClock, Inbox, KeyRound, Package, PenLine, SearchCheck, Undo2, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Badge, Card, CardHeader, CardTitle, ErrorState, LinkButton, Skeleton } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, CardTitle, ErrorState, LinkButton, Skeleton, notify } from '@/components/ui';
+import { updateNotifications } from '@/lib/api/notifications';
 import { waitingApi, type WaitingItem } from '@/lib/api/requests';
 import { cn, plural } from '@/lib/utils';
 
@@ -27,6 +28,7 @@ const GROUP_LOOK: Record<string, { icon: LucideIcon; open: string }> = {
   reclaimNotices: { icon: KeyRound, open: 'Open notice' },
   vendorReturns: { icon: Undo2, open: 'Open return' },
   contractsEnding: { icon: FileClock, open: 'Open contract' },
+  lossReviews: { icon: SearchCheck, open: 'Open employee' },
 };
 const FALLBACK_LOOK = { icon: Inbox, open: 'Open item' };
 
@@ -34,7 +36,25 @@ const FALLBACK_LOOK = { icon: Inbox, open: 'Open item' };
 const SLOTS = 4;
 const ROW_H = 52;
 
-function WaitingRow({ item, openLabel, Icon }: { item: WaitingItem; openLabel: string; Icon: LucideIcon }) {
+/** HR marks a repeat-loss review as done. The API item id is the notice id, so reading the notice completes the item. */
+function ReviewedButton({ id }: { id: string }) {
+  const client = useQueryClient();
+  const done = useMutation({
+    mutationFn: () => updateNotifications({ id, action: 'read' }),
+    onSuccess: async () => {
+      notify.success('Loss review marked as done.');
+      await Promise.all([client.invalidateQueries({ queryKey: ['waiting'] }), client.invalidateQueries({ queryKey: ['notifications'] })]);
+    },
+    onError: (error) => notify.error(error, 'Could not mark the review as done'),
+  });
+  return (
+    <Button size="sm" variant="secondary" className="whitespace-nowrap" disabled={done.isPending} onClick={() => done.mutate()}>
+      Mark reviewed
+    </Button>
+  );
+}
+
+function WaitingRow({ item, openLabel, Icon, reviewable = false }: { item: WaitingItem; openLabel: string; Icon: LucideIcon; reviewable?: boolean }) {
   const age = ageText(item);
   const flagged = item.overdue || item.escalated;
   return (
@@ -53,7 +73,8 @@ function WaitingRow({ item, openLabel, Icon }: { item: WaitingItem; openLabel: s
       </div>
       {item.escalated ? <Badge tone="warning">Escalated</Badge> : item.overdue ? <Badge tone="warning">{item.ageDays === null ? 'Due soon' : 'Overdue'}</Badge> : null}
       <span className="w-16 shrink-0 whitespace-nowrap text-right text-xs text-fg-muted tnum">{age}</span>
-      <span className="ml-1 flex w-36 shrink-0 justify-end">
+      <span className={cn('ml-1 flex shrink-0 justify-end gap-2', reviewable ? 'w-64' : 'w-36')}>
+        {reviewable && <ReviewedButton id={item.id} />}
         {item.href && (
           <LinkButton href={item.href} size="sm" className="whitespace-nowrap">
             {openLabel}
@@ -137,7 +158,7 @@ export function WaitingBlock({ className, slots = SLOTS, standalone = false }: {
             </div>
             <ul role="tabpanel" className="flex-1 border-t border-border" style={{ minHeight: slots * ROW_H + 1 }}>
               {shown.map((i) => (
-                <WaitingRow key={`${active.key}-${i.id}`} item={i} openLabel={look.open} Icon={look.icon} />
+                <WaitingRow key={`${active.key}-${i.id}`} item={i} openLabel={look.open} Icon={look.icon} reviewable={active.key === 'lossReviews'} />
               ))}
             </ul>
             <div className="mt-auto flex h-10 shrink-0 items-center justify-between border-t border-border bg-surface-2 px-4 text-xs text-fg-muted">

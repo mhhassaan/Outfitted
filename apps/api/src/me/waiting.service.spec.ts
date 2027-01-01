@@ -2,6 +2,7 @@ import { ClockService } from '../common/clock.service';
 import type { Principal } from '../common/permissions';
 import type { SettingsService } from '../settings/settings.service';
 import { ClearancesWaitingSource } from './sources/clearances.source';
+import { LossReviewsWaitingSource } from './sources/loss-reviews.source';
 import { WaitingService } from './waiting.service';
 import { WAITING_KEYS, WaitingContext, WaitingItem, WaitingKey, WaitingSource } from './waiting.types';
 
@@ -41,6 +42,7 @@ describe('WaitingService', () => {
       sources.reclaimNotices as never,
       sources.vendorReturns as never,
       sources.contractsEnding as never,
+      sources.lossReviews as never,
     );
     const r = await svc.forCaller(principal());
     expect(r.approvals.map((i) => i.id)).toEqual(['a', 'b']);
@@ -91,5 +93,27 @@ describe('ClearancesWaitingSource', () => {
     expect(late[0].overdue).toBe(true);
     const fine = await source([event({ createdAt: new Date('2026-01-06T08:00:00Z') })]).collect(ctx(signer(['IT_ASSET_MANAGER'])));
     expect(fine[0].overdue).toBe(false);
+  });
+});
+
+describe('LossReviewsWaitingSource', () => {
+  const ctx: WaitingContext = { principal: principal({ userId: 'hr1' }), now: new Date('2026-01-07T08:00:00Z'), calendar: { weekend: ['SAT', 'SUN'], holidays: [] }, escalationDays: 4 };
+
+  it('lists the open loss-review notices of the caller and opens the employee page', async () => {
+    let where: Record<string, unknown> = {};
+    const notice = { id: 'n1', title: 'Loss review needed', message: 'Sam has 2 losses in 12 months. HR review needed.', link: '/employees/u9', createdAt: new Date('2026-01-01T08:00:00Z') };
+    const source = new LossReviewsWaitingSource({
+      client: {
+        notification: {
+          findMany: async (args: { where: Record<string, unknown> }) => {
+            where = args.where;
+            return [notice];
+          },
+        },
+      },
+    } as never);
+    const items = await source.collect(ctx);
+    expect(where).toEqual({ userId: 'hr1', type: 'LOSS_REVIEW_HR', readAt: null, dismissedAt: null });
+    expect(items).toEqual([expect.objectContaining({ id: 'n1', kind: 'lossReviews', href: '/employees/u9', label: 'Loss review needed', overdue: true })]);
   });
 });
