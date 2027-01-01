@@ -58,7 +58,7 @@ export class LicenseReportsService {
     });
   }
 
-  /** `GET /reports/license-spend?groupBy=license|category|department|employee` (FR-LIC-018). */
+  /** `GET /reports/license-spend?filter[groupBy]=license|category|department|employee` (FR-LIC-018). */
   async spend(q: FlatQuery, p: Principal) {
     this.gate(p);
     const f = parseFilters(q as unknown as Record<string, unknown>, ['groupBy', 'licenseId']);
@@ -97,8 +97,11 @@ export class LicenseReportsService {
           const d = s.user ? s.user.department : s.department;
           add(d?.id ?? 'none', d?.name ?? 'Not allocated', seatMonthly, 0, 1, l.id);
         }
-        const free = Math.max(l.seatsBought - l.seatsAssigned, 0);
-        if (free > 0 || oneOff > 0) add(l.costDepartment?.id ?? 'none', l.costDepartment?.name ?? 'Not allocated', seatMonthly * free, oneOff, 0, l.id);
+        // The cost department carries whatever the assigned seats do not: the license total minus the seats listed above.
+        // Counting the seat rows (not the seatsAssigned counter) and taking the difference keeps the departments adding up
+        // to the license total, including the rounding of a yearly price split into months.
+        const rest = monthly - seatMonthly * l.licenseSeatsByLicense.length;
+        if (Math.abs(rest) >= 0.005 || oneOff > 0) add(l.costDepartment?.id ?? 'none', l.costDepartment?.name ?? 'Not allocated', rest, oneOff, 0, l.id);
       } else {
         for (const s of l.licenseSeatsByLicense) if (s.user) add(s.user.id, s.user.name, seatMonthly, 0, 1, l.id);
       }
