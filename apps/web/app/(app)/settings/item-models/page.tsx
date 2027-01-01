@@ -240,7 +240,7 @@ export default function ItemModelsPage() {
     <>
       <PageHeader
         title="Item models"
-        description="The catalogue of things the company buys, assigns and stocks."
+
         actions={
           manage && (
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>

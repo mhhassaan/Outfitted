@@ -4,7 +4,7 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import { statusLook, type StatusIcon, type Tone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 
-export const badgeVariants = cva('inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs font-medium', {
+export const badgeVariants = cva('inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-2 text-xs font-medium', {
   variants: {
     tone: {
       success: 'border-success-border bg-success-bg text-success-fg',
@@ -33,7 +33,7 @@ export function StatusBadge({ value, label, className }: { value: string; label?
   const s = statusLook(value);
   const Icon = ICONS[s.icon];
   return (
-    <Badge tone={s.tone as Tone} className={className} icon={<Icon className="size-3" aria-hidden />}>
+    <Badge tone={s.tone as Tone} className={className} icon={<Icon className="size-3.5" strokeWidth={2} aria-hidden />}>
       {label ?? s.label}
     </Badge>
   );

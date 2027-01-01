@@ -1,6 +1,7 @@
 'use client';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { MetaLine } from '@/components/ui/meta-line';
 import Link from 'next/link';
 import { Suspense, useMemo, useState } from 'react';
 import { ClearFilters, DataTable, SearchFilter, type Column } from '@/components/data-table';
@@ -70,17 +71,15 @@ function Row({ row, meId, tab, onAction }: { row: ApprovalRow; meId?: string; ta
     <li className="flex flex-col gap-2 px-4 py-3 text-[13px] sm:flex-row sm:items-center sm:gap-4">
       <div className="min-w-0 flex-1">
         <SubjectCell row={row} />
-        <p className="mt-0.5 text-xs text-fg-muted">
-          {row.requester ? `From ${row.requester.name}` : null}
-          {row.stepCount ? ` - step ${row.stepOrder} of ${row.stepCount}` : ` - step ${row.stepOrder}`}
-          {row.delegatedToMe && row.approver ? ` - delegated by ${row.approver.name}` : ''}
-          {row.amount !== null && (
-            <>
-              {' - '}
-              <Money value={row.amount} />
-            </>
-          )}
-        </p>
+        <MetaLine
+          className="mt-0.5"
+          parts={[
+            ...(row.requester ? [{ label: 'From', value: row.requester.name, kind: 'person' as const }] : []),
+            { label: 'Step', value: row.stepCount ? `${row.stepOrder} of ${row.stepCount}` : String(row.stepOrder) },
+            ...(row.delegatedToMe && row.approver ? [{ label: 'Delegated by', value: row.approver.name }] : []),
+            ...(row.amount !== null ? [{ label: 'Amount', value: <Money value={row.amount} /> }] : []),
+          ]}
+        />
         {!live && row.comment && <p className="mt-0.5 max-w-[65ch] text-xs">{row.comment}</p>}
       </div>
       {live ? (
@@ -88,13 +87,13 @@ function Row({ row, meId, tab, onAction }: { row: ApprovalRow; meId?: string; ta
           <span className="text-xs text-fg-muted">
             <AgeText iso={row.activatedAt} />
           </span>
-          <Button size="sm" variant="primary" onClick={() => onAction('approve', row)} disabled={own} aria-label={`Approve ${row.subjectLabel}`}>
+          <Button size="sm" variant="success" onClick={() => onAction('approve', row)} disabled={own} aria-label={`Approve ${row.subjectLabel}`}>
             Approve
           </Button>
-          <Button size="sm" onClick={() => onAction('reject', row)} disabled={own} aria-label={`Reject ${row.subjectLabel}`}>
+          <Button variant="danger" size="sm" onClick={() => onAction('reject', row)} disabled={own} aria-label={`Reject ${row.subjectLabel}`}>
             Reject
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => onAction('delegate', row)} aria-label={`Delegate ${row.subjectLabel}`}>
+          <Button size="sm" onClick={() => onAction('delegate', row)} aria-label={`Delegate ${row.subjectLabel}`}>
             Delegate
           </Button>
         </div>
@@ -186,7 +185,7 @@ function Inbox() {
     <>
       <PageHeader
         title="Approvals"
-        description={query.data ? `${plural(query.data.total, 'item')} in this view.` : 'Decide what is waiting for you.'}
+        description={query.data ? `${plural(query.data.total, 'item')} in this view.` : undefined}
         actions={
           <>
             <Can perm="requests.approve">

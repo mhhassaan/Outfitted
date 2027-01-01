@@ -112,7 +112,7 @@ function Screen() {
     <>
       <PageHeader
         title="Stock adjustments"
-        description="Corrections to what is on hand, with a reason on every one."
+
         actions={
           <Can perm="stock.adjust">
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>

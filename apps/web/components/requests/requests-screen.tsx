@@ -63,7 +63,7 @@ function MyRequests() {
     <>
       <PageHeader
         title="My requests"
-        description="Everything you have asked for, and where it is waiting."
+
         actions={
           <Can perm="requests.create">
             <LinkButton href="/requests/new" variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />}>
@@ -124,7 +124,7 @@ function Queue() {
   });
   return (
     <>
-      <PageHeader title="Request queue" description="Approved requests waiting for IT or Admin to fulfil. Urgent ones are flagged." />
+      <PageHeader title="Request queue" />
       <DataTable
         caption="Request queue"
         columns={baseColumns(true)}

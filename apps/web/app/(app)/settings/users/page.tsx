@@ -270,7 +270,7 @@ function UsersInner() {
     <>
       <PageHeader
         title="Users"
-        description="Accounts, lock state, roles and temporary passwords."
+
         actions={
           <>
             <LinkButton href="/imports/new?entity=users" leftIcon={<Upload className="size-3.5" aria-hidden />}>

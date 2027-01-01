@@ -57,7 +57,7 @@ function JoinerForm({ d }: { d: EmployeeDetail }) {
             <div className="flex justify-end gap-2 pt-2">
               <Button onClick={() => router.back()}>Cancel</Button>
               <Button type="submit" variant="primary" loading={form.formState.isSubmitting}>
-                Create kit request
+                {preview.isPending || lines.length > 0 ? 'Create kit request' : 'Start joiner without a kit'}
               </Button>
             </div>
           </Form>
@@ -85,7 +85,9 @@ function JoinerForm({ d }: { d: EmployeeDetail }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-fg-muted">No request is created when the kit is empty.</p>
+              <p className="text-warning-fg">
+                This kit has no items, so no kit request is made and IT will not see anything. Add items to the kit in Settings, or choose another employment type or department.
+              </p>
             )}
             {preview.data.requestWillBePreApproved && (
               <Badge tone="info" className="self-start">
@@ -102,7 +104,7 @@ function JoinerForm({ d }: { d: EmployeeDetail }) {
 export default function JoinerPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <FlowShell id={id} title="Start joiner" description="Set the start date and desk. A pre-approved request for the department kit is created.">
+    <FlowShell id={id} title="Start joiner">
       {(d) => <JoinerForm d={d} />}
     </FlowShell>
   );

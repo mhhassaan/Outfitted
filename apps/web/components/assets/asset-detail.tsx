@@ -396,7 +396,7 @@ function AssignmentsTab({
               </td>
               <td className={cn('border-b border-border px-3 py-2 text-right')}>
                 {canAssign && r.state === 'OPEN' && (
-                  <Button size="sm" variant="danger-ghost" onClick={onVoid}>
+                  <Button size="sm" variant="danger" onClick={onVoid}>
                     Void
                   </Button>
                 )}

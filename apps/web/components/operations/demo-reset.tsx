@@ -33,7 +33,7 @@ export function DemoReset() {
 
   return (
     <>
-      <Button variant="danger-ghost" onClick={() => setDialogOpen(true)} leftIcon={<RotateCcw className="size-3.5" aria-hidden />}>
+      <Button variant="danger" onClick={() => setDialogOpen(true)} leftIcon={<RotateCcw className="size-3.5" aria-hidden />}>
         Reset demo data
       </Button>
       <Dialog

@@ -1,4 +1,4 @@
-import type { DashboardResponse } from '@outfitted/shared';
+import type { DashboardResponse, TrendsResponse } from '@outfitted/shared';
 import { AuditService } from '../src/audit/audit.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { buildWorld, World } from './requests-helpers';
@@ -53,5 +53,22 @@ describe('Dashboard visibility and refresh', () => {
     const elapsed = performance.now() - start;
     expect(result.map((panel) => panel.id)).toContain('portfolio');
     expect(elapsed).toBeLessThan(2000);
+  });
+  it('gives each role only the trend charts its permissions allow', async () => {
+    const ids = async (person: World['emp']) => {
+      const response = await person.c.get('/dashboard/trends');
+      expect(response.status).toBe(200);
+      const body = response.body as TrendsResponse;
+      for (const series of body.series) {
+        expect(series.points).toHaveLength(8);
+        for (const point of series.points) for (const key of series.keys) expect(point.values[key.key]).toEqual(expect.any(Number));
+      }
+      return body.series.map((series) => series.id);
+    };
+    expect(await ids(w.emp)).toEqual([]);
+    expect(await ids(w.lead)).toEqual(['requests']);
+    expect(await ids(w.fin)).toEqual(expect.arrayContaining(['spend']));
+    expect(await ids(w.fin)).not.toContain('audit');
+    expect(await ids(w.sa)).toEqual(expect.arrayContaining(['audit']));
   });
 });

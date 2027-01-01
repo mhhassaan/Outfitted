@@ -1,10 +1,11 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Drawer, ErrorState, Skeleton } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { CommandMenu } from './command-menu';
+import { NavigationProgress } from './navigation-progress';
 import { ApproverBanner } from './approver-banner';
 import { DemoBanner } from './demo-banner';
 import { Brand, NavList } from './sidebar';
@@ -52,6 +53,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-[70] focus:m-2 focus:rounded-control focus:bg-accent focus:px-3 focus:py-1.5 focus:text-accent-fg">
         Skip to content
       </a>
+      <Suspense fallback={null}>
+        <NavigationProgress />
+      </Suspense>
       <DemoBanner />
       <ApproverBanner />
       <div className="flex min-h-0 flex-1">

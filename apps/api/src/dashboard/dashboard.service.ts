@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { DashboardPanel, DashboardResponse } from '@outfitted/shared';
+import type { DashboardPanel, DashboardResponse, TrendsResponse } from '@outfitted/shared';
 import { ApprovalQueries } from '../approvals/approval-queries.service';
 import { scopeFor } from '../auth/scope';
 import { ClockService } from '../common/clock.service';
@@ -9,6 +9,7 @@ import { type DashboardContext, dashboardContext, PREVIEW } from './dashboard-co
 import { DashboardFinance } from './dashboard-finance';
 import { DashboardOperations } from './dashboard-operations';
 import { DashboardPeople } from './dashboard-people';
+import { DashboardTrends } from './dashboard-trends';
 
 const CACHE_MS = 60_000;
 const CACHE_CAPACITY = 500;
@@ -26,7 +27,13 @@ export class DashboardService {
     private readonly people: DashboardPeople,
     private readonly operations: DashboardOperations,
     private readonly finance: DashboardFinance,
+    private readonly trendCharts: DashboardTrends,
   ) {}
+
+  async trends(principal: Principal): Promise<TrendsResponse> {
+    const ctx = dashboardContext(principal, this.clock.now());
+    return { asOf: ctx.now.toISOString(), series: await this.trendCharts.forCaller(ctx) };
+  }
 
   async forCaller(principal: Principal): Promise<DashboardResponse> {
     const ctx = dashboardContext(principal, this.clock.now());

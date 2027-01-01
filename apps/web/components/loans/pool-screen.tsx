@@ -123,7 +123,7 @@ function Screen() {
     <>
       <PageHeader
         title="Loan pool"
-        description="Shared assets available to borrow. Check them in with their condition and a data wipe where required."
+
         actions={
           <>
             <Button leftIcon={<ArrowRightLeft className="size-3.5" aria-hidden />} onClick={() => setReserve({})}>

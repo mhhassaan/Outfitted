@@ -196,7 +196,7 @@ export default function RequestTypesPage() {
     <>
       <PageHeader
         title="Request types"
-        description="The forms people raise requests from."
+
         actions={
           manage && (
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>

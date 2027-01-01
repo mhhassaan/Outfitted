@@ -280,7 +280,7 @@ export default function KitsPage() {
     <>
       <PageHeader
         title="Kits"
-        description="What each joiner receives, by department or role."
+
         actions={
           manage && (
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setDrawer({ editing: null })}>

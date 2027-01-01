@@ -68,7 +68,7 @@ function Screen() {
       <PageHeader
         title="Delegations"
         breadcrumbs={[{ label: 'Approvals', href: '/approvals' }, { label: 'Delegations' }]}
-        description="Out of office? Let someone else decide for you for up to 90 days. You can end it early."
+
         actions={
           <Can perm={['requests.approve', 'delegations.manage']}>
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>

@@ -206,7 +206,7 @@ export default function LocationsPage() {
     <>
       <PageHeader
         title="Locations"
-        description="Sites, buildings, floors, rooms and desks, up to six levels. Archived places are hidden from this tree."
+
         actions={
           manage && (
             <>

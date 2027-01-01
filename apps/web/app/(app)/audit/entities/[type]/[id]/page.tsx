@@ -33,11 +33,7 @@ function Screen() {
       <PageHeader
         title={`History of ${sentenceCase(type).toLowerCase()}`}
         breadcrumbs={[{ label: 'Audit log', href: '/audit' }, { label: sentenceCase(type) }]}
-        description={
-          <>
-            Oldest first, every step with who did it, why, and what changed. <span className="font-mono text-xs break-all">{id}</span>
-          </>
-        }
+
         actions={href ? <LinkButton href={href}>Open the record</LinkButton> : undefined}
       />
       {q.isError && !d ? (

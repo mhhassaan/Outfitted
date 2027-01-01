@@ -46,11 +46,7 @@ function Screen() {
   ];
   return (
     <>
-      <PageHeader
-        title="Contracts ending"
-        breadcrumbs={[{ label: 'Employees', href: '/employees' }, { label: 'Contracts ending' }]}
-        description="Interns, contractors and consultants whose contract ends soon. Start the leaver before the last day so everything comes back."
-      />
+      <PageHeader title="Contracts ending" breadcrumbs={[{ label: 'Employees', href: '/employees' }, { label: 'Contracts ending' }]} />
       <DataTable
         caption="Contracts ending"
         columns={columns}

@@ -110,12 +110,15 @@ function Comments({ id, initial }: { id: string; initial: RequestDetail['comment
 
 const fulfilSchema = z
   .object({
+    /** What the dialog asks for: a held asset and a license seat need no input, so nothing below applies to them. */
+    mode: z.enum(['pick', 'held', 'license']),
     source: z.enum(['stock', 'asset']),
     stockLocationId: z.string().optional(),
     assetId: z.string().optional(),
     quantity: z.coerce.number({ message: 'Enter a quantity' }).min(1, 'At least 1'),
   })
   .superRefine((v, ctx) => {
+    if (v.mode !== 'pick') return;
     if (v.source === 'stock' && !v.stockLocationId) ctx.addIssue({ code: 'custom', path: ['stockLocationId'], message: 'Choose the store to issue from' });
     if (v.source === 'asset' && !v.assetId) ctx.addIssue({ code: 'custom', path: ['assetId'], message: 'Choose the asset to assign' });
   });
@@ -147,7 +150,13 @@ function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestD
       title={`Fulfil: ${line?.label ?? ''}`}
       description={`${remaining} still to hand over. Everything is done in one step and recorded.`}
       schema={fulfilSchema}
-      defaultValues={{ source: line?.targetKind === 'asset' ? 'asset' : 'stock', stockLocationId: '', assetId: '', quantity: remaining }}
+      defaultValues={{
+        mode: line?.reserved ? 'held' : isLicense ? 'license' : 'pick',
+        source: line?.consumable ? 'stock' : line?.targetKind === 'asset' || request.kind === 'NEW_ITEM' || request.kind === 'REPLACEMENT' ? 'asset' : 'stock',
+        stockLocationId: '',
+        assetId: '',
+        quantity: remaining,
+      }}
       submitLabel="Fulfil"
       successMessage="Fulfilled"
       onSubmit={async (v) => {
@@ -164,9 +173,11 @@ function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestD
       }}
     >
       {line?.reserved ? (
-        <p className="text-[13px] text-fg-muted">The held asset {line.assetTag} is handed over to the requester.</p>
+        <p className="text-[13px] text-fg-muted">
+          The held asset {line.assetTag} is handed over to {request.toLocation ? request.toLocation.name : ((request.beneficiary ?? request.requester)?.name ?? 'the requester')}.
+        </p>
       ) : isLicense ? (
-        <p className="text-[13px] text-fg-muted">A seat of this license is assigned to the requester.</p>
+        <p className="text-[13px] text-fg-muted">A seat of this license is assigned to {(request.beneficiary ?? request.requester)?.name ?? 'the requester'}.</p>
       ) : (
         <>
           <SelectField
@@ -180,9 +191,16 @@ function FulfilDialog({ request, line, open, onOpenChange }: { request: RequestD
           <FulfilSource itemModelId={line?.itemModelId ?? null} stores={stores.options} />
         </>
       )}
-      {!isLicense && !line?.reserved && <TextField name="quantity" label="Quantity" type="number" inputMode="numeric" className="max-w-32" />}
+      {!isLicense && !line?.reserved && <FulfilQuantity />}
     </DialogForm>
   );
+}
+
+/** Only stock is issued in a chosen quantity. A tagged asset is handed over one at a time, so the field would be ignored. */
+function FulfilQuantity() {
+  const { control } = useFormContext();
+  const source = useWatch({ control, name: 'source' });
+  return source === 'stock' ? <TextField name="quantity" label="Quantity" type="number" inputMode="numeric" className="max-w-32" /> : null;
 }
 
 function FulfilSource({ itemModelId, stores }: { itemModelId: string | null; stores: { value: string; label: string }[] }) {
@@ -316,20 +334,24 @@ export function RequestDetailScreen({ id }: { id: string }) {
             )}
             {iDecide && (
               <>
-                <Button variant="primary" onClick={() => setDialog('approve')} disabled={selfBlocked}>
+                <Button variant="success" onClick={() => setDialog('approve')} disabled={selfBlocked}>
                   Approve
                 </Button>
-                <Button onClick={() => setDialog('reject')} disabled={selfBlocked}>
+                <Button variant="danger" onClick={() => setDialog('reject')} disabled={selfBlocked}>
                   Reject
                 </Button>
               </>
             )}
             {pending && canOverride && !selfBlocked && (
-              <Button variant="danger" onClick={() => setDialog('override')}>
+              <Button variant="caution" onClick={() => setDialog('override')}>
                 Override
               </Button>
             )}
-            {canCancel && <Button onClick={() => setDialog('cancel')}>Cancel request</Button>}
+            {canCancel && (
+              <Button variant="danger" onClick={() => setDialog('cancel')}>
+                Cancel request
+              </Button>
+            )}
           </>
         }
       />
@@ -440,50 +462,57 @@ export function RequestDetailScreen({ id }: { id: string }) {
                             )}
                           </p>
                           {l.reserved && <p className="text-xs text-fg-muted">Held: {l.assetTag}</p>}
+                          {fulfillable && !done && !l.cancelled && !l.canHandle && l.managedByName && (
+                            <p className="mt-1 text-[13px] text-fg-muted">Only the {l.managedByName} role hands this item over.</p>
+                          )}
                           {l.cancelled && <p className="text-xs text-fg-muted">Line cancelled: {l.cancelNote}</p>}
                           {l.note && <p className="text-xs text-fg-muted">{l.note}</p>}
                         </div>
-                        {open && !done && (l.itemModelId || l.softwareLicenseId) && (r.status === 'APPROVED' || r.status === 'IN_FULFILMENT') && (
-                          <Can perm="purchases.create">
-                            <LinkButton href={`/purchases/requests/new?sourceRequestLineId=${l.id}`}>Purchase</LinkButton>
-                          </Can>
-                        )}
                         {l.cancelled ? <StatusBadge value="CANCELLED" label="Line cancelled" /> : done && <StatusBadge value="COMPLETED" label="Handed over" />}
-                        {lineCols && open && (
-                          <div className="flex gap-2">
-                            <Can perm={['requests.fulfil', 'reports.finance']}>
-                              <Button size="sm" onClick={() => setCostLine(l)}>
-                                Edit cost
-                              </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {open && !done && (l.itemModelId || l.softwareLicenseId) && (r.status === 'APPROVED' || r.status === 'IN_FULFILMENT') && (
+                            <Can perm="purchases.create">
+                              <LinkButton href={`/purchases/requests/new?sourceRequestLineId=${l.id}`}>Purchase</LinkButton>
                             </Can>
-                            {fulfillable && !done && !l.cancelled && r.status !== 'PENDING_APPROVAL' && (
-                              <Button size="sm" onClick={() => setCancelLine(l)}>
-                                Cancel line
-                              </Button>
-                            )}
-                            {fulfillable && !done && l.reserved && (
-                              <Button size="sm" onClick={() => void run(() => requestsApi.release(r.id, l.id), 'Asset released')}>
-                                Release
-                              </Button>
-                            )}
-                            {fulfillable &&
-                              !done &&
-                              !l.reserved &&
-                              l.targetKind === 'item' &&
-                              l.quantity === 1 &&
-                              (r.kind === 'NEW_ITEM' || r.kind === 'REPLACEMENT') &&
-                              r.status !== 'PENDING_APPROVAL' && (
-                                <Button size="sm" onClick={() => setHoldLine(l)}>
-                                  Hold asset
+                          )}
+                          {lineCols && open && (
+                            <div className="flex gap-2">
+                              <Can perm={['requests.fulfil', 'reports.finance']}>
+                                <Button size="sm" onClick={() => setCostLine(l)}>
+                                  Edit cost
+                                </Button>
+                              </Can>
+                              {fulfillable && !done && !l.cancelled && r.status !== 'PENDING_APPROVAL' && (
+                                <Button size="sm" onClick={() => setCancelLine(l)}>
+                                  Cancel line
                                 </Button>
                               )}
-                            {fulfillable && !done && (
-                              <Button size="sm" variant="primary" onClick={() => setFulfilLine(l)}>
-                                Fulfil
-                              </Button>
-                            )}
-                          </div>
-                        )}
+                              {fulfillable && !done && l.reserved && (
+                                <Button size="sm" onClick={() => void run(() => requestsApi.release(r.id, l.id), 'Asset released')}>
+                                  Release
+                                </Button>
+                              )}
+                              {fulfillable &&
+                                !done &&
+                                !l.reserved &&
+                                l.targetKind === 'item' &&
+                                !l.consumable &&
+                                l.canHandle &&
+                                l.quantity === 1 &&
+                                (r.kind === 'NEW_ITEM' || r.kind === 'REPLACEMENT') &&
+                                r.status !== 'PENDING_APPROVAL' && (
+                                  <Button size="sm" onClick={() => setHoldLine(l)}>
+                                    Hold asset
+                                  </Button>
+                                )}
+                              {fulfillable && !done && l.canHandle && (
+                                <Button size="sm" variant="primary" onClick={() => setFulfilLine(l)}>
+                                  Fulfil
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </li>
                     );
                   })}

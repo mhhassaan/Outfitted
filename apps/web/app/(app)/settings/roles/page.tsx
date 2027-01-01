@@ -164,12 +164,12 @@ function Editor({ role, perms, canEdit, onChanged, onDeleted }: { role: Role; pe
             </Button>
           )}
           {canEdit && !role.isSystem && !role.archived && (
-            <Button size="sm" leftIcon={<Power className="size-3.5" aria-hidden />} onClick={() => setDialog('deactivate')}>
+            <Button variant="caution" size="sm" leftIcon={<Power className="size-3.5" aria-hidden />} onClick={() => setDialog('deactivate')}>
               Deactivate
             </Button>
           )}
           {canEdit && !role.isSystem && (
-            <Button size="sm" variant="danger-ghost" leftIcon={<Trash2 className="size-3.5" aria-hidden />} onClick={() => setDialog('delete')}>
+            <Button size="sm" variant="danger" leftIcon={<Trash2 className="size-3.5" aria-hidden />} onClick={() => setDialog('delete')}>
               Delete
             </Button>
           )}
@@ -358,7 +358,7 @@ function RolesInner() {
     <>
       <PageHeader
         title="Roles and permissions"
-        description="What each role may do, and whether it applies to own records, the team or everything."
+
         actions={
           canEdit && (
             <Button variant="primary" leftIcon={<Plus className="size-3.5" aria-hidden />} onClick={() => setCreating(true)}>

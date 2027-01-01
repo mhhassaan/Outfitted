@@ -30,7 +30,6 @@ import { useListParams, type UrlPatch } from '@/lib/hooks/use-url-state';
 import { saveBlob } from '@/lib/save-blob';
 import { useSession } from '@/lib/session';
 import { sentenceCase } from '@/lib/utils';
-import { REPORT_DESCRIPTIONS } from './catalogue';
 import { HoldingsSheet } from './holdings-sheet';
 import { ReportFiltersForm } from './report-filters';
 
@@ -111,7 +110,7 @@ function ReportResults({ userId, report }: { userId: string; report: ReportDefin
     <>
       <PageHeader
         title={report.title}
-        description={REPORT_DESCRIPTIONS[report.id]}
+
         breadcrumbs={[{ label: 'Reports', href: '/reports' }, { label: report.title }]}
         actions={
           <>
@@ -190,7 +189,7 @@ export function ReportScreen({ slug }: { slug: string }) {
   if (report.format === 'pdf')
     return (
       <>
-        <PageHeader title={report.title} description={REPORT_DESCRIPTIONS[report.id]} breadcrumbs={[{ label: 'Reports', href: '/reports' }, { label: report.title }]} />
+        <PageHeader title={report.title} breadcrumbs={[{ label: 'Reports', href: '/reports' }, { label: report.title }]} />
         <HoldingsSheet />
       </>
     );

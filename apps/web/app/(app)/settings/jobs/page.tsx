@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Play, RefreshCw } from 'lucide-react';
+import { Play, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense, useRef, useState } from 'react';
 import { DemoReset } from '@/components/operations/demo-reset';
@@ -103,12 +103,12 @@ function JobsConsole() {
       <PageHeader
         title="Jobs console"
         breadcrumbs={[{ label: 'Settings', href: '/settings' }, { label: 'Jobs console' }]}
-        description="Run scheduled tasks on demand and review their outcomes."
+
         actions={
           <>
             {canReadStatus && (
               <Link className={buttonVariants()} href="/settings/status">
-                System status <ArrowRight className="size-3.5" aria-hidden />
+                System status
               </Link>
             )}
             {allowed && (
