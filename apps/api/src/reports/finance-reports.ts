@@ -1,3 +1,4 @@
+import { financialYearOfDate, parseFinancialYear } from '../common/financial-year';
 import { Injectable } from '@nestjs/common';
 import { ApprovalSubject, DisposalMethod, DisposalStatus, EmploymentType, Prisma, PurchaseRequestStatus, RequestStatus, TicketType } from '@prisma/client';
 import { isUUID } from 'class-validator';
@@ -21,7 +22,7 @@ const period = [filter('from', 'From', 'date'), filter('to', 'To', 'date')];
 const vendor = filter('vendorId', 'Vendor ID');
 const category = filter('categoryId', 'Category ID');
 const department = filter('departmentId', 'Department ID');
-const financialYear = filter('financialYear', 'Financial year (YYYY-YY)');
+const financialYear = filter('financialYear', 'Financial year (YYYY-YY, for example 2025-26)');
 const subject = select('subject', 'Subject', Object.values(ApprovalSubject));
 const approver = filter('approverId', 'Approver ID');
 const license = filter('licenseId', 'License ID');
@@ -249,13 +250,10 @@ function dates(f: Filters, dateOnly = false): Period {
 }
 
 function fiscalYear(f: Filters): Period {
-  const value = f.financialYear;
-  if (!value) return {};
-  const match = /^(\d{4})(?:-(\d{2}|\d{4}))?$/.exec(value);
-  const year = Number(match?.[1]);
-  const next = String(year + 1);
-  if (!match || year < 1000 || year > 9998 || (match[2] && match[2] !== next && match[2] !== next.slice(-2))) invalid('financialYear', 'must use YYYY-YY');
-  return { gte: new Date(`${year}-07-01T00:00:00Z`), lt: new Date(`${next}-07-01T00:00:00Z`) };
+  if (!f.financialYear) return {};
+  const year = parseFinancialYear(f.financialYear);
+  if (!year) invalid('financialYear', 'must use YYYY-YY, for example 2025-26');
+  return { gte: year.start, lt: year.next };
 }
 
 function sqlPeriod(column: Prisma.Sql, { gte, lt }: Period): Prisma.Sql {
@@ -601,8 +599,7 @@ export class FinanceReports implements ReportProvider {
     const departmentId = id(f, 'departmentId');
     const kind = option(f, 'kind', spendKinds);
     const today = localYmd(this.clock.now(), PKT);
-    const currentYear = Number(today.slice(0, 4)) - (today.slice(5, 7) < '07' ? 1 : 0);
-    const start = fiscalYear({ financialYear: f.financialYear || String(currentYear) }).gte as Date;
+    const start = (fiscalYear(f).gte ?? financialYearOfDate(new Date(`${today}T00:00:00Z`)).start) as Date;
     const end = new Date(Date.UTC(start.getUTCFullYear() + 1, 6, 1));
     const year = { gte: start, lt: end };
     const purchaseDate = Prisma.sql`coalesce(g.invoice_date, (g.received_at AT TIME ZONE 'Asia/Karachi')::date)`;

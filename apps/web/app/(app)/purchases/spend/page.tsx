@@ -15,15 +15,15 @@ interface Spend {
   categoryId: string;
   categoryName: string;
   currency: string;
-  year: number;
+  financialYear: string;
   net: string;
   tax: string;
   gross: string;
 }
-const yearLabel = (y: number) => `${y}–${y + 1}`;
+const yearLabel = (start: number) => `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
 const columns: Column<Spend>[] = [
   { key: 'vendorName', header: 'Vendor', primary: true, cell: (r) => r.vendorName },
-  { key: 'year', header: 'Financial year', cell: (r) => yearLabel(r.year) },
+  { key: 'year', header: 'Financial year', cell: (r) => r.financialYear },
   { key: 'category', header: 'Category', cell: (r) => r.categoryName },
   { key: 'net', header: 'Net', align: 'right', cell: (r) => <Money value={r.net} currency={r.currency} /> },
   { key: 'tax', header: 'Sales tax', align: 'right', cell: (r) => <Money value={r.tax} currency={r.currency} /> },
@@ -32,7 +32,9 @@ const columns: Column<Spend>[] = [
 function Report() {
   const list = useListParams();
   const query = useQuery(listOptions<Spend>(['purchase-spend'], '/reports/purchase-spend', list.params));
-  const years = Array.from({ length: 15 }, (_, i) => new Date().getFullYear() - i);
+  const now = new Date();
+  const current = now.getFullYear() - (now.getMonth() < 6 ? 1 : 0);
+  const years = Array.from({ length: 15 }, (_, i) => current - i);
   return (
     <>
       <PageHeader title="Purchase spend" />
@@ -42,12 +44,12 @@ function Report() {
         columns={columns}
         query={query}
         list={list}
-        rowKey={(r) => [r.year, r.vendorId, r.categoryId, r.currency].join('-')}
+        rowKey={(r) => [r.financialYear, r.vendorId, r.categoryId, r.currency].join('-')}
         empty={{ title: 'No purchases found', description: 'Try another vendor or financial year.' }}
         toolbar={
           <>
             <VendorFilter list={list} />
-            <SelectFilter list={list} name="year" label="Financial year" options={years.map((y) => ({ value: String(y), label: yearLabel(y) }))} />
+            <SelectFilter list={list} name="financialYear" label="Financial year" options={years.map((y) => ({ value: yearLabel(y), label: yearLabel(y) }))} />
             <ClearFilters list={list} />
           </>
         }

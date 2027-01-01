@@ -1,3 +1,4 @@
+import { financialYearOfDate, parseFinancialYear } from '../common/financial-year';
 import { Injectable } from '@nestjs/common';
 import { AssetCondition, AssetStatus, Prisma } from '@prisma/client';
 import { endOfLocalDay, localYmd } from '../approvals/working-days';
@@ -52,16 +53,10 @@ function calendarDate(filters: Filters, key: string): Date | undefined {
 }
 
 function fiscalYear(text: string | undefined, date: Date) {
-  const match = text?.match(/^(\d{4})-(\d{2}|\d{4})$/);
-  const year = match ? Number(match[1]) : date.getUTCFullYear() - (date.getUTCMonth() < 6 ? 1 : 0);
-  if (text !== undefined && (!match || year < 1900 || year >= 9999 || Number(match[2]) !== (match[2].length === 2 ? (year + 1) % 100 : year + 1))) {
-    invalid('financialYear', 'must be a consecutive year range such as 2025-26');
-  }
-  return {
-    label: `${year}-${String((year + 1) % 100).padStart(2, '0')}`,
-    start: new Date(Date.UTC(year, 6, 1)),
-    end: new Date(Date.UTC(year + 1, 5, 30)),
-  };
+  if (text === undefined) return financialYearOfDate(date);
+  const year = parseFinancialYear(text);
+  if (!year) invalid('financialYear', 'must be a consecutive year range such as 2025-26');
+  return year;
 }
 
 function page(rows: ReportRow[], { skip, take }: Paging): ReportData {
